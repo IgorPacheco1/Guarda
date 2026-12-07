@@ -31,4 +31,19 @@ class TextosTests {
         assertThat(Textos.chave("1234 *")).isNull();
         assertThat(Textos.chave(null)).isNull();
     }
+
+    @Test
+    void numeroComoOsExtratosEscrevem() {
+        assertThat(Textos.ehNumero("-12.50", 1)).isTrue();
+        assertThat(Textos.ehNumero("+7", 1)).isTrue();
+        assertThat(Textos.ehNumero("1.234,56", 2)).isTrue();
+        assertThat(Textos.ehNumero("1.234,56", 1)).isFalse();
+        assertThat(Textos.ehNumero("", 1)).isFalse();
+        assertThat(Textos.ehNumero("-", 1)).isFalse();
+        assertThat(Textos.ehNumero("12.", 1)).isFalse();
+        assertThat(Textos.ehNumero(".5", 1)).isFalse();
+        assertThat(Textos.ehNumero("1..2", 2)).isFalse();
+        assertThat(Textos.ehNumero("12a", 1)).isFalse();
+        assertThat(Textos.ehNumero("1".repeat(31), 1)).isFalse();
+    }
 }
