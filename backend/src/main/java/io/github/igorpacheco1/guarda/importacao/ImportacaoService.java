@@ -4,11 +4,16 @@ import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.CategoriaRepository;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.categoria.dto.CategoriaResponse;
+import io.github.igorpacheco1.guarda.importacao.dto.ConfirmarImportacaoRequest;
+import io.github.igorpacheco1.guarda.importacao.dto.ImportacaoConcluidaResponse;
+import io.github.igorpacheco1.guarda.importacao.dto.LancamentoImportadoRequest;
 import io.github.igorpacheco1.guarda.importacao.dto.LancamentoParecidoResponse;
 import io.github.igorpacheco1.guarda.importacao.dto.LinhaDaPreviaResponse;
 import io.github.igorpacheco1.guarda.importacao.dto.PreviaDaImportacaoResponse;
 import io.github.igorpacheco1.guarda.limites.LimiteDePrevias;
 import io.github.igorpacheco1.guarda.limites.LimiteExcedidoException;
+import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
+import io.github.igorpacheco1.guarda.transacao.TransacaoRepository;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Period;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,8 +42,8 @@ import java.util.UUID;
  * A prévia da importação de um extrato (#275, ADR-0038): confere o arquivo, lê com o leitor certo
  * e diz, de cada lançamento, a categoria sugerida e se ele parece já estar no app.
  *
- * <p><b>Nada é gravado.</b> O arquivo chega na memória, é lido e descartado; a pessoa revisa no
- * app e confirma depois (#276). Nada do conteúdo vai para o log.
+ * <p>A prévia não grava nada: o arquivo chega na memória, é lido e descartado; a pessoa revisa no
+ * app e confirma depois ({@link #confirmar}, #276). Nada do conteúdo vai para o log.
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +65,8 @@ public class ImportacaoService {
     private final JdbcTemplate jdbc;
     private final UsuarioAtual usuarioAtual;
     private final LimiteDePrevias limite;
+    private final TransacaoRepository transacoes;
+    private final Clock clock;
 
     /**
      * @param colunas as colunas indicadas pela pessoa, para um CSV que o Guardá não reconhece
@@ -258,5 +269,62 @@ public class ImportacaoService {
             Categoria doHistorico = chave == null ? null : historico.get(new ChaveDoHistorico(chave, lido.tipo()));
             return doHistorico != null ? doHistorico : padroes.get(lido.tipo());
         }
+    }
+
+    /** Até quando para trás um extrato pode ir: bem mais que um lançamento comum (1 ano), para trazer o histórico. */
+    static final Period PASSADO_DA_IMPORTACAO = Period.ofYears(5);
+
+    /** Até quando para frente: a fatura do cartão pode trazer parcelas futuras. */
+    static final Period FUTURO_DA_IMPORTACAO = Period.ofYears(1);
+
+    private static final DateTimeFormatter FORMATO_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * Salva os lançamentos revisados (#276, ADR-0038). Tudo numa transação só: um lançamento
+     * inválido não salva nenhum, e a resposta diz qual (por exemplo, {@code lancamentos[3].data}).
+     * Um lançamento cujo id externo já está no app é ignorado e contado, sem erro.
+     */
+    @Transactional
+    public ImportacaoConcluidaResponse confirmar(ConfirmarImportacaoRequest request) {
+        UUID usuarioId = usuarioAtual.id();
+        Map<UUID, Categoria> visiveis = new HashMap<>();
+        categorias.findVisiveis(usuarioId).forEach(categoria -> visiveis.put(categoria.getId(), categoria));
+
+        // Primeiro confere tudo; só então grava. Assim um erro no fim da lista não deixa nada pela metade.
+        List<LancamentoImportadoRequest> lancamentos = request.lancamentos();
+        LocalDate hoje = LocalDate.now(clock);
+        LocalDate minima = hoje.minus(PASSADO_DA_IMPORTACAO);
+        LocalDate maxima = hoje.plus(FUTURO_DA_IMPORTACAO);
+        for (int i = 0; i < lancamentos.size(); i++) {
+            LancamentoImportadoRequest lancamento = lancamentos.get(i);
+            if (!visiveis.containsKey(lancamento.categoriaId())) {
+                throw new CampoInvalidoException("lancamentos[%d].categoriaId".formatted(i), "Categoria não encontrada.");
+            }
+            if (lancamento.data().isBefore(minima) || lancamento.data().isAfter(maxima)) {
+                throw new CampoInvalidoException("lancamentos[%d].data".formatted(i), "A data deve estar entre %s e %s."
+                        .formatted(minima.format(FORMATO_BR), maxima.format(FORMATO_BR)));
+            }
+        }
+
+        int salvos = 0;
+        BigDecimal receitas = BigDecimal.ZERO.setScale(2);
+        BigDecimal despesas = BigDecimal.ZERO.setScale(2);
+        Instant agora = Instant.now(clock);
+        for (LancamentoImportadoRequest lancamento : lancamentos) {
+            Categoria categoria = visiveis.get(lancamento.categoriaId());
+            int gravados = transacoes.inserirImportado(UUID.randomUUID(), usuarioId, categoria.getId(),
+                    lancamento.valor(), lancamento.data(), Textos.descricao(lancamento.descricao()),
+                    lancamento.idExterno(), agora);
+            if (gravados == 0) {
+                continue;
+            }
+            salvos++;
+            if (categoria.getTipo() == TipoCategoria.RECEITA) {
+                receitas = receitas.add(lancamento.valor());
+            } else {
+                despesas = despesas.add(lancamento.valor());
+            }
+        }
+        return new ImportacaoConcluidaResponse(salvos, lancamentos.size() - salvos, receitas, despesas);
     }
 }

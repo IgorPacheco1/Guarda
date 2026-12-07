@@ -130,6 +130,29 @@ public interface TransacaoRepository extends JpaRepository<Transacao, UUID>, Jpa
     List<Transacao> listarDoPeriodo(@Param("usuarioId") UUID usuarioId,
                                     @Param("de") LocalDate de, @Param("ate") LocalDate ate);
 
+    /**
+     * Grava um lançamento importado de um extrato (#276, ADR-0038). Devolve 1 se gravou e 0 se a
+     * pessoa já tem um lançamento com o mesmo {@code id_externo} (a reimportação é ignorada, sem
+     * erro). O {@code ON CONFLICT} aponta o índice parcial da V11, por isso repete o {@code WHERE}.
+     * Sem {@code id_externo} (nulo), nunca há conflito.
+     */
+    @Modifying
+    @Query(value = """
+            INSERT INTO transacao (id, usuario_id, categoria_id, valor, data, descricao, id_externo,
+                                   criado_em, atualizado_em)
+            VALUES (:id, :usuarioId, :categoriaId, :valor, :data, CAST(:descricao AS VARCHAR),
+                    CAST(:idExterno AS VARCHAR), :agora, :agora)
+            ON CONFLICT (usuario_id, id_externo) WHERE id_externo IS NOT NULL DO NOTHING
+            """, nativeQuery = true)
+    int inserirImportado(@Param("id") UUID id,
+                         @Param("usuarioId") UUID usuarioId,
+                         @Param("categoriaId") UUID categoriaId,
+                         @Param("valor") BigDecimal valor,
+                         @Param("data") LocalDate data,
+                         @Param("descricao") String descricao,
+                         @Param("idExterno") String idExterno,
+                         @Param("agora") Instant agora);
+
     /** Quantas transações a pessoa tem (#194). As excluídas não contam: elas saem da tabela. */
     long countByUsuarioId(UUID usuarioId);
 
