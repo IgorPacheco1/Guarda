@@ -17,6 +17,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 - No app, a Conta ganhou o grupo **Seus dados**, com **Exportar meus dados** (#269): a tela mostra
   o que vem no arquivo e baixa o `.zip` num toque. Sem internet, explica que a exportação precisa
   de conexão e deixa tentar de novo. Na demonstração, baixa um `.zip` de exemplo.
+- PDF do mês (#270, ADR-0037): `GET /api/v1/relatorios/mes?mes=AAAA-MM` devolve um PDF com o resumo
+  (receitas, despesas e saldo), despesas e receitas por categoria (valor e %) e os lançamentos do mês,
+  em tabelas que repetem o cabeçalho a cada página. Usa a fonte Manrope do app, embutida no arquivo.
+  Mês fora do formato responde `400`. Só traz os dados de quem está logado.
+
+### Dependências
+- OpenPDF 3.0.7 no backend, para gerar o PDF do mês (ADR-0037). Licença MPL 2.0 ou LGPL 2.1.
 
 ## [0.9.0] - 2026-11-25
 
