@@ -44,7 +44,7 @@ class CadastroServiceTests {
     @BeforeEach
     void montar() {
         // Máximo de 2 cadastros por hora, para o teste ficar curto.
-        limite = new LimiteDeCadastros(new LimitesProperties(120, Duration.ofMinutes(1), 2, Duration.ofHours(1)),
+        limite = new LimiteDeCadastros(new LimitesProperties(120, Duration.ofMinutes(1), 2, Duration.ofHours(1), 10, Duration.ofHours(1)),
                 Clock.fixed(Instant.parse("2026-11-25T12:00:00Z"), ZoneOffset.UTC));
         service = new CadastroService(usuarioService, limite);
     }

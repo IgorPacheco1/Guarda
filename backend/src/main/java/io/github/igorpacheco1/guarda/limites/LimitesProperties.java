@@ -13,12 +13,16 @@ import java.time.Duration;
  * @param janelaDasRequisicoes duração da janela do limite geral
  * @param maxCadastros         contas novas aceitas por IP dentro da janela
  * @param janelaDosCadastros   duração da janela do limite de cadastro
+ * @param maxPrevias           prévias de importação aceitas por pessoa dentro da janela (#275)
+ * @param janelaDasPrevias     duração da janela do limite de prévias
  */
 @ConfigurationProperties("guarda.limites")
 public record LimitesProperties(
         @DefaultValue("120") int maxRequisicoes,
         @DefaultValue("1m") Duration janelaDasRequisicoes,
         @DefaultValue("3") int maxCadastros,
-        @DefaultValue("1h") Duration janelaDosCadastros
+        @DefaultValue("1h") Duration janelaDosCadastros,
+        @DefaultValue("10") int maxPrevias,
+        @DefaultValue("1h") Duration janelaDasPrevias
 ) {
 }
