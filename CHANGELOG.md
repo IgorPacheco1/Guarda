@@ -21,6 +21,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   (receitas, despesas e saldo), despesas e receitas por categoria (valor e %) e os lançamentos do mês,
   em tabelas que repetem o cabeçalho a cada página. Usa a fonte Manrope do app, embutida no arquivo.
   Mês fora do formato responde `400`. Só traz os dados de quem está logado.
+- No app, o Mês ganhou o botão do PDF no cabeçalho (#271): baixa o PDF do mês aberto e avisa quando
+  terminou. Sem internet, explica que o PDF precisa de conexão e oferece "Tentar de novo". Na
+  demonstração, baixa um PDF de exemplo.
 
 ### Dependências
 - OpenPDF 3.0.7 no backend, para gerar o PDF do mês (ADR-0037). Licença MPL 2.0 ou LGPL 2.1.

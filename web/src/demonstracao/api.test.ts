@@ -17,6 +17,7 @@ import {
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
+import { baixarPdfDoMes } from '../api/relatorios.ts'
 import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import {
@@ -366,6 +367,16 @@ describe('API da demonstração (#162)', () => {
 
     banco.logado = false
     expect(await statusDoErro(baixarMeusDados())).toBe(401)
+  })
+
+  it('o PDF do mês é um PDF de exemplo, e só com login (#271)', async () => {
+    const arquivo = await baixarPdfDoMes('2026-11')
+
+    expect(arquivo.nome).toBe('guarda-2026-11.pdf')
+    expect(await arquivo.conteudo.slice(0, 5).text()).toBe('%PDF-')
+
+    banco.logado = false
+    expect(await statusDoErro(baixarPdfDoMes('2026-11'))).toBe(401)
   })
 
   it('qualquer outro pedido para a API recebe um erro, sem sair do navegador', async () => {

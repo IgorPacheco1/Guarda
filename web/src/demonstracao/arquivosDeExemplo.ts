@@ -15,3 +15,16 @@ export function zipDeExemplo(): Uint8Array<ArrayBuffer> {
     letra.charCodeAt(0),
   )
 }
+
+/**
+ * Um PDF de uma página dizendo que é um exemplo (#271), escrito à mão e guardado em base64. No app
+ * de verdade, o PDF traz o resumo, as categorias e os lançamentos do mês (ADR-0037).
+ */
+const PDF_DE_EXEMPLO_BASE64 =
+  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggMTUzID4+CnN0cmVhbQpCVCAvRjEgMTIgVGYgNDAgNzgwIFRkIChHdWFyZOE6IFBERiBkZSBleGVtcGxvIGRhIGRlbW9uc3RyYefjby4gTm8gYXBwLCBvIFBERiB0cmF6IG8pIFRqIDAgLTE4IFRkICggcmVzdW1vLCBhcyBjYXRlZ29yaWFzIGUgb3MgbGFu52FtZW50b3MgZG8gbepzLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMzOCAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjU0MgolJUVPRgo='
+
+export function pdfDeExemplo(): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(PDF_DE_EXEMPLO_BASE64), (letra) =>
+    letra.charCodeAt(0),
+  )
+}
