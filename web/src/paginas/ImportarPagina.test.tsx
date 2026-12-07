@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { PreviaDaImportacao } from '../api/tipos.ts'
 import { letraDaColuna, palpiteDasColunas } from '../importacao/colunas.ts'
+import { lerFormulario, type CampoRecebido } from '../testes/formulario.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
 
@@ -63,10 +64,10 @@ function problema(status: number, detail: string, extra = {}) {
 function aoReceberPrevia(
   responder: () => Response = () => HttpResponse.json(PREVIA),
 ) {
-  const recebidos: FormData[] = []
+  const recebidos: Map<string, CampoRecebido>[] = []
   servidor.use(
     http.post(`${API}/importacoes/previa`, async ({ request }) => {
-      recebidos.push(await request.formData())
+      recebidos.push(await lerFormulario(request))
       await delay(20)
       return responder()
     }),
@@ -125,10 +126,10 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
     ).toBeInTheDocument()
     // Um envio só, com o arquivo e sem colunas (o servidor reconhece o formato sozinho).
     expect(recebidos).toHaveLength(1)
-    // O jsdom perde o nome do arquivo no caminho até o MSW; o conteúdo chega inteiro.
-    expect(await (recebidos[0].get('arquivo') as File).text()).toBe(
-      '<OFX></OFX>',
-    )
+    expect(recebidos[0].get('arquivo')).toEqual({
+      texto: '<OFX></OFX>',
+      arquivo: 'extrato.ofx',
+    })
     expect(recebidos[0].has('colunaData')).toBe(false)
   })
 
@@ -267,7 +268,7 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
       recebidos.length = 0
       servidor.use(
         http.post(`${API}/importacoes/previa`, async ({ request }) => {
-          recebidos.push(await request.formData())
+          recebidos.push(await lerFormulario(request))
           await delay(20)
           return HttpResponse.json(PREVIA)
         }),
@@ -293,13 +294,14 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
       ).toBeInTheDocument()
       expect(recebidos).toHaveLength(1)
       const enviado = recebidos[0]
-      expect(await (enviado.get('arquivo') as File).text()).toBe(
-        'Lançamento;Histórico',
-      )
-      expect(enviado.get('colunaData')).toBe('0')
-      expect(enviado.get('colunaDescricao')).toBe('1')
-      expect(enviado.get('colunaValor')).toBe('2')
-      expect(enviado.get('despesaNegativa')).toBe('false')
+      expect(enviado.get('arquivo')).toEqual({
+        texto: 'Lançamento;Histórico',
+        arquivo: 'banco.csv',
+      })
+      expect(enviado.get('colunaData')?.texto).toBe('0')
+      expect(enviado.get('colunaDescricao')?.texto).toBe('1')
+      expect(enviado.get('colunaValor')?.texto).toBe('2')
+      expect(enviado.get('despesaNegativa')?.texto).toBe('false')
     })
 
     it('pede colunas diferentes para a data, a descrição e o valor', async () => {
