@@ -13,7 +13,7 @@ import type {
 } from '../api/tipos.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
 import { dataLocal, hoje, paraTextoDaApi } from '../formatacao/datas.ts'
-import { zipDeExemplo } from './arquivosDeExemplo.ts'
+import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
 import { criarBancoDeExemplo, type BancoDaDemonstracao } from './banco.ts'
 
 /**
@@ -168,6 +168,18 @@ export function respostasDaDemonstracao(
           'Content-Type': 'application/zip',
           'Content-Disposition':
             'attachment; filename="guarda-dados-demonstracao.zip"',
+        },
+      })
+    }),
+    // PDF do mês (#271): um PDF de exemplo, sempre o mesmo (arquivosDeExemplo.ts).
+    http.get(`${API}/relatorios/mes`, ({ request }) => {
+      const naoLogado = exigirLogin()
+      if (naoLogado) return naoLogado
+      const mes = new URL(request.url).searchParams.get('mes') ?? 'mes'
+      return new HttpResponse(pdfDeExemplo(), {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="guarda-${mes}.pdf"`,
         },
       })
     }),
