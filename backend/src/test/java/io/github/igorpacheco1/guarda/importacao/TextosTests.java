@@ -22,4 +22,13 @@ class TextosTests {
         assertThat(Textos.descricao("   ")).isNull();
         assertThat(Textos.descricao(null)).isNull();
     }
+
+    @Test
+    void chaveDoHistoricoIgnoraAcentoMaiusculaNumerosEPontuacao() {
+        assertThat(Textos.chave("IFOOD *Restaurante 1234")).isEqualTo("ifood restaurante");
+        assertThat(Textos.chave("iFood restaurante")).isEqualTo("ifood restaurante");
+        assertThat(Textos.chave("Padaria Pão-Dourado")).isEqualTo("padaria pao dourado");
+        assertThat(Textos.chave("1234 *")).isNull();
+        assertThat(Textos.chave(null)).isNull();
+    }
 }
