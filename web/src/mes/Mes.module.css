@@ -668,3 +668,11 @@
 .tabelaDoGrafico tbody th {
   font-weight: var(--peso-medio);
 }
+
+/* As ações do mês vazio (#277): lado a lado, e uma embaixo da outra quando não cabem. */
+.acoesDoVazio {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--espaco-2);
+}

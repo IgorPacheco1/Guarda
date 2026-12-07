@@ -126,7 +126,7 @@ describe('tela do mês', () => {
     expect(screen.getByText('+ R$ 3.000,00')).toBeInTheDocument()
   })
 
-  it('mês sem lançamentos mostra a tela vazia com o atalho para lançar (#196)', async () => {
+  it('mês sem lançamentos mostra a tela vazia com os atalhos para lançar e importar (#196, #277)', async () => {
     combinarMes({})
     renderizarApp('/mes?m=2026-10')
 
@@ -134,12 +134,17 @@ describe('tela do mês', () => {
       await screen.findByText('Nenhum lançamento em outubro de 2026'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Que tal registrar o primeiro?'),
+      screen.getByText(
+        'Que tal registrar o primeiro, ou trazer o extrato do banco?',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lançar agora' })).toHaveAttribute(
       'href',
       '/',
     )
+    expect(
+      screen.getByRole('link', { name: 'Importar extrato' }),
+    ).toHaveAttribute('href', '/conta/importar')
   })
 
   it('as setas trocam o mês, no endereço e no pedido à API, atravessando o ano', async () => {

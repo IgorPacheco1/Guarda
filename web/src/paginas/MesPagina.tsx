@@ -132,11 +132,17 @@ export function MesPagina() {
             <TelaVazia
               icone={CalendarPlus}
               titulo={`Nenhum lançamento em ${formatarMes(mes).toLowerCase()}`}
-              texto="Que tal registrar o primeiro?"
+              texto="Que tal registrar o primeiro, ou trazer o extrato do banco?"
               acao={
-                <Link to="/" className={styles.botaoSecundario}>
-                  Lançar agora
-                </Link>
+                <div className={styles.acoesDoVazio}>
+                  <Link to="/" className={styles.botaoSecundario}>
+                    Lançar agora
+                  </Link>
+                  {/* Atalho para quem chega sem nada lançado (#277). */}
+                  <Link to="/conta/importar" className={styles.botaoSecundario}>
+                    Importar extrato
+                  </Link>
+                </div>
               }
             />
           )}
