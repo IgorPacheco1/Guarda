@@ -14,6 +14,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   brasileiro (abrem certo no Excel em português) e um texto que começa como fórmula ganha um `'` na
   frente, para a planilha não executar nada. O arquivo é criado na hora, não fica guardado no
   servidor e só traz os dados de quem está logado. Atende à portabilidade da LGPD.
+- No app, a Conta ganhou o grupo **Seus dados**, com **Exportar meus dados** (#269): a tela mostra
+  o que vem no arquivo e baixa o `.zip` num toque. Sem internet, explica que a exportação precisa
+  de conexão e deixa tentar de novo. Na demonstração, baixa um `.zip` de exemplo.
 
 ## [0.9.0] - 2026-11-25
 

@@ -13,6 +13,7 @@ import type {
 } from '../api/tipos.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
 import { dataLocal, hoje, paraTextoDaApi } from '../formatacao/datas.ts'
+import { zipDeExemplo } from './arquivosDeExemplo.ts'
 import { criarBancoDeExemplo, type BancoDaDemonstracao } from './banco.ts'
 
 /**
@@ -156,6 +157,18 @@ export function respostasDaDemonstracao(
         totalDeLancamentos: banco.transacoes.length,
         totalDeCategorias: new Set(banco.transacoes.map((t) => t.categoria.id))
           .size,
+      })
+    }),
+    // Exportar (#269): um .zip de exemplo, sempre o mesmo (arquivosDeExemplo.ts).
+    http.get(`${API}/eu/exportacao`, () => {
+      const naoLogado = exigirLogin()
+      if (naoLogado) return naoLogado
+      return new HttpResponse(zipDeExemplo(), {
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition':
+            'attachment; filename="guarda-dados-demonstracao.zip"',
+        },
       })
     }),
     // Perfil (#193): muda nome e/ou avatar; o que não vier fica como está.
