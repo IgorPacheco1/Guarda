@@ -8,6 +8,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Exportar todos os seus dados (#268, ADR-0036): `GET /api/v1/eu/exportacao` devolve um `.zip` com
+  `transacoes.csv`, `categorias.csv` e um `LEIAME.txt` que explica as colunas. Os CSV seguem o padrão
+  brasileiro (abrem certo no Excel em português) e um texto que começa como fórmula ganha um `'` na
+  frente, para a planilha não executar nada. O arquivo é criado na hora, não fica guardado no
+  servidor e só traz os dados de quem está logado. Atende à portabilidade da LGPD.
+
 ## [0.9.0] - 2026-11-25
 
 Segurança antecipada (M7): a parte do bloco de segurança da Produção que não depende de servidor
