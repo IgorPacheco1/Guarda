@@ -243,6 +243,77 @@ describe('CSRF e sessão vencida (#130)', () => {
   })
 })
 
+describe('envio de arquivo (#277)', () => {
+  beforeEach(() => descartarTokenCsrf())
+
+  it('manda o FormData como está, com o token CSRF e sem o Content-Type de JSON', async () => {
+    let recebido: { tipo: string | null; csrf: string | null; texto: string } =
+      { tipo: null, csrf: null, texto: '' }
+    servidor.use(
+      http.post(`${API}/exemplo`, async ({ request }) => {
+        const tipo = request.headers.get('Content-Type')
+        const csrf = request.headers.get('X-XSRF-TOKEN')
+        const formulario = await request.formData()
+        recebido = { tipo, csrf, texto: String(formulario.get('campo')) }
+        return HttpResponse.json({})
+      }),
+    )
+    const formulario = new FormData()
+    formulario.append('campo', 'valor')
+
+    await requisicao('POST', '/exemplo', { corpo: formulario })
+
+    // O navegador põe o multipart/form-data com o "boundary"; o app não pode sobrescrever.
+    expect(recebido.tipo).toMatch(/^multipart\/form-data; boundary=/)
+    expect(recebido.csrf).toBe('token-de-teste')
+    expect(recebido.texto).toBe('valor')
+  })
+
+  it('guarda as primeiras linhas do CSV não reconhecido (422)', async () => {
+    servidor.use(
+      http.post(`${API}/exemplo`, () =>
+        HttpResponse.json(
+          {
+            title: 'CSV não reconhecido',
+            status: 422,
+            detail: 'Não reconhecemos o formato deste CSV.',
+            primeirasLinhas: [
+              ['Data', 'Valor'],
+              ['03/11/2026', '-12,50'],
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    await expect(
+      requisicao('POST', '/exemplo', { corpo: {} }),
+    ).rejects.toMatchObject({
+      status: 422,
+      primeirasLinhas: [
+        ['Data', 'Valor'],
+        ['03/11/2026', '-12,50'],
+      ],
+    })
+  })
+
+  it('sem primeiras linhas (ou com algo que não é lista), a lista fica vazia', async () => {
+    servidor.use(
+      http.post(`${API}/exemplo`, () =>
+        HttpResponse.json(
+          { title: 'Erro', status: 422, detail: 'x', primeirasLinhas: 'não' },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    await expect(
+      requisicao('POST', '/exemplo', { corpo: {} }),
+    ).rejects.toMatchObject({ primeirasLinhas: [] })
+  })
+})
+
 describe('baixarArquivo (#269)', () => {
   afterEach(() => definirAoPerderASessao(undefined))
 
