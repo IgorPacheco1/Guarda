@@ -7,12 +7,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * O leitor de OFX (#273, ADR-0038) com extratos inventados em
@@ -168,6 +170,23 @@ class LeitorDeOfxTests {
         try (InputStream entrada = LeitorDeOfxTests.class.getResourceAsStream("/importacao/ofx/" + nome)) {
             assertThat(entrada).as(nome).isNotNull();
             return entrada.readAllBytes();
+        }
+    }
+
+    @Test
+    void arquivoMontadoParaTravarALeituraNaoTrava() {
+        // Tags abertas sem fechar, repetidas até perto dos 2 MB: com expressões regulares sobre o
+        // arquivo inteiro, a leitura demoraria muito mais que o tamanho do arquivo (ReDoS).
+        for (String repetido : new String[]{"<BANKACCTFROM>", "<STMTTRN>", "<STMTTRN><DTPOSTED>2"}) {
+            byte[] arquivo = ("OFXHEADER:100\n<OFX>" + repetido.repeat(100_000)).getBytes(StandardCharsets.US_ASCII);
+
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+                try {
+                    leitor.ler(arquivo);
+                } catch (ExtratoInvalidoException esperado) {
+                    // o arquivo é inválido mesmo; o que importa é responder rápido
+                }
+            });
         }
     }
 }

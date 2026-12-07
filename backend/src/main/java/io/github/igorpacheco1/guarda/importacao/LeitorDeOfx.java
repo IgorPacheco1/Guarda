@@ -21,6 +21,11 @@ import java.util.regex.Pattern;
  * blocos de lançamento ({@code <STMTTRN>}) e os campos que importam. Não há parser XML, então não
  * existe o risco de XXE (um XML que manda o servidor ler arquivos ou endereços de fora).
  *
+ * <p>As tags são procuradas com {@code indexOf} (sem diferenciar maiúsculas), e não com expressões
+ * regulares sobre o arquivo inteiro: o arquivo vem de fora, e uma expressão regular mal comportada
+ * com um arquivo montado de propósito poderia travar o servidor (ReDoS, alerta do CodeQL). Assim o
+ * tempo cresce no mesmo ritmo do tamanho do arquivo.
+ *
  * <p>Nada é gravado: o resultado é a lista para a prévia (#275).
  */
 @Component
@@ -28,16 +33,8 @@ public class LeitorDeOfx {
 
     static final String ORIGEM = "ofx";
 
-    /** Um bloco de lançamento: do {@code <STMTTRN>} até o fechamento ou até o próximo bloco. */
-    private static final Pattern LANCAMENTO = Pattern.compile(
-            "<STMTTRN>(.*?)(?=</STMTTRN>|<STMTTRN>|</BANKTRANLIST>|$)",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
     /** Uma data OFX: {@code AAAAMMDD}, e o resto (hora e fuso, como {@code [-3:BRT]}) é ignorado. */
     private static final Pattern DATA = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})");
-
-    /** Um valor: sinal opcional, dígitos e até um separador decimal (ponto ou vírgula). */
-    private static final Pattern VALOR = Pattern.compile("^[+-]?\\d+([.,]\\d+)?$");
 
     public ExtratoLido ler(byte[] arquivo) {
         String texto = decodificar(arquivo);
@@ -48,14 +45,22 @@ public class LeitorDeOfx {
         String numeroDaConta = campo(conta(texto), "ACCTID");
 
         List<LancamentoLido> lancamentos = new ArrayList<>();
-        Matcher bloco = LANCAMENTO.matcher(texto);
         int numero = 0;
-        while (bloco.find()) {
+        int inicio = indice(texto, "<STMTTRN>", 0, texto.length());
+        while (inicio >= 0) {
             numero++;
-            LancamentoLido lido = lancamento(bloco.group(1), numero, banco, numeroDaConta);
+            int conteudo = inicio + "<STMTTRN>".length();
+            int proximo = indice(texto, "<STMTTRN>", conteudo, texto.length());
+            // O bloco vai até o fechamento dele, até o fim da lista ou até o próximo bloco (no SGML,
+            // alguns bancos nem fecham a tag).
+            int fim = proximo < 0 ? texto.length() : proximo;
+            fim = antesDe(texto, "</STMTTRN>", conteudo, fim);
+            fim = antesDe(texto, "</BANKTRANLIST>", conteudo, fim);
+            LancamentoLido lido = lancamento(texto.substring(conteudo, fim), numero, banco, numeroDaConta);
             if (lido != null) {
                 lancamentos.add(lido);
             }
+            inicio = proximo;
         }
         if (lancamentos.isEmpty()) {
             throw new ExtratoInvalidoException("O extrato não tem lançamentos.");
@@ -103,7 +108,7 @@ public class LeitorDeOfx {
 
     private static BigDecimal valor(String texto, int numero) {
         String limpo = texto.replace(" ", "");
-        if (!VALOR.matcher(limpo).matches()) {
+        if (!Textos.ehNumero(limpo, 1)) {
             throw new ExtratoInvalidoException("Lançamento " + numero + ": valor inválido (" + texto + ").");
         }
         BigDecimal valor = new BigDecimal(limpo.replace(',', '.'));
@@ -115,9 +120,14 @@ public class LeitorDeOfx {
 
     /** O bloco da conta ({@code <BANKACCTFROM>} ou, no cartão, {@code <CCACCTFROM>}); se não houver, o texto todo. */
     private static String conta(String texto) {
-        Matcher bloco = Pattern.compile("<(BANKACCTFROM|CCACCTFROM)>(.*?)</\\1>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL)
-                .matcher(texto);
-        return bloco.find() ? bloco.group(2) : texto;
+        for (String tag : new String[]{"BANKACCTFROM", "CCACCTFROM"}) {
+            int inicio = indice(texto, "<" + tag + ">", 0, texto.length());
+            if (inicio >= 0) {
+                int conteudo = inicio + tag.length() + 2;
+                return texto.substring(conteudo, antesDe(texto, "</" + tag + ">", conteudo, texto.length()));
+            }
+        }
+        return texto;
     }
 
     /**
@@ -125,12 +135,37 @@ public class LeitorDeOfx {
      * linha. Serve para o SGML ({@code <MEMO>Padaria}) e para o XML ({@code <MEMO>Padaria</MEMO>}).
      */
     static String campo(String bloco, String nome) {
-        Matcher valor = Pattern.compile("<" + nome + ">([^<\\r\\n]*)", Pattern.CASE_INSENSITIVE).matcher(bloco);
-        if (!valor.find()) {
+        String tag = "<" + nome + ">";
+        int inicio = indice(bloco, tag, 0, bloco.length());
+        if (inicio < 0) {
             return null;
         }
-        String texto = entidades(valor.group(1)).strip();
+        int conteudo = inicio + tag.length();
+        int fim = conteudo;
+        while (fim < bloco.length() && "<\r\n".indexOf(bloco.charAt(fim)) < 0) {
+            fim++;
+        }
+        String texto = entidades(bloco.substring(conteudo, fim)).strip();
         return texto.isEmpty() ? null : texto;
+    }
+
+    /**
+     * Onde {@code procurado} aparece em {@code texto}, entre {@code de} e {@code ate}, sem
+     * diferenciar maiúsculas; {@code -1} se não aparece. Uma passada só pelo trecho.
+     */
+    static int indice(String texto, String procurado, int de, int ate) {
+        for (int i = de; i <= ate - procurado.length(); i++) {
+            if (texto.regionMatches(true, i, procurado, 0, procurado.length())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** O começo de {@code procurado} entre {@code de} e {@code ate}, ou {@code ate} se não aparece ali. */
+    private static int antesDe(String texto, String procurado, int de, int ate) {
+        int posicao = indice(texto, procurado, de, ate);
+        return posicao < 0 ? ate : posicao;
     }
 
     /** As poucas entidades que aparecem nos extratos. {@code &amp;} por último, para não criar outra. */

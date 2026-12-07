@@ -25,6 +25,16 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   terminou. Sem internet, explica que o PDF precisa de conexão e oferece "Tentar de novo". Na
   demonstração, baixa um PDF de exemplo.
 
+- Prévia da importação de extrato (#275, ADR-0038): `POST /api/v1/importacoes/previa` recebe o extrato
+  (OFX, CSV do Nubank ou CSV com as colunas indicadas) e devolve os lançamentos com a categoria sugerida
+  pelo histórico da pessoa e a situação de cada um: novo, "talvez já lançado" (mesma data, valor e tipo
+  de um lançamento que já existe) ou já importado. **Nada é gravado** e o arquivo não fica guardado.
+
+### Segurança
+- Primeiro upload do app (#275, ADR-0038): até 2 MB e 1.000 lançamentos, tipo conferido pelo conteúdo
+  (um PDF renomeado para `.ofx` é recusado com `415`), até 10 prévias por pessoa a cada hora (`429`) e
+  nada do arquivo em disco nem no log.
+
 ### Dependências
 - OpenPDF 3.0.7 no backend, para gerar o PDF do mês (ADR-0037). Licença MPL 2.0 ou LGPL 2.1.
 

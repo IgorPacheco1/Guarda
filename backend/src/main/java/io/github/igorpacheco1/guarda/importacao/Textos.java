@@ -37,6 +37,24 @@ final class Textos {
     }
 
     /**
+     * A descrição reduzida ao que identifica o estabelecimento, para comparar com o histórico da
+     * pessoa (categoria sugerida, #275): sem acento, sem maiúscula, sem números nem pontuação.
+     * {@code "IFOOD *Restaurante 1234"} e {@code "iFood restaurante"} dão a mesma chave. Vazia vira
+     * {@code null}.
+     */
+    static String chave(String descricao) {
+        if (descricao == null) {
+            return null;
+        }
+        String chave = java.text.Normalizer.normalize(descricao, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z]+", " ")
+                .strip();
+        return chave.isEmpty() ? null : chave;
+    }
+
+    /**
      * A descrição do banco pronta para guardar: sem caracteres de controle, sem espaços repetidos
      * ou nas pontas, e cortada em {@value #TAMANHO_DA_DESCRICAO} caracteres. Vazia vira {@code null}.
      */
@@ -49,5 +67,35 @@ final class Textos {
             return null;
         }
         return limpo.length() > TAMANHO_DA_DESCRICAO ? limpo.substring(0, TAMANHO_DA_DESCRICAO).strip() : limpo;
+    }
+
+    /** O maior número que um extrato escreve: mais que isso não é um valor de verdade. */
+    private static final int TAMANHO_MAXIMO_DO_NUMERO = 30;
+
+    /**
+     * {@code true} se o texto é um número como os extratos escrevem: sinal opcional e grupos de
+     * dígitos separados por um ponto ou uma vírgula ({@code -12.50}, {@code 1.234,56}), com no máximo
+     * {@code maximoDeSeparadores} separadores. Sem expressão regular: o texto vem de fora, e um laço
+     * simples nunca trava (ReDoS, alerta do CodeQL).
+     */
+    static boolean ehNumero(String texto, int maximoDeSeparadores) {
+        if (texto.isEmpty() || texto.length() > TAMANHO_MAXIMO_DO_NUMERO) {
+            return false;
+        }
+        int inicio = texto.charAt(0) == '+' || texto.charAt(0) == '-' ? 1 : 0;
+        int separadores = 0;
+        boolean anteriorEraDigito = false;
+        for (int i = inicio; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            if (c >= '0' && c <= '9') {
+                anteriorEraDigito = true;
+            } else if ((c == '.' || c == ',') && anteriorEraDigito) {
+                separadores++;
+                anteriorEraDigito = false;
+            } else {
+                return false;
+            }
+        }
+        return anteriorEraDigito && separadores <= maximoDeSeparadores;
     }
 }

@@ -15,6 +15,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -101,6 +103,31 @@ public class TratadorGlobalDeErros extends ResponseEntityExceptionHandler {
         ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Parâmetro obrigatório",
                 "O parâmetro '%s' é obrigatório.".formatted(ex.getParameterName()));
         return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    /** 400: o arquivo do upload não veio (ex.: a prévia da importação sem {@code arquivo}, #275). */
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestPart(MissingServletRequestPartException ex,
+                                                                     HttpHeaders headers,
+                                                                     HttpStatusCode status,
+                                                                     WebRequest request) {
+        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Arquivo obrigatório",
+                "Escolha o arquivo do extrato para enviar.");
+        return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    /**
+     * 413: o upload passou do limite do servidor ({@code spring.servlet.multipart.*}), antes de
+     * chegar ao controller. Mesma mensagem do {@code ArquivoGrandeDemaisException} (#275).
+     */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+                                                                          HttpHeaders headers,
+                                                                          HttpStatusCode status,
+                                                                          WebRequest request) {
+        ProblemDetail problema = problema(HttpStatus.valueOf(413), "Arquivo grande demais",
+                "O extrato pode ter até 2 MB. Baixe um período menor no app do banco.");
+        return handleExceptionInternal(ex, problema, headers, HttpStatus.valueOf(413), request);
     }
 
     /**

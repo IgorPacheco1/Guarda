@@ -25,6 +25,13 @@ spring:
       # batem com as tabelas e, se não baterem, a aplicação nem sobe.
       ddl-auto: validate
 
+  servlet:
+    multipart:
+      # Importar extrato (#275, ADR-0038): o primeiro upload do app. Um ano de extrato em OFX tem
+      # cerca de 200 KB. O arquivo é lido na memória e descartado: nada é gravado em disco.
+      max-file-size: 2MB
+      max-request-size: 3MB
+
   session:
     # Sessão no PostgreSQL (ADR-0020). As tabelas vêm da migration V5, nunca do script automático.
     jdbc:
@@ -58,6 +65,9 @@ guarda:
     # Contas novas por IP e por janela. Só conta o cadastro que deu certo.
     max-cadastros: 3
     janela-dos-cadastros: 1h
+    # Prévias de importação de extrato por pessoa e por janela (#275): cada uma lê um arquivo inteiro.
+    max-previas: 10
+    janela-das-previas: 1h
     # O IP é o da conexão. Atrás do proxy da hospedagem (M11), ligar a leitura do IP real com
     # server.forward-headers-strategy, junto com a lista de proxies confiáveis.
 
