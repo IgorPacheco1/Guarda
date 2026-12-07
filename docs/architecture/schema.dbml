@@ -64,14 +64,17 @@ Table transacao {
   descricao varchar(255) [null, note: 'Opcional, para lançar rápido no celular']
   criado_em timestamptz [not null, default: `now()`, note: 'Instante em UTC']
   atualizado_em timestamptz [not null, default: `now()`, note: 'Instante em UTC']
+  id_externo varchar(64) [null, note: 'Só nos importados: hash SHA-256 do identificador do banco (V11, ADR-0038)']
 
   indexes {
     (usuario_id, data) [name: 'idx_transacao_usuario_data', note: 'Consultas por período de um usuário (tela do mês)']
     categoria_id [name: 'idx_transacao_categoria', note: 'PostgreSQL não indexa FK sozinho']
+    (usuario_id, id_externo) [unique, name: 'uk_transacao_id_externo', note: 'Parcial: só onde id_externo não é nulo']
   }
 
   checks {
     `valor > 0` [name: 'ck_transacao_valor_positivo']
+    `id_externo ~ '^[0-9a-f]{64}$'` [name: 'ck_transacao_id_externo_hash']
   }
 
   Note: 'Um lançamento de receita ou despesa.'

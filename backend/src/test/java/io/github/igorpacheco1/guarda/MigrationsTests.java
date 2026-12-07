@@ -303,6 +303,60 @@ class MigrationsTests {
         return jdbc.queryForObject("SELECT count(*) FROM " + tabela + " WHERE usuario_id = ?", Integer.class, usuario);
     }
 
+    // ---------------------------------------------------------------- id externo (V11, #272)
+
+    private static final String HASH = "a".repeat(64);
+
+    private void lancarImportado(UUID dono, String idExterno) {
+        jdbc.update("INSERT INTO transacao (usuario_id, categoria_id, valor, data, id_externo) VALUES (?, ?, ?, ?, ?)",
+                dono, idDaCategoria("Mercado"), new BigDecimal("10.00"), LocalDate.of(2026, 11, 3), idExterno);
+    }
+
+    @Test
+    void recusaOMesmoIdExternoDuasVezesParaAMesmaPessoa() {
+        lancarImportado(DONO, HASH);
+
+        assertThatThrownBy(() -> lancarImportado(DONO, HASH))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_transacao_id_externo");
+    }
+
+    @Test
+    void pessoasDiferentesPodemTerOMesmoIdExterno() {
+        UUID outra = criarUsuario("outra.pessoa@email.com");
+        lancarImportado(DONO, HASH);
+        PessoaNoBanco.definir(jdbc, outra);
+        lancarImportado(outra, HASH);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacao WHERE id_externo = ?", Integer.class, HASH))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void lancamentosSemIdExternoPodemSerVarios() {
+        lancarImportado(DONO, null);
+        lancarImportado(DONO, null);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transacao WHERE id_externo IS NULL", Integer.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void recusaIdExternoQueNaoEUmHash() {
+        // Um número de conta ou um FITID em texto puro nunca pode ser gravado (só o hash, ADR-0038).
+        assertThatThrownBy(() -> lancarImportado(DONO, "0260-12345-6-FIT1"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_transacao_id_externo_hash");
+    }
+
+    // Um teste separado: depois de um erro, o PostgreSQL recusa tudo até o fim da transação do teste.
+    @Test
+    void recusaIdExternoEmMaiusculas() {
+        assertThatThrownBy(() -> lancarImportado(DONO, "A".repeat(64)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_transacao_id_externo_hash");
+    }
+
     private UUID criarUsuario(String email) {
         return jdbc.queryForObject(
                 "INSERT INTO usuario (email, senha_hash) VALUES (?, '!sem-login') RETURNING id", UUID.class, email);
