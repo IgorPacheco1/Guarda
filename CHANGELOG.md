@@ -33,6 +33,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   numa transação só (um inválido não salva nenhum, e o erro diz qual) e ignora, sem erro, os que já
   tinham sido importados. Aceita datas de até 5 anos atrás, para trazer o histórico, e 1 ano à frente,
   para as parcelas da fatura do cartão.
+- No app, **Importar extrato** (#277), na Conta (em Seus dados) e no Mês vazio: escolher o arquivo já
+  manda para a prévia. Um arquivo vazio ou acima de 2 MB é recusado na hora, sem gastar um envio. Um
+  CSV que o servidor não reconhece abre **Indicar as colunas**, com as primeiras linhas do arquivo e um
+  palpite de qual coluna é a data, a descrição e o valor, e o sinal da despesa. Sem internet, explica
+  que a importação precisa de conexão. Na demonstração, qualquer arquivo vira um extrato de exemplo.
+  A revisão, para escolher o que salvar, chega na #278.
 
 ### Segurança
 - Primeiro upload do app (#275, ADR-0038): até 2 MB e 1.000 lançamentos, tipo conferido pelo conteúdo
