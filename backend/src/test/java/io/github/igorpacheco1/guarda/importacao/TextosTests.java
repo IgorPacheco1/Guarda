@@ -1,0 +1,25 @@
+package io.github.igorpacheco1.guarda.importacao;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** O que os leitores de extrato fazem igual com o texto (#273). */
+class TextosTests {
+
+    @Test
+    void utf8ComOuSemBomEWindows1252() {
+        assertThat(Textos.decodificar("Pão".getBytes(StandardCharsets.UTF_8))).isEqualTo("Pão");
+        assertThat(Textos.decodificar("﻿Pão".getBytes(StandardCharsets.UTF_8))).isEqualTo("Pão");
+        assertThat(Textos.decodificar("Pão".getBytes(Textos.WINDOWS_1252))).isEqualTo("Pão");
+    }
+
+    @Test
+    void descricaoSemEspacosRepetidosNemCaracteresDeControle() {
+        assertThat(Textos.descricao("  PADARIA \t  PÃO\u0000 ")).isEqualTo("PADARIA PÃO");
+        assertThat(Textos.descricao("   ")).isNull();
+        assertThat(Textos.descricao(null)).isNull();
+    }
+}
