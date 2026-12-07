@@ -1,0 +1,37 @@
+Seus dados do Guardá
+====================
+
+Este arquivo foi criado na hora em que você pediu e não fica guardado no servidor.
+Ele tem os seus dados financeiros: guarde em um lugar seguro.
+
+Os arquivos .csv abrem no Excel, no Google Planilhas, no LibreOffice e em outros apps.
+Eles seguem o padrão brasileiro: separador ponto e vírgula (;), vírgula nos centavos
+e datas no formato dia/mês/ano.
+
+Se a planilha abrir tudo numa coluna só, importe o arquivo escolhendo "ponto e vírgula"
+como separador e "UTF-8" como codificação.
+
+
+transacoes.csv: todos os seus lançamentos, do mais antigo para o mais recente
+-----------------------------------------------------------------------------
+
+Data        Dia do lançamento.
+Tipo        Receita (dinheiro que entrou) ou Despesa (dinheiro que saiu).
+Categoria   Nome da categoria do lançamento.
+Valor       Sempre positivo. Se é entrada ou saída, quem diz é o Tipo.
+Descrição   O texto que você escreveu (pode estar vazio).
+Lançado em  Quando o lançamento foi registrado no app, no horário de Brasília.
+
+
+categorias.csv: as categorias que você pode usar
+-------------------------------------------------
+
+Nome           Nome da categoria.
+Tipo           Receita ou Despesa.
+Ícone          Nome do ícone mostrado no app.
+Cor            Nome da cor mostrada no app.
+Padrão do app  "Sim" para as categorias que já vêm no app; "Não" para as que você criou.
+
+
+Uma observação: se um texto começa com =, +, - ou @, ele aparece com um apóstrofo (')
+na frente. Isso impede que a planilha trate o texto como fórmula.
