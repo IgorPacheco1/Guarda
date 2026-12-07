@@ -445,6 +445,23 @@ button.linha {
 
 /* ---- Seus dados e privacidade (#217) ---- */
 
+/* ---- Exportar meus dados (#269) ---- */
+
+/* Botão com ícone e texto lado a lado. */
+.botaoComIcone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+}
+
+.legendaDaExportacao {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  text-align: center;
+}
+
 .voltar {
   display: inline-flex;
   align-items: center;

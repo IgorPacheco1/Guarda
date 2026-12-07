@@ -244,6 +244,16 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Exportar meus dados (#269)', async () => {
+    renderizarApp('/conta/exportar')
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Exportar meus dados',
+    })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Seus dados e privacidade, com a confirmação de excluir aberta (#217)', async () => {
     const { usuario } = renderizarApp('/conta/privacidade')
     await usuario.click(

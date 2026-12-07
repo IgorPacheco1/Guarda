@@ -16,6 +16,7 @@ import {
 } from '../api/categorias.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
+import { baixarMeusDados } from '../api/exportacao.ts'
 import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import {
@@ -353,6 +354,18 @@ describe('API da demonstração (#162)', () => {
       body: '{}',
     })
     expect(semLogin.status).toBe(401)
+  })
+
+  it('exportar devolve um .zip de exemplo, e só com login (#269)', async () => {
+    const arquivo = await baixarMeusDados()
+
+    expect(arquivo.nome).toBe('guarda-dados-demonstracao.zip')
+    const bytes = new Uint8Array(await arquivo.conteudo.arrayBuffer())
+    // Todo .zip começa com "PK" e os bytes 3 e 4.
+    expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04])
+
+    banco.logado = false
+    expect(await statusDoErro(baixarMeusDados())).toBe(401)
   })
 
   it('qualquer outro pedido para a API recebe um erro, sem sair do navegador', async () => {

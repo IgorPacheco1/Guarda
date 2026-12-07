@@ -194,6 +194,51 @@ async function enviar<T>(
   return (await resposta.json()) as T
 }
 
+/** Um arquivo devolvido pela API (#269), com o nome que o servidor sugeriu. */
+export type ArquivoBaixado = {
+  conteudo: Blob
+  /** Nome do `Content-Disposition`; `undefined` se o servidor não mandar. */
+  nome: string | undefined
+}
+
+/**
+ * Baixa um arquivo da API (por exemplo, o `.zip` da exportação, #269). Como `requisicao`, mas
+ * devolve o corpo como `Blob`, e não como JSON. Só GET: baixar não muda dados, então não leva
+ * token CSRF. Os erros são os mesmos (`ErroDaApi`), e o 401 também avisa quem cuida da sessão.
+ */
+export async function baixarArquivo(
+  caminho: string,
+  parametros?: Parametros,
+): Promise<ArquivoBaixado> {
+  let resposta: Response
+  try {
+    resposta = await fetch(URL_BASE + caminho + consulta(parametros), {
+      headers: { Accept: '*/*' },
+    })
+  } catch {
+    throw new ErroDaApi(
+      0,
+      'Sem conexão',
+      'Não foi possível falar com o servidor. Confira sua conexão e tente de novo.',
+    )
+  }
+  if (!resposta.ok) {
+    const erro = await erroDaResposta(resposta)
+    if (erro.status === 401) aoPerderASessao?.()
+    throw erro
+  }
+  return {
+    conteudo: await resposta.blob(),
+    nome: nomeDoArquivo(resposta.headers.get('Content-Disposition')),
+  }
+}
+
+/** O nome em `attachment; filename="guarda-dados-2026-11-02.zip"`. */
+export function nomeDoArquivo(disposicao: string | null): string | undefined {
+  const nome = disposicao?.match(/filename="?([^";]+)"?/)?.[1]?.trim()
+  return nome || undefined
+}
+
 function consulta(parametros?: Parametros): string {
   if (!parametros) {
     return ''

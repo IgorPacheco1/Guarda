@@ -1,4 +1,4 @@
-import { Info, KeyRound, ShieldCheck } from 'lucide-react'
+import { Download, Info, KeyRound, ShieldCheck } from 'lucide-react'
 import type { Usuario } from '../api/tipos.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { CartaoDoPerfil } from '../conta/CartaoDoPerfil.tsx'
@@ -42,6 +42,22 @@ export function ContaPagina() {
             </p>
           </>
         )}
+
+        {/* Levar os dados para fora (#269). "Importar extrato" entra aqui na #277. */}
+        <section className={styles.grupo} aria-labelledby="secao-seus-dados">
+          <h2 id="secao-seus-dados" className={styles.tituloDoGrupo}>
+            Seus dados
+          </h2>
+          <div className={styles.lista}>
+            <LinhaDaConta
+              icone={Download}
+              cor="anil"
+              titulo="Exportar meus dados"
+              subtitulo="Tudo em planilha, num arquivo .zip"
+              para="/conta/exportar"
+            />
+          </div>
+        </section>
 
         {/* Preferências são só do aparelho: funcionam até sem conexão (#195). */}
         <Preferencias />

@@ -2,9 +2,11 @@ import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API, servidor } from '../testes/servidor.ts'
 import {
+  baixarArquivo,
   definirAoPerderASessao,
   descartarTokenCsrf,
   ErroDaApi,
+  nomeDoArquivo,
   requisicao,
 } from './cliente.ts'
 
@@ -238,5 +240,86 @@ describe('CSRF e sessão vencida (#130)', () => {
 
     await expect(requisicao('GET', '/exemplo')).rejects.toThrow()
     expect(aoPerder).toHaveBeenCalledOnce()
+  })
+})
+
+describe('baixarArquivo (#269)', () => {
+  afterEach(() => definirAoPerderASessao(undefined))
+
+  it('devolve o conteúdo e o nome do Content-Disposition', async () => {
+    servidor.use(
+      http.get(
+        `${API}/arquivo`,
+        () =>
+          new HttpResponse('conteúdo', {
+            headers: {
+              'Content-Type': 'application/zip',
+              'Content-Disposition': 'attachment; filename="dados.zip"',
+            },
+          }),
+      ),
+    )
+
+    const arquivo = await baixarArquivo('/arquivo', { mes: '2026-11' })
+
+    expect(arquivo.nome).toBe('dados.zip')
+    expect(await arquivo.conteudo.text()).toBe('conteúdo')
+  })
+
+  it('sem Content-Disposition, o nome fica indefinido', async () => {
+    servidor.use(http.get(`${API}/arquivo`, () => new HttpResponse('x')))
+
+    expect((await baixarArquivo('/arquivo')).nome).toBeUndefined()
+  })
+
+  it('erros viram ErroDaApi, e o 401 avisa a sessão', async () => {
+    const aoPerder = vi.fn()
+    definirAoPerderASessao(aoPerder)
+    servidor.use(
+      http.get(`${API}/arquivo`, () =>
+        HttpResponse.json(
+          { title: 'Não autenticado', status: 401, detail: 'Entre.' },
+          {
+            status: 401,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+      ),
+      http.get(
+        `${API}/quebrado`,
+        () => new HttpResponse('ops', { status: 500 }),
+      ),
+    )
+
+    await expect(baixarArquivo('/arquivo')).rejects.toMatchObject({
+      status: 401,
+      detalhe: 'Entre.',
+    })
+    expect(aoPerder).toHaveBeenCalledOnce()
+
+    await expect(baixarArquivo('/quebrado')).rejects.toMatchObject({
+      status: 500,
+    })
+    expect(aoPerder).toHaveBeenCalledOnce()
+  })
+
+  it('sem resposta do servidor, é erro de conexão (status 0)', async () => {
+    servidor.use(http.get(`${API}/arquivo`, () => HttpResponse.error()))
+
+    await expect(baixarArquivo('/arquivo')).rejects.toMatchObject({
+      status: 0,
+    })
+  })
+})
+
+describe('nomeDoArquivo (#269)', () => {
+  it('lê o nome com e sem aspas', () => {
+    expect(nomeDoArquivo('attachment; filename="a b.zip"')).toBe('a b.zip')
+    expect(nomeDoArquivo('attachment; filename=dados.pdf')).toBe('dados.pdf')
+  })
+
+  it('sem nome, devolve undefined', () => {
+    expect(nomeDoArquivo(null)).toBeUndefined()
+    expect(nomeDoArquivo('attachment')).toBeUndefined()
   })
 })
