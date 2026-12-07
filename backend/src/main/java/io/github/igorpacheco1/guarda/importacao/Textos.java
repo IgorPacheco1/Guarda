@@ -37,6 +37,24 @@ final class Textos {
     }
 
     /**
+     * A descrição reduzida ao que identifica o estabelecimento, para comparar com o histórico da
+     * pessoa (categoria sugerida, #275): sem acento, sem maiúscula, sem números nem pontuação.
+     * {@code "IFOOD *Restaurante 1234"} e {@code "iFood restaurante"} dão a mesma chave. Vazia vira
+     * {@code null}.
+     */
+    static String chave(String descricao) {
+        if (descricao == null) {
+            return null;
+        }
+        String chave = java.text.Normalizer.normalize(descricao, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z]+", " ")
+                .strip();
+        return chave.isEmpty() ? null : chave;
+    }
+
+    /**
      * A descrição do banco pronta para guardar: sem caracteres de controle, sem espaços repetidos
      * ou nas pontas, e cortada em {@value #TAMANHO_DA_DESCRICAO} caracteres. Vazia vira {@code null}.
      */
