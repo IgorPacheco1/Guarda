@@ -103,6 +103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/importacoes/previa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prévia da importação de um extrato
+         * @description Lê o extrato (OFX, CSV do Nubank ou CSV com as colunas indicadas) e devolve os lançamentos com a categoria sugerida e os que parecem já estar no app. Nada é gravado, e o arquivo não fica guardado. Até 2 MB e 1.000 lançamentos.
+         */
+        post: operations["previa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categorias": {
         parameters: {
             query?: never;
@@ -535,6 +555,79 @@ export interface components {
              * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
              */
             categoriaId: string;
+        };
+        LancamentoParecidoResponse: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @example 2026-11-20
+             */
+            data: string;
+            /** @example 63.1 */
+            valor: number;
+            /**
+             * @description Pode faltar: a descrição é opcional.
+             * @example Feira
+             */
+            descricao?: string;
+            /** @example Mercado */
+            categoria: string;
+        };
+        LinhaDaPreviaResponse: {
+            /**
+             * Format: date
+             * @example 2026-11-20
+             */
+            data: string;
+            /**
+             * @description O texto do banco; pode faltar.
+             * @example MERCADO SAO JOAO
+             */
+            descricao?: string;
+            /**
+             * @description Sempre positivo.
+             * @example 187.35
+             */
+            valor: number;
+            /**
+             * @description Vem do sinal no extrato.
+             * @example DESPESA
+             * @enum {string}
+             */
+            tipo: "RECEITA" | "DESPESA";
+            /** @description Pelo histórico da pessoa; sem histórico, a categoria padrão do tipo. */
+            categoriaSugerida: components["schemas"]["CategoriaResponse"];
+            /**
+             * @example NOVO
+             * @enum {string}
+             */
+            situacao: "NOVO" | "TALVEZ_JA_LANCADO" | "JA_IMPORTADO";
+            /** @description Hash que reconhece o lançamento numa reimportação; volta igual na confirmação. Falta quando o extrato não identifica o lançamento. */
+            idExterno?: string;
+            /** @description Só em TALVEZ_JA_LANCADO: o lançamento parecido que já existe. */
+            parecido?: components["schemas"]["LancamentoParecidoResponse"];
+        };
+        PreviaDaImportacaoResponse: {
+            /**
+             * @description De onde veio o extrato.
+             * @example Nubank, conta
+             */
+            origem: string;
+            /**
+             * Format: date
+             * @description Data do lançamento mais antigo.
+             * @example 2026-11-01
+             */
+            de: string;
+            /**
+             * Format: date
+             * @description Data do lançamento mais recente.
+             * @example 2026-11-24
+             */
+            ate: string;
+            /** @description Os lançamentos, na ordem do extrato. */
+            lancamentos: components["schemas"]["LinhaDaPreviaResponse"][];
         };
         CriarCategoriaRequest: {
             /**
@@ -1332,6 +1425,105 @@ export interface operations {
             };
             /** @description O `id` é de uma transação que foi excluída: um reenvio atrasado não a recria. O app deve perguntar se descarta o lançamento ou se lança de novo, com um `id` novo. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    previa: {
+        parameters: {
+            query?: {
+                /** @description Só para CSV não reconhecido: a coluna da data, começando em 0. */
+                colunaData?: number;
+                /** @description Só para CSV não reconhecido: a coluna da descrição. */
+                colunaDescricao?: number;
+                /** @description Só para CSV não reconhecido: a coluna do valor. */
+                colunaValor?: number;
+                /** @description Só para CSV não reconhecido: true se a despesa vem com sinal de menos. */
+                despesaNegativa?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    arquivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A prévia, para a pessoa revisar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreviaDaImportacaoResponse"];
+                };
+            };
+            /** @description Extrato com problema (a mensagem diz o lançamento ou a linha). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Sem login (ou sessão expirada). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Arquivo maior que 2 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O arquivo não é um extrato em texto (PDF, imagem...). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description CSV não reconhecido: indique as colunas. Leva primeirasLinhas. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Prévias demais em pouco tempo. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
