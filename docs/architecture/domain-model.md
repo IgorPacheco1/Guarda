@@ -105,6 +105,7 @@ histórico mudaria sem ninguém perceber.
 | `descricao` | `VARCHAR(255)` | sim | Opcional, para lançar rápido no celular ("Mercado" já basta). |
 | `criado_em` | `TIMESTAMPTZ` | não | Quando o registro foi criado (UTC). É diferente de `data`. |
 | `atualizado_em` | `TIMESTAMPTZ` | não | Quando foi alterado por último. Ajuda a investigar problemas. |
+| `id_externo` | `VARCHAR(64)` | sim | Só nos lançamentos importados de um extrato (V11, #272, ADR-0038): o hash SHA-256 do que identifica o lançamento no banco. Reconhece o mesmo lançamento numa reimportação. |
 
 Restrições:
 
@@ -112,6 +113,10 @@ Restrições:
   viraria uma receita disfarçada.
 - `FOREIGN KEY (categoria_id) REFERENCES categoria (id) ON DELETE RESTRICT`: não dá para apagar
   uma categoria que ainda tem transações. Sem isso o histórico perderia a classificação.
+- `CHECK (id_externo ~ '^[0-9a-f]{64}$')`: só aceita o formato do hash. O identificador do banco
+  inclui o número da conta, que nunca pode ficar gravado; se um bug tentasse gravar o texto puro, o
+  banco recusaria. A pessoa também entra no hash (`importacao/IdExterno`), então o mesmo extrato
+  importado por duas pessoas dá valores diferentes.
 
 Regras de negócio (API):
 
@@ -179,6 +184,7 @@ Spring Session e não fazem parte do domínio.
 | `transacao (categoria_id)` | O PostgreSQL **não** cria índice para FK automaticamente. Sem ele, o resumo por categoria e o `ON DELETE RESTRICT` precisam ler a tabela inteira. |
 | `categoria (lower(nome))` único, só do sistema; `categoria (usuario_id, lower(nome))` único, só dos usuários | Garantem a unicidade do nome por dono (ver acima). |
 | `transacao_excluida (usuario_id)` | O PostgreSQL não indexa FK sozinho; sem ele, excluir uma conta leria a tabela inteira. |
+| `transacao (usuario_id, id_externo)` único, só onde `id_externo` não é nulo | A mesma pessoa não importa o mesmo lançamento duas vezes (V11). Índice parcial: os lançamentos feitos à mão nem entram nele. |
 
 Índices têm custo (espaço e escrita mais lenta), por isso só entram os que têm uma consulta
 prevista.
