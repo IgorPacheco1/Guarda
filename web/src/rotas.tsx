@@ -7,6 +7,7 @@ import { CriarContaPagina } from './paginas/CriarContaPagina.tsx'
 import { EditarLancamentoPagina } from './paginas/EditarLancamentoPagina.tsx'
 import { EntrarPagina } from './paginas/EntrarPagina.tsx'
 import { ExportarPagina } from './paginas/ExportarPagina.tsx'
+import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada.tsx'
@@ -44,6 +45,7 @@ export const rotas: RouteObject[] = [
       { path: 'conta/senha', element: <TrocarSenhaPagina /> },
       { path: 'conta/privacidade', element: <PrivacidadePagina /> },
       { path: 'conta/exportar', element: <ExportarPagina /> },
+      { path: 'conta/importar', element: <ImportarPagina /> },
       { path: 'lancamentos/:id', element: <EditarLancamentoPagina /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],
