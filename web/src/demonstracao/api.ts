@@ -1,6 +1,8 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import type {
+  LinhaDaPrevia,
   PerfilEditado,
+  PreviaDaImportacao,
   Categoria,
   CategoriaEditada,
   Credenciais,
@@ -182,6 +184,13 @@ export function respostasDaDemonstracao(
           'Content-Disposition': `attachment; filename="guarda-${mes}.pdf"`,
         },
       })
+    }),
+    // Prévia da importação (#277): um extrato de exemplo, qualquer que seja o arquivo. Na
+    // demonstração não há servidor para ler o extrato de verdade.
+    http.post(`${API}/importacoes/previa`, () => {
+      const naoLogado = exigirLogin()
+      if (naoLogado) return naoLogado
+      return HttpResponse.json(previaDeExemplo(banco))
     }),
     // Perfil (#193): muda nome e/ou avatar; o que não vier fica como está.
     http.patch(`${API}/eu/perfil`, async ({ request }) => {
@@ -484,4 +493,93 @@ function resumoDoTipo(transacoes: Transacao[]) {
     })
     .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'))
   return { total, categorias }
+}
+
+/** Um id externo de exemplo: 64 dígitos hexadecimais, como os da API. */
+function idExternoDeExemplo(numero: number): string {
+  return numero.toString(16).padStart(64, '0')
+}
+
+/** "2026-11-18" menos alguns dias, no mesmo formato. */
+function diasAtras(dias: number): string {
+  const dia = dataLocal(hoje())
+  dia.setDate(dia.getDate() - dias)
+  return paraTextoDaApi(dia)
+}
+
+/**
+ * A prévia de exemplo (#277): lançamentos novos, um "talvez já lançado" igual ao lançamento mais
+ * recente do banco de exemplo e um "já importado", para a revisão mostrar os três casos.
+ */
+export function previaDeExemplo(
+  banco: BancoDaDemonstracao,
+): PreviaDaImportacao {
+  const categoria = (nome: string) =>
+    banco.categorias.find((c) => c.nome === nome) ?? banco.categorias[0]
+  const linhas: LinhaDaPrevia[] = [
+    {
+      data: diasAtras(1),
+      descricao: 'PADARIA PÃO DOURADO',
+      valor: 12.5,
+      tipo: 'DESPESA',
+      categoriaSugerida: categoria('Alimentação fora'),
+      situacao: 'NOVO',
+      idExterno: idExternoDeExemplo(1),
+    },
+    {
+      data: diasAtras(2),
+      descricao: 'IFOOD *RESTAURANTE',
+      valor: 42.9,
+      tipo: 'DESPESA',
+      categoriaSugerida: categoria('Alimentação fora'),
+      situacao: 'NOVO',
+      idExterno: idExternoDeExemplo(2),
+    },
+    {
+      data: diasAtras(3),
+      descricao: 'UBER *TRIP',
+      valor: 18.4,
+      tipo: 'DESPESA',
+      categoriaSugerida: categoria('Transporte'),
+      situacao: 'NOVO',
+      idExterno: idExternoDeExemplo(3),
+    },
+    {
+      data: diasAtras(10),
+      descricao: 'NETFLIX.COM',
+      valor: 39.9,
+      tipo: 'DESPESA',
+      categoriaSugerida: categoria('Assinaturas'),
+      situacao: 'JA_IMPORTADO',
+      idExterno: idExternoDeExemplo(4),
+    },
+  ]
+  const recente = [...banco.transacoes].sort((a, b) =>
+    a.data < b.data ? 1 : -1,
+  )[0]
+  if (recente) {
+    const daRecente = categoria(recente.categoria.nome)
+    linhas.splice(3, 0, {
+      data: recente.data,
+      descricao: (recente.descricao ?? recente.categoria.nome).toUpperCase(),
+      valor: recente.valor,
+      tipo: daRecente.tipo,
+      categoriaSugerida: daRecente,
+      situacao: 'TALVEZ_JA_LANCADO',
+      parecido: {
+        id: recente.id,
+        data: recente.data,
+        valor: recente.valor,
+        descricao: recente.descricao ?? undefined,
+        categoria: recente.categoria.nome,
+      },
+    })
+  }
+  const datas = linhas.map((linha) => linha.data).sort()
+  return {
+    origem: 'Extrato de exemplo',
+    de: datas[0],
+    ate: datas[datas.length - 1],
+    lancamentos: linhas,
+  }
 }

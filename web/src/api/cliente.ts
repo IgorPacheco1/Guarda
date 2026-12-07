@@ -22,18 +22,25 @@ export class ErroDaApi extends Error {
   readonly titulo: string
   /** Erros por campo (só nos 400 de dados inválidos). */
   readonly erros: ErroDeCampo[]
+  /**
+   * As primeiras linhas de um CSV que o servidor não reconheceu (só no 422 da prévia da
+   * importação, #277), para a tela de indicar as colunas.
+   */
+  readonly primeirasLinhas: string[][]
 
   constructor(
     status: number,
     titulo: string,
     detalhe: string,
     erros: ErroDeCampo[] = [],
+    primeirasLinhas: string[][] = [],
   ) {
     super(detalhe)
     this.name = 'ErroDaApi'
     this.status = status
     this.titulo = titulo
     this.erros = erros
+    this.primeirasLinhas = primeirasLinhas
   }
 
   /** A mensagem para mostrar ao usuário (o `detail` do ProblemDetail). */
@@ -100,6 +107,7 @@ export function definirAoPerderASessao(funcao: (() => void) | undefined): void {
 export type Parametros = Record<string, string | undefined>
 
 type Opcoes = {
+  /** Vai em JSON; um `FormData` vai como está, em multipart (o upload da importação, #277). */
   corpo?: unknown
   parametros?: Parametros
   /**
@@ -157,6 +165,8 @@ async function enviar<T>(
   { corpo, parametros, tempoLimiteMs }: Opcoes,
 ): Promise<T> {
   const temCorpo = corpo !== undefined
+  // FormData: o navegador monta o multipart e põe o Content-Type com o separador certo.
+  const formulario = corpo instanceof FormData
   const csrf = alteraDados(metodo) ? await obterTokenCsrf(tempoLimiteMs) : null
 
   let resposta: Response
@@ -165,10 +175,12 @@ async function enviar<T>(
       method: metodo,
       headers: {
         Accept: 'application/json, application/problem+json',
-        ...(temCorpo ? { 'Content-Type': 'application/json' } : {}),
+        ...(temCorpo && !formulario
+          ? { 'Content-Type': 'application/json' }
+          : {}),
         ...(csrf ? { [csrf.cabecalho]: csrf.token } : {}),
       },
-      body: temCorpo ? JSON.stringify(corpo) : undefined,
+      body: formulario ? corpo : temCorpo ? JSON.stringify(corpo) : undefined,
       signal:
         tempoLimiteMs === undefined
           ? undefined
@@ -256,7 +268,9 @@ function consulta(parametros?: Parametros): string {
 /** Lê o ProblemDetail da resposta. Se o corpo não for JSON, usa uma mensagem padrão. */
 async function erroDaResposta(resposta: Response): Promise<ErroDaApi> {
   try {
-    const problema = (await resposta.json()) as Problema
+    const problema = (await resposta.json()) as Problema & {
+      primeirasLinhas?: unknown
+    }
     return new ErroDaApi(
       resposta.status,
       problema.title ?? 'Erro',
@@ -265,6 +279,10 @@ async function erroDaResposta(resposta: Response): Promise<ErroDaApi> {
         campo: erro.campo ?? '',
         mensagem: erro.mensagem ?? '',
       })),
+      // Só o 422 da importação manda as primeiras linhas (#277); qualquer outra coisa é lista vazia.
+      Array.isArray(problema.primeirasLinhas)
+        ? (problema.primeirasLinhas as string[][])
+        : [],
     )
   } catch {
     return new ErroDaApi(

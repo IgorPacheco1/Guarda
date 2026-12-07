@@ -50,5 +50,13 @@ export type ExclusaoDeConta = Esquemas['ExcluirContaRequest']
 /** O token CSRF da sessão e o nome do cabeçalho em que ele volta (ADR-0020). */
 export type TokenCsrf = Esquemas['CsrfResponse']
 
+/** A prévia de um extrato (#275): nada gravado ainda. */
+export type PreviaDaImportacao = Esquemas['PreviaDaImportacaoResponse']
+export type LinhaDaPrevia = Esquemas['LinhaDaPreviaResponse']
+export type SituacaoNaPrevia = LinhaDaPrevia['situacao']
+/** Um lançamento revisado, para salvar (#276). */
+export type LancamentoImportado = Esquemas['LancamentoImportadoRequest']
+export type ImportacaoConcluida = Esquemas['ImportacaoConcluidaResponse']
+
 export type Problema = Esquemas['Problema']
 export type ErroDeCampo = Esquemas['ErroDeCampo']

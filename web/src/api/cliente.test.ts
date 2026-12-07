@@ -243,6 +243,71 @@ describe('CSRF e sessão vencida (#130)', () => {
   })
 })
 
+describe('envio de arquivo (#277)', () => {
+  beforeEach(() => descartarTokenCsrf())
+
+  it('manda o FormData como está, com o token CSRF e sem o Content-Type de JSON', async () => {
+    servidor.use(http.post(`${API}/exemplo`, () => HttpResponse.json({})))
+    const espiao = vi.spyOn(globalThis, 'fetch')
+    const formulario = new FormData()
+    formulario.append('campo', 'valor')
+
+    await requisicao('POST', '/exemplo', { corpo: formulario })
+
+    const opcoes = espiao.mock.calls.at(-1)?.[1]
+    espiao.mockRestore()
+    expect(opcoes?.body).toBe(formulario)
+    // O navegador põe o multipart/form-data com o "boundary"; o app não pode sobrescrever.
+    const cabecalhos = new Headers(opcoes?.headers)
+    expect(cabecalhos.has('Content-Type')).toBe(false)
+    expect(cabecalhos.get('X-XSRF-TOKEN')).toBe('token-de-teste')
+  })
+
+  it('guarda as primeiras linhas do CSV não reconhecido (422)', async () => {
+    servidor.use(
+      http.post(`${API}/exemplo`, () =>
+        HttpResponse.json(
+          {
+            title: 'CSV não reconhecido',
+            status: 422,
+            detail: 'Não reconhecemos o formato deste CSV.',
+            primeirasLinhas: [
+              ['Data', 'Valor'],
+              ['03/11/2026', '-12,50'],
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    await expect(
+      requisicao('POST', '/exemplo', { corpo: {} }),
+    ).rejects.toMatchObject({
+      status: 422,
+      primeirasLinhas: [
+        ['Data', 'Valor'],
+        ['03/11/2026', '-12,50'],
+      ],
+    })
+  })
+
+  it('sem primeiras linhas (ou com algo que não é lista), a lista fica vazia', async () => {
+    servidor.use(
+      http.post(`${API}/exemplo`, () =>
+        HttpResponse.json(
+          { title: 'Erro', status: 422, detail: 'x', primeirasLinhas: 'não' },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    await expect(
+      requisicao('POST', '/exemplo', { corpo: {} }),
+    ).rejects.toMatchObject({ primeirasLinhas: [] })
+  })
+})
+
 describe('baixarArquivo (#269)', () => {
   afterEach(() => definirAoPerderASessao(undefined))
 

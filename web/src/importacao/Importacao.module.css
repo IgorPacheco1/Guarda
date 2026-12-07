@@ -1,0 +1,198 @@
+/* Importar extrato (#277, protótipos da #266). Só as variáveis do tema: funciona nos dois. */
+
+/* "Trocar o arquivo" é um botão (volta uma etapa), com a cara do link "Voltar". */
+.voltarComoBotao {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.passo {
+  margin: 0 0 var(--espaco-1);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+/* A área de escolher o arquivo: o rótulo do campo, que fica escondido. */
+.zona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-6) var(--espaco-4);
+  border: 2px dashed var(--cor-borda-campo);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--duracao-rapida) var(--curva-padrao);
+}
+
+.zona:hover {
+  border-color: var(--cor-destaque);
+}
+
+/* O campo escondido recebe o foco; o contorno aparece na área. */
+.zona:has(input:focus-visible) {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+.zona[data-lendo] {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+.iconeDaZona {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--raio-grande);
+  background: var(--cor-fundo);
+  color: var(--cor-destaque);
+}
+
+.tituloDaZona {
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.legendaDaZona {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.detalhes {
+  padding: 0 var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.resumoDosDetalhes {
+  display: flex;
+  align-items: center;
+  min-height: var(--altura-toque);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.passos {
+  margin: 0 0 var(--espaco-4);
+  padding-left: var(--espaco-5);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-medio);
+  line-height: 1.5;
+}
+
+.nota {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  line-height: 1.5;
+}
+
+.nota svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--cor-receita);
+}
+
+/* As primeiras linhas do CSV: rola de lado quando não cabe. */
+.tabela {
+  overflow-x: auto;
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.tabela:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+.tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-legenda);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela caption {
+  padding: var(--espaco-3) var(--espaco-3) var(--espaco-1);
+  color: var(--cor-texto-secundario);
+  font-weight: var(--peso-forte);
+  text-align: left;
+}
+
+.tabela th,
+.tabela td {
+  padding: var(--espaco-2) var(--espaco-3);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabela th {
+  color: var(--cor-texto-secundario);
+}
+
+.tabela tbody tr {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.sinal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.opcoesDoSinal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.opcaoDoSinal {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-3);
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+/* O escolhido: borda mais forte, além do círculo marcado do próprio campo. */
+.opcaoDoSinal:has(input:checked) {
+  border-width: 2px;
+  border-color: var(--cor-texto);
+}
+
+.opcaoDoSinal input {
+  accent-color: var(--cor-destaque);
+}
+
+.resumo {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}

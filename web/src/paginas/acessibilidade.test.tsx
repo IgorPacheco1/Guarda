@@ -254,6 +254,40 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Importar extrato (#277)', async () => {
+    renderizarApp('/conta/importar')
+    await screen.findByRole('heading', { level: 1, name: 'Importar extrato' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Importar extrato: indicar as colunas de um CSV desconhecido (#277)', async () => {
+    servidor.use(
+      http.post(`${API}/importacoes/previa`, () =>
+        HttpResponse.json(
+          {
+            title: 'CSV não reconhecido',
+            status: 422,
+            detail: 'Não reconhecemos o formato deste CSV.',
+            primeirasLinhas: [
+              ['Data', 'Histórico', 'Valor'],
+              ['03/11/2026', 'PADARIA', '-12,50'],
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/conta/importar')
+    await usuario.upload(
+      screen.getByLabelText(/Escolher arquivo/),
+      new File(['Data;Histórico'], 'banco.csv'),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Indicar as colunas' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Seus dados e privacidade, com a confirmação de excluir aberta (#217)', async () => {
     const { usuario } = renderizarApp('/conta/privacidade')
     await usuario.click(

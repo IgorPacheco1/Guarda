@@ -17,6 +17,7 @@ import {
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
+import { fazerPrevia } from '../api/importacao.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
 import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
@@ -377,6 +378,47 @@ describe('API da demonstração (#162)', () => {
 
     banco.logado = false
     expect(await statusDoErro(baixarPdfDoMes('2026-11'))).toBe(401)
+  })
+
+  it('a prévia da importação é um extrato de exemplo com os três casos, e só com login (#277)', async () => {
+    const previa = await fazerPrevia(
+      new File(['qualquer coisa'], 'extrato.ofx'),
+    )
+
+    expect(previa.origem).toBe('Extrato de exemplo')
+    expect(previa.lancamentos.map((l) => l.situacao)).toEqual([
+      'NOVO',
+      'NOVO',
+      'NOVO',
+      'TALVEZ_JA_LANCADO',
+      'JA_IMPORTADO',
+    ])
+    expect(previa.de <= previa.ate).toBe(true)
+    expect(previa.ate <= '2026-11-18').toBe(true)
+    const parecida = previa.lancamentos[3]
+    expect(parecida.parecido).toBeDefined()
+    expect(banco.transacoes.some((t) => t.id === parecida.parecido?.id)).toBe(
+      true,
+    )
+    for (const linha of previa.lancamentos) {
+      expect(linha.categoriaSugerida.tipo).toBe(linha.tipo)
+    }
+
+    banco.logado = false
+    expect(
+      await statusDoErro(fazerPrevia(new File(['x'], 'extrato.ofx'))),
+    ).toBe(401)
+  })
+
+  it('sem lançamentos no banco, a prévia de exemplo não tem o "talvez já lançado"', async () => {
+    banco.transacoes = []
+
+    const previa = await fazerPrevia(new File(['x'], 'extrato.ofx'))
+
+    expect(previa.lancamentos).toHaveLength(4)
+    expect(
+      previa.lancamentos.some((l) => l.situacao === 'TALVEZ_JA_LANCADO'),
+    ).toBe(false)
   })
 
   it('qualquer outro pedido para a API recebe um erro, sem sair do navegador', async () => {

@@ -1,4 +1,4 @@
-import { Download, Info, KeyRound, ShieldCheck } from 'lucide-react'
+import { Download, Info, KeyRound, ShieldCheck, Upload } from 'lucide-react'
 import type { Usuario } from '../api/tipos.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { CartaoDoPerfil } from '../conta/CartaoDoPerfil.tsx'
@@ -43,12 +43,19 @@ export function ContaPagina() {
           </>
         )}
 
-        {/* Levar os dados para fora (#269). "Importar extrato" entra aqui na #277. */}
+        {/* Trazer o extrato do banco (#277) e levar os dados para fora (#269). */}
         <section className={styles.grupo} aria-labelledby="secao-seus-dados">
           <h2 id="secao-seus-dados" className={styles.tituloDoGrupo}>
             Seus dados
           </h2>
           <div className={styles.lista}>
+            <LinhaDaConta
+              icone={Upload}
+              cor="turquesa"
+              titulo="Importar extrato"
+              subtitulo="OFX de qualquer banco ou CSV do Nubank"
+              para="/conta/importar"
+            />
             <LinhaDaConta
               icone={Download}
               cor="anil"
