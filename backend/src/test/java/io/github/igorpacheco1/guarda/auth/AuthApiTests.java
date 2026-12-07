@@ -310,6 +310,7 @@ class AuthApiTests {
         mockMvc.perform(get("/api/v1/transacoes")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/saldo")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/eu/exportacao")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/relatorios/mes?mes=2026-11")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/rota-que-nao-existe")).andExpect(status().isUnauthorized());
     }
 
