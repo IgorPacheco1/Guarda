@@ -27,6 +27,7 @@
 		<!-- Documentação OpenAPI e Swagger UI (ADR-0010). A linha 3.x é a do Spring Boot 4;
 		     o Spring Boot não gerencia esta versão, então o Dependabot mantém atualizada. -->
 		<springdoc.version>3.2.1</springdoc.version>
+		<openpdf.version>3.0.7</openpdf.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -63,6 +64,12 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- PDF do mês (ADR-0037, #270). Licença MPL 2.0 ou LGPL 2.1. -->
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>${openpdf.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

@@ -117,6 +117,19 @@ public interface TransacaoRepository extends JpaRepository<Transacao, UUID>, Jpa
     List<TotalDoDia> somarDespesasPorDia(@Param("usuarioId") UUID usuarioId,
                                          @Param("de") LocalDate de, @Param("ate") LocalDate ate);
 
+    /**
+     * Todas as transações do usuário no período, da mais antiga para a mais recente, já com a
+     * categoria (#270, PDF do mês). O {@code JOIN FETCH} traz a categoria na mesma consulta: sem
+     * ele, o Hibernate faria uma consulta a mais por categoria ao ler o nome de cada uma.
+     */
+    @Query("""
+            SELECT t FROM Transacao t JOIN FETCH t.categoria
+            WHERE t.usuarioId = :usuarioId AND t.data BETWEEN :de AND :ate
+            ORDER BY t.data, t.criadoEm, t.id
+            """)
+    List<Transacao> listarDoPeriodo(@Param("usuarioId") UUID usuarioId,
+                                    @Param("de") LocalDate de, @Param("ate") LocalDate ate);
+
     /** Quantas transações a pessoa tem (#194). As excluídas não contam: elas saem da tabela. */
     long countByUsuarioId(UUID usuarioId);
 

@@ -192,6 +192,15 @@ Esta licença **não é de código aberto** no sentido da OSI. Versões publicad
 (até a v0.4.0) continuaram sob a licença MIT para quem já as recebeu; ver
 [ADR-0023](docs/adr/0023-licenca-polyform-noncommercial.md). Para uso comercial, fale com o autor.
 
+### Componentes de terceiros
+
+O Guardá usa bibliotecas com licenças próprias, que continuam valendo para elas. Duas merecem nota:
+
+- [OpenPDF](https://github.com/LibrePDF/OpenPDF), que gera o PDF do mês: MPL 2.0 ou LGPL 2.1, usada
+  como dependência, sem modificação.
+- [Manrope](https://github.com/googlefonts/manrope), a fonte do app e do PDF: SIL Open Font License 1.1
+  (cópia em `backend/src/main/resources/fontes/Manrope-OFL.txt`).
+
 ## Autor
 
 **Igor Pacheco**, [@IgorPacheco1](https://github.com/IgorPacheco1)
