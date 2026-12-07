@@ -29,6 +29,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   (OFX, CSV do Nubank ou CSV com as colunas indicadas) e devolve os lançamentos com a categoria sugerida
   pelo histórico da pessoa e a situação de cada um: novo, "talvez já lançado" (mesma data, valor e tipo
   de um lançamento que já existe) ou já importado. **Nada é gravado** e o arquivo não fica guardado.
+- Confirmar a importação (#276, ADR-0038): `POST /api/v1/importacoes` salva os lançamentos revisados
+  numa transação só (um inválido não salva nenhum, e o erro diz qual) e ignora, sem erro, os que já
+  tinham sido importados. Aceita datas de até 5 anos atrás, para trazer o histórico, e 1 ano à frente,
+  para as parcelas da fatura do cartão.
 
 ### Segurança
 - Primeiro upload do app (#275, ADR-0038): até 2 MB e 1.000 lançamentos, tipo conferido pelo conteúdo

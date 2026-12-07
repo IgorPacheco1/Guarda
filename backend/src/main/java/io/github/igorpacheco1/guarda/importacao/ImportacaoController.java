@@ -1,17 +1,23 @@
 package io.github.igorpacheco1.guarda.importacao;
 
+import io.github.igorpacheco1.guarda.importacao.dto.ConfirmarImportacaoRequest;
+import io.github.igorpacheco1.guarda.importacao.dto.ImportacaoConcluidaResponse;
 import io.github.igorpacheco1.guarda.importacao.dto.PreviaDaImportacaoResponse;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -53,6 +59,20 @@ public class ImportacaoController {
             throw new ArquivoGrandeDemaisException();
         }
         return service.previa(arquivo.getBytes(), colunas(colunaData, colunaDescricao, colunaValor, despesaNegativa));
+    }
+
+    @Operation(summary = "Confirmar a importação",
+            description = "Salva os lançamentos que a pessoa deixou marcados na revisão, numa transação só: um "
+                    + "inválido não salva nenhum, e o erro diz qual (lancamentos[N].campo). Os que já foram "
+                    + "importados antes (mesmo idExterno) são ignorados e contados, sem erro. Datas de até 5 anos "
+                    + "atrás e 1 ano à frente.")
+    @ApiResponse(responseCode = "201", description = "Quantos foram salvos e ignorados, e as somas.")
+    @ApiResponse(responseCode = "400", description = "Um lançamento inválido; nada foi salvo.")
+    @ApiResponse(responseCode = "401", description = "Sem login (ou sessão expirada).")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ImportacaoConcluidaResponse confirmar(@Valid @RequestBody ConfirmarImportacaoRequest request) {
+        return service.confirmar(request);
     }
 
     /** As três colunas vêm juntas ou nenhuma vem. */

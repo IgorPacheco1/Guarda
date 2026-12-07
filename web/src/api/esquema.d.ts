@@ -103,6 +103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/importacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar a importação
+         * @description Salva os lançamentos que a pessoa deixou marcados na revisão, numa transação só: um inválido não salva nenhum, e o erro diz qual (lancamentos[N].campo). Os que já foram importados antes (mesmo idExterno) são ignorados e contados, sem erro. Datas de até 5 anos atrás e 1 ano à frente.
+         */
+        post: operations["confirmar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/importacoes/previa": {
         parameters: {
             query?: never;
@@ -555,6 +575,60 @@ export interface components {
              * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
              */
             categoriaId: string;
+        };
+        ConfirmarImportacaoRequest: {
+            /** @description De 1 a 1.000 lançamentos. */
+            lancamentos: components["schemas"]["LancamentoImportadoRequest"][];
+        };
+        LancamentoImportadoRequest: {
+            /**
+             * @description Sempre positivo, com até 2 casas decimais.
+             * @example 187.35
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description Dia do lançamento (AAAA-MM-DD).
+             * @example 2026-11-20
+             */
+            data: string;
+            /**
+             * @description Opcional. Até 255 caracteres; em branco vira null.
+             * @example MERCADO SAO JOAO
+             */
+            descricao?: string;
+            /**
+             * Format: uuid
+             * @description A categoria escolhida na revisão.
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            categoriaId: string;
+            /** @description Opcional: o idExterno que a prévia devolveu, sem mudar. Reconhece o lançamento numa reimportação. */
+            idExterno?: string;
+        };
+        ImportacaoConcluidaResponse: {
+            /**
+             * Format: int32
+             * @description Quantos lançamentos foram salvos.
+             * @example 4
+             */
+            salvos: number;
+            /**
+             * Format: int32
+             * @description Quantos foram ignorados porque o mesmo lançamento do banco já tinha sido importado.
+             * @example 0
+             */
+            ignorados: number;
+            /**
+             * @description Soma das receitas salvas.
+             * @example 300
+             */
+            receitas: number;
+            /**
+             * @description Soma das despesas salvas.
+             * @example 248.65
+             */
+            despesas: number;
         };
         LancamentoParecidoResponse: {
             /** Format: uuid */
@@ -1425,6 +1499,57 @@ export interface operations {
             };
             /** @description O `id` é de uma transação que foi excluída: um reenvio atrasado não a recria. O app deve perguntar se descarta o lançamento ou se lança de novo, com um `id` novo. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    confirmar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmarImportacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Quantos foram salvos e ignorados, e as somas. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportacaoConcluidaResponse"];
+                };
+            };
+            /** @description Um lançamento inválido; nada foi salvo. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Sem login (ou sessão expirada). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
