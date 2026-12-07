@@ -43,6 +43,12 @@
   cursor: pointer;
 }
 
+/* O PDF enquanto baixa (#271): apagado, como os outros botões desabilitados. */
+.seta:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+
 .saldo {
   display: flex;
   flex-direction: column;
