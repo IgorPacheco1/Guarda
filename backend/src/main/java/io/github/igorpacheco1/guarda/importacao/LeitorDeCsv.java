@@ -12,7 +12,6 @@ import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Lê extratos em CSV (#274, ADR-0038): os do Nubank (conta e fatura do cartão), reconhecidos pelo
@@ -41,8 +40,6 @@ public class LeitorDeCsv {
     /** As datas que os bancos usam. O ano em quatro dígitos e em posições diferentes impede confusão. */
     private static final List<DateTimeFormatter> FORMATOS_DE_DATA = List.of(
             formato("dd/MM/uuuu"), formato("uuuu-MM-dd"), formato("dd-MM-uuuu"), formato("dd.MM.uuuu"));
-
-    private static final Pattern NUMERO = Pattern.compile("^[+-]?\\d+([.,]\\d+)*$");
 
     public ExtratoLido ler(byte[] arquivo, ColunasIndicadas colunas) {
         String texto = Textos.decodificar(arquivo);
@@ -166,7 +163,7 @@ public class LeitorDeCsv {
         if (entreParenteses) {
             limpo = "-" + limpo.substring(1, limpo.length() - 1);
         }
-        if (!NUMERO.matcher(limpo).matches()) {
+        if (!Textos.ehNumero(limpo, Integer.MAX_VALUE)) {
             throw new ExtratoInvalidoException("Linha " + numero + ": valor inválido (" + texto.strip() + ").");
         }
         int ultimoPonto = limpo.lastIndexOf('.');
