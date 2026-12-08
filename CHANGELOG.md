@@ -41,6 +41,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   categoria do tipo e repetição, com "em quantas vezes" e a data da última parcela na parcelada. Excluir
   pede confirmação e avisa que os lançamentos já gerados ficam. Sem internet, a tela avisa que as contas
   precisam de conexão. A demonstração tem contas de exemplo (uma de cada repetição e uma atrasada).
+- Preencher a conta pelo código do boleto (#306): em Nova conta, colar (botão "Colar", onde o navegador
+  deixa) ou digitar a linha digitável preenche o valor e o vencimento. Lê o boleto bancário (47 números, ou o
+  código de barras de 44) e as contas de luz, água e tributos (48; só o valor, porque o vencimento não vem no
+  código). Confere todos os dígitos verificadores e usa o fator de vencimento novo (de 22/02/2025) ou o antigo,
+  o que der a data mais perto de hoje. Código errado mostra o motivo sem apagar o que foi digitado. Tudo no
+  aparelho: o código não é salvo nem enviado, e não há dependência nova.
 
 ### Alterado
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem
