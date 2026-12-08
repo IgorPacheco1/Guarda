@@ -97,6 +97,57 @@ Ref fk_transacao_usuario: transacao.usuario_id > usuario.id [delete: cascade]
 Ref fk_transacao_excluida_usuario: transacao_excluida.usuario_id > usuario.id [delete: cascade]
 Ref fk_categoria_usuario: categoria.usuario_id > usuario.id [delete: cascade]
 
+Table conta {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null, note: 'Dona da conta (V12)']
+  categoria_id uuid [not null, note: 'Pagar ou receber vem do tipo da categoria']
+  descricao varchar(255) [not null, note: 'Obrigatória: identifica a conta na lista']
+  valor numeric(19,2) [not null, note: 'Valor previsto; o pago fica no lançamento']
+  primeiro_vencimento date [not null]
+  repeticao varchar(10) [not null, note: "'NAO_REPETE', 'MENSAL', 'ANUAL' ou 'PARCELADA'"]
+  parcelas integer [null, note: 'Só na parcelada, de 2 a 120']
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (id, usuario_id) [unique, name: 'uk_conta_id_usuario', note: 'Alvo da FK composta do pagamento']
+    usuario_id [name: 'idx_conta_usuario']
+    categoria_id [name: 'idx_conta_categoria']
+  }
+
+  checks {
+    `valor > 0` [name: 'ck_conta_valor_positivo']
+    `char_length(trim(descricao)) > 0` [name: 'ck_conta_descricao_nao_vazia']
+    `repeticao IN ('NAO_REPETE', 'MENSAL', 'ANUAL', 'PARCELADA')` [name: 'ck_conta_repeticao']
+    `(repeticao = 'PARCELADA' AND parcelas IS NOT NULL AND parcelas BETWEEN 2 AND 120) OR (repeticao <> 'PARCELADA' AND parcelas IS NULL)` [name: 'ck_conta_parcelas']
+  }
+
+  Note: 'Conta a pagar ou a receber (V12, #301, ADR-0039). Os vencimentos são calculados pela regra; só os pagamentos são gravados.'
+}
+
+Table conta_pagamento {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  conta_id uuid [not null]
+  vencimento date [not null, note: 'O vencimento pago (a data do pagamento fica no lançamento)']
+  transacao_id uuid [not null, note: 'O lançamento que o pagamento gerou']
+  criado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (conta_id, vencimento) [unique, name: 'uk_conta_pagamento_vencimento', note: 'Um vencimento é pago uma vez só']
+    transacao_id [unique, name: 'uk_conta_pagamento_transacao']
+    usuario_id [name: 'idx_conta_pagamento_usuario']
+  }
+
+  Note: 'Vencimentos pagos ou recebidos (V12, #301, ADR-0039).'
+}
+
+Ref fk_conta_usuario: conta.usuario_id > usuario.id [delete: cascade]
+Ref fk_conta_categoria: conta.categoria_id > categoria.id [delete: restrict]
+Ref fk_conta_pagamento_conta: conta_pagamento.(conta_id, usuario_id) > conta.(id, usuario_id) [delete: cascade]
+Ref fk_conta_pagamento_transacao: conta_pagamento.transacao_id > transacao.id [delete: cascade]
+Ref fk_conta_pagamento_usuario: conta_pagamento.usuario_id > usuario.id [delete: cascade]
+
 // Contador de falhas de login (V6, ADR-0022). Sem chave estrangeira: vale também para e-mails sem conta.
 Table tentativa_login {
   id uuid [pk, default: `gen_random_uuid()`]
