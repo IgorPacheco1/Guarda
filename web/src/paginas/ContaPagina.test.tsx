@@ -10,6 +10,7 @@ import { ESTATISTICAS, respostasPadrao, USUARIO } from '../testes/dados.ts'
 import { semRepetidos } from '../testes/pedidos.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
+import { esperarFoco } from '../testes/foco.ts'
 
 function problema(
   status: number,
@@ -383,7 +384,7 @@ describe('tela Conta (#130)', () => {
         { nome: 'Ana Souza', avatar: 'iniciais:verde' },
       ])
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(editar).toHaveFocus()
+      await esperarFoco(editar)
       expect(
         screen.getByRole('region', { name: 'Seu perfil' }),
       ).toHaveTextContent('AS')
@@ -576,7 +577,7 @@ describe('tela Conta (#130)', () => {
         within(folha).getByRole('button', { name: 'Entendi' }),
       )
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(linha).toHaveFocus()
+      await esperarFoco(linha)
     })
   })
 

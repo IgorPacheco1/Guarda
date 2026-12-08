@@ -15,6 +15,7 @@ import {
 } from '../testes/dados.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
+import { esperarFoco } from '../testes/foco.ts'
 
 const ID_A = 'a'.repeat(64)
 const ID_B = 'b'.repeat(64)
@@ -223,11 +224,11 @@ describe('Importar extrato: revisar e salvar (#278)', () => {
     await usuario.click(within(folha).getByRole('button', { name: 'Mercado' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(
+    await esperarFoco(() =>
       screen.getByRole('button', {
         name: 'Categoria de PADARIA: Mercado. Trocar',
       }),
-    ).toHaveFocus()
+    )
     expect(
       screen.getByRole('button', {
         name: 'Categoria de Padaria: Mercado. Trocar',
@@ -354,7 +355,7 @@ describe('Importar extrato: revisar e salvar (#278)', () => {
       },
     ])
     expect(screen.getByRole('status')).toHaveTextContent('3 lançamentos salvos')
-    expect(screen.getByRole('status')).toHaveFocus()
+    await esperarFoco(() => screen.getByRole('status'))
     expect(screen.getByText('+ R$ 4.800,00')).toBeInTheDocument()
     expect(screen.getByText('− R$ 20,50')).toBeInTheDocument()
     expect(screen.queryByText(/ignorad/)).not.toBeInTheDocument()
@@ -459,9 +460,9 @@ describe('Importar extrato: revisar e salvar (#278)', () => {
       const pergunta = screen.getByRole('alertdialog', {
         name: 'Sair sem salvar?',
       })
-      expect(
+      await esperarFoco(() =>
         within(pergunta).getByRole('button', { name: 'Continuar revisando' }),
-      ).toHaveFocus()
+      )
       await usuario.click(
         within(pergunta).getByRole('button', { name: 'Continuar revisando' }),
       )

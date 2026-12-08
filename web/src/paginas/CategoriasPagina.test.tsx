@@ -12,6 +12,7 @@ import {
 import { semRepetidos } from '../testes/pedidos.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
+import { esperarFoco } from '../testes/foco.ts'
 
 const PROBLEMA = { 'Content-Type': 'application/problem+json' }
 
@@ -214,7 +215,7 @@ describe('tela de categorias', () => {
       { nome: 'Freela', icone: 'paw-print', cor: 'roxo', tipo: 'RECEITA' },
     ])
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(nova).toHaveFocus()
+    await esperarFoco(nova)
     // Já mostra a aba do tipo da categoria nova.
     expect(screen.getByRole('button', { name: 'Receitas' })).toHaveAttribute(
       'aria-pressed',
@@ -328,7 +329,7 @@ describe('tela de categorias', () => {
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(editar).toHaveFocus()
+    await esperarFoco(editar)
   })
 
   it('no StrictMode, a folha de nova categoria e a de editar abrem e ficam abertas (#215)', async () => {
@@ -355,11 +356,11 @@ describe('tela de categorias', () => {
     const nova = screen.getByRole('button', { name: 'Nova' })
 
     await usuario.click(nova)
-    await waitFor(() => expect(screen.getByLabelText('Nome')).toHaveFocus())
+    await esperarFoco(() => screen.getByLabelText('Nome'))
     await usuario.keyboard('{Escape}')
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(nova).toHaveFocus()
+    await esperarFoco(nova)
   })
 
   it('exclui depois de confirmar', async () => {
