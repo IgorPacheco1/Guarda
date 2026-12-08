@@ -57,6 +57,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   receber ali mesmo e "Ver todas". Nos outros meses, as contas daquele mês, pagas ou não. Pagar pelo cartão
   atualiza o saldo e a lista do Mês na hora. Sem contas, o cartão não aparece; sem internet, some sem erro; se
   só ele falhar, o resto do Mês continua. Respeita o olho de esconder os valores.
+- Contas no calendário do app (#309): nas Contas, "Ver como" Lista ou Calendário. A grade do mês começa no
+  domingo, com setas para os meses e as marcas de cada dia (a pagar: ponto; a receber: anel; atrasada: "!";
+  paga ou recebida: ✓) e a legenda. Cada dia diz ao leitor de tela quantas contas tem, e as setas do teclado
+  andam pelos dias. Tocar num dia mostra as contas dele, com pagar ou receber. O app lembra a última visão,
+  no aparelho (e esquece ao sair, com as outras preferências).
 
 ### Corrigido
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
