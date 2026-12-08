@@ -43,10 +43,13 @@ export function ContaPagina() {
               podeEditar={false}
               aoMudar={atualizarUsuario}
             />
-            <p className={styles.texto} role="status">
-              Sem conexão: sua sessão será conferida quando a internet voltar.
-              Os lançamentos ficam guardados no aparelho até lá.
-            </p>
+            {/* Enquanto a conferência ao abrir está no caminho (#326), não há o que avisar. */}
+            {!estado.conferindo && (
+              <p className={styles.texto} role="status">
+                Sem conexão: sua sessão será conferida quando a internet voltar.
+                Os lançamentos ficam guardados no aparelho até lá.
+              </p>
+            )}
           </>
         )}
 

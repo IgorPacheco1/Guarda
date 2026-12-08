@@ -73,6 +73,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   (também com o app aberto); sem o parâmetro, continua começando em Despesa.
 
 ### Corrigido
+- O app abre na hora (#326): quem já entrou no aparelho não espera mais a conferência da sessão (até 8 s
+  com o servidor acordando ou a rede lenta) olhando "Carregando…". O app abre com a pessoa guardada no
+  aparelho e confere a sessão por trás; se ela venceu, leva ao login avisando. Trocar senha, editar o
+  perfil e excluir a conta aparecem quando a conferência termina, sem o aviso de "Sem conexão" no meio.
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
 
 ### Alterado

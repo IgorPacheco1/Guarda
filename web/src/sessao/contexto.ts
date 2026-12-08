@@ -8,11 +8,18 @@ export type EstadoDaSessao =
   /** Ainda perguntando ao servidor se há alguém logado. */
   | { situacao: 'carregando' }
   /**
-   * Há alguém logado. `confirmada` é `false` quando o app abriu sem conexão e está usando o
-   * último usuário que entrou neste aparelho: dá para lançar (vai para a fila), e a sessão é
-   * conferida quando a conexão volta.
+   * Há alguém logado. `confirmada` é `false` enquanto o app usa o último usuário que entrou
+   * neste aparelho, sem a palavra do servidor (#326):
+   * - `conferindo: true`: o app abriu na hora e a pergunta ao servidor ainda está no caminho;
+   * - sem `conferindo`: o servidor não respondeu (sem conexão). Dá para lançar (vai para a
+   *   fila), e a sessão é conferida quando a conexão volta.
    */
-  | { situacao: 'logado'; usuario: Usuario; confirmada: boolean }
+  | {
+      situacao: 'logado'
+      usuario: Usuario
+      confirmada: boolean
+      conferindo?: boolean
+    }
   | { situacao: 'anonimo'; motivo?: MotivoDoLogin; semConexao?: boolean }
 
 export type Sessao = {
