@@ -1,4 +1,10 @@
-import { ChevronLeft, CircleCheck, Plus, ReceiptText } from 'lucide-react'
+import {
+  CalendarPlus,
+  ChevronLeft,
+  CircleCheck,
+  Plus,
+  ReceiptText,
+} from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
@@ -152,6 +158,17 @@ export function ContasPagina() {
             }
           />
         )}
+      </div>
+
+      {/* Levar as contas ao calendário do aparelho (#310). */}
+      <div className={styles.levarAoCalendario}>
+        <Link to="/contas/calendario" className={mes.botaoSecundario}>
+          <CalendarPlus aria-hidden="true" size={18} />
+          Adicionar ao calendário
+        </Link>
+        <p className={styles.textoDaFolha}>
+          O calendário do celular avisa 1 dia antes de cada vencimento.
+        </p>
       </div>
 
       {aberto && (
