@@ -402,7 +402,7 @@ function LinhaDoVencimento({
         <IconeDaCategoria icone={categoria.icone} cor={categoria.cor} />
         <div className={mes.textos}>
           <span className={mes.categoria}>{vencimento.descricao}</span>
-          <span className={`${mes.descricao} ${styles.subtitulo}`}>
+          <span className={styles.subtitulo}>
             <span className={venceHoje ? styles.venceHoje : undefined}>
               {quando}
             </span>
