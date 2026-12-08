@@ -8,6 +8,15 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+## [0.11.0] - 2026-12-08
+
+Contas a pagar e a receber (M9): o app lembra o que vai vencer e o que vai entrar, e pagar ou receber
+vira lançamento sem digitar de novo. As contas se repetem todo mês, todo ano ou em parcelas, e os
+vencimentos são calculados pela regra. Na tela Contas (lista ou calendário) e no cartão "Próximas
+contas" do Mês, a pessoa paga, recebe e desfaz. Colar o código do boleto preenche valor e vencimento,
+e um toque leva as contas para o calendário do aparelho, com aviso 1 dia antes. O ícone do app ganhou
+atalhos, o app abre na hora e a importação de extrato sugere a categoria bem melhor.
+
 ### Adicionado
 - Contas a pagar e a receber no banco (#301, ADR-0039): migration `V12` com as tabelas `conta` (descrição,
   valor previsto, categoria, primeiro vencimento e repetição: não repete, todo mês, todo ano ou parcelada
@@ -73,6 +82,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   (também com o app aberto); sem o parâmetro, continua começando em Despesa.
 
 ### Corrigido
+- O subtítulo das contas ("18/12 · Parcela 3 de 10") era cortado com reticências no celular estreito
+  no app publicado (#312): no build, o estilo do Mês vinha depois do das Contas e ganhava. O subtítulo
+  agora tem o estilo próprio e quebra a linha.
 - O app abre na hora (#326): quem já entrou no aparelho não espera mais a conferência da sessão (até 8 s
   com o servidor acordando ou a rede lenta) olhando "Carregando…". O app abre com a pessoa guardada no
   aparelho e confere a sessão por trás; se ela venceu, leva ao login avisando. Trocar senha, editar o
@@ -89,6 +101,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   lançamentos ou contas e não pode ser excluída."
 
 ### Segurança
+- Revisão do M9 (#312): as tabelas `conta` e `conta_pagamento` têm RLS e a chave estrangeira composta
+  impede um pagamento de apontar para a conta de outra pessoa; a API valida descrição, valor, parcelas,
+  datas e o período dos vencimentos (até 2 anos); o `.ics` escapa o texto e tira os caracteres de
+  controle, e o nome do calendário tem até 60 caracteres. O código do boleto é lido só no aparelho. Os
+  testes de acessibilidade passaram a cobrir o cartão Próximas contas, o calendário do app e "Adicionar
+  ao calendário"; no navegador, o axe não achou problemas nas telas do M9, nos dois temas, em 320 e
+  1280 px.
 - As tabelas novas têm RLS, como as outras (ADR-0034), e o pagamento só aponta para uma conta da mesma
   pessoa (chave estrangeira composta: a verificação de uma FK não passa pelo RLS).
 
@@ -598,7 +617,8 @@ negócio: a aplicação sobe, conecta no PostgreSQL, aplica o schema e expõe o 
 ### Removido
 - Arquivos de IDE (`.idea/`) e banco de dados local (`data/*.db`) removidos do versionamento.
 
-[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v0.10.0...HEAD
+[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.7.0...v0.8.0

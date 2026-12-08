@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CATEGORIA_DO_SALARIO,
   conta,
@@ -462,5 +462,66 @@ describe('acessibilidade das telas (#154)', () => {
     await screen.findByRole('heading', { level: 1 })
 
     expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  // Revisão do M9 (#312): as telas novas do calendário e o cartão do Mês.
+  describe('contas no calendário e no Mês (#312)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 11, 7, 10, 0))
+      servidor.use(
+        http.get(`${API}/contas/vencimentos`, () =>
+          HttpResponse.json([
+            vencimento({ vencimento: '2026-12-05', situacao: 'ATRASADA' }),
+            vencimento({
+              contaId: 'luz',
+              descricao: 'Luz',
+              vencimento: '2026-12-07',
+            }),
+            vencimento({
+              contaId: 'salario',
+              descricao: 'Salário',
+              vencimento: '2026-12-10',
+              categoria: CATEGORIA_DO_SALARIO,
+            }),
+          ]),
+        ),
+      )
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('Mês, com o cartão Próximas contas (#308)', async () => {
+      renderizarApp('/mes')
+      const titulo = await screen.findByRole('heading', {
+        name: 'Próximas contas',
+      })
+      await within(titulo.closest('section')!).findAllByRole('listitem')
+
+      expect(await violacoesDeAcessibilidade()).toEqual([])
+    })
+
+    it('Contas no calendário, com um dia escolhido (#309)', async () => {
+      const { usuario } = renderizarApp('/contas')
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Calendário' }),
+      )
+      await usuario.click(
+        await screen.findByRole('button', {
+          name: '5 de dezembro, 1 conta atrasada',
+        }),
+      )
+
+      expect(await violacoesDeAcessibilidade()).toEqual([])
+    })
+
+    it('Adicionar ao calendário, com a prévia (#310)', async () => {
+      renderizarApp('/contas/calendario')
+      await screen.findByRole('heading', {
+        name: 'Como aparece no calendário',
+      })
+      await screen.findByText(/^Pagar Luz · R\$/)
+
+      expect(await violacoesDeAcessibilidade()).toEqual([])
+    })
   })
 })

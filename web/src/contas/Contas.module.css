@@ -71,10 +71,13 @@
 
 /*
  * O subtítulo da conta ("18/12 · Parcela 3 de 10") pode quebrar a linha: no celular estreito, cortar
- * com reticências esconderia justamente a parcela.
+ * com reticências esconderia justamente a parcela. Tem o estilo todo aqui, sem juntar com a
+ * `descricao` do Mês: no build, a ordem dos dois CSS pode mudar, e o `nowrap` de lá ganhava (#312).
  */
 .subtitulo {
-  white-space: normal;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  overflow-wrap: anywhere;
 }
 
 /* "Hoje" no subtítulo de uma conta que vence hoje. */
