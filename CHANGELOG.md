@@ -8,6 +8,17 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Contas a pagar e a receber no banco (#301, ADR-0039): migration `V12` com as tabelas `conta` (descrição,
+  valor previsto, categoria, primeiro vencimento e repetição: não repete, todo mês, todo ano ou parcelada
+  de 2 a 120 vezes) e `conta_pagamento` (o vencimento pago e o lançamento que ele gerou). Os vencimentos
+  não são gravados: saem da regra. Um vencimento é pago uma vez só; excluir a conta não apaga os
+  lançamentos já gerados, e excluir o lançamento libera o vencimento.
+
+### Segurança
+- As tabelas novas têm RLS, como as outras (ADR-0034), e o pagamento só aponta para uma conta da mesma
+  pessoa (chave estrangeira composta: a verificação de uma FK não passa pelo RLS).
+
 ## [0.10.0] - 2026-12-07
 
 Seus dados (M8): a pessoa leva os dados para fora e traz o extrato do banco para dentro. Na Conta, o
