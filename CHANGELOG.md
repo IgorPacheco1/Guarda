@@ -62,6 +62,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   paga ou recebida: ✓) e a legenda. Cada dia diz ao leitor de tela quantas contas tem, e as setas do teclado
   andam pelos dias. Tocar num dia mostra as contas dele, com pagar ou receber. O app lembra a última visão,
   no aparelho (e esquece ao sair, com as outras preferências).
+- Adicionar as contas ao calendário do aparelho (#310, ADR-0040): nas Contas, "Adicionar ao calendário" abre a
+  tela com as opções (quais contas, valor no título, categoria e parcela, nome do calendário) e a prévia de
+  como fica. Um botão só leva todas as contas pelo melhor caminho do aparelho: no Android, compartilha o
+  arquivo direto para o app de calendário; no iPhone, no iPad e no Safari do Mac, abre o arquivo e o
+  calendário mostra "Adicionar todos"; no computador, baixa e diz como abrir. As opções ficam guardadas no
+  aparelho. Sem internet, explica que precisa de conexão. A demonstração gera um `.ics` de exemplo.
 
 ### Corrigido
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.

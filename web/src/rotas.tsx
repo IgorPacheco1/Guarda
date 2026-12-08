@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { Layout } from './layout/Layout.tsx'
+import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
 import { ContaPagina } from './paginas/ContaPagina.tsx'
@@ -51,6 +52,7 @@ export const rotas: RouteObject[] = [
       { path: 'lancamentos/:id', element: <EditarLancamentoPagina /> },
       { path: 'contas', element: <ContasPagina /> },
       { path: 'contas/nova', element: <FormularioDeContaPagina /> },
+      { path: 'contas/calendario', element: <AdicionarAoCalendarioPagina /> },
       { path: 'contas/:id', element: <FormularioDeContaPagina /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],

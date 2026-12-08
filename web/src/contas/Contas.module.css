@@ -526,3 +526,86 @@
   align-items: center;
   gap: 5px;
 }
+
+/* ---- Adicionar ao calendário (#310) ---- */
+
+.opcoesDoCalendario {
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.opcaoDoCalendario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2) var(--espaco-3);
+  min-height: 52px;
+  padding: var(--espaco-2) var(--espaco-4);
+  font-weight: var(--peso-forte);
+}
+
+.opcaoDoCalendario + .opcaoDoCalendario {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.opcaoDoCalendario input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--cor-destaque);
+}
+
+.nomeDoCalendario {
+  flex: 1;
+  min-width: 10rem;
+  max-width: 16rem;
+}
+
+/* Um evento da prévia, com a faixa da cor de pagar ou de receber, como num calendário. */
+.eventoDaPrevia {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--espaco-3) var(--espaco-4);
+  border-left: 4px solid var(--cor-destaque);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.eventoDeReceita {
+  border-left-color: var(--cor-receita);
+}
+
+.tituloDoEvento {
+  font-weight: var(--peso-titulo);
+}
+
+.botaoDoCalendario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: 52px;
+}
+
+/* Na tela Contas: o atalho para levar as contas ao calendário do aparelho. */
+.levarAoCalendario {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-6);
+}
+
+.levarAoCalendario a {
+  justify-content: center;
+  gap: var(--espaco-2);
+}
+
+/* A caixinha fica na mesma linha do texto; só o nome do calendário desce no celular estreito. */
+.opcaoDoCalendario:has(input[type='checkbox']) {
+  flex-wrap: nowrap;
+}

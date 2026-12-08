@@ -498,6 +498,16 @@ export function respostasDaDemonstracao(
       const ate = parametros.get('ate') ?? ''
       return HttpResponse.json(vencimentosDoPeriodo(banco, de, ate, hoje()))
     }),
+    // O .ics das contas (#310): um calendário de exemplo, com o próximo vencimento de cada conta.
+    http.get(`${API}/contas/calendario.ics`, ({ request }) => {
+      const parametros = new URL(request.url).searchParams
+      return new HttpResponse(calendarioDeExemplo(banco, parametros, hoje()), {
+        headers: {
+          'Content-Type': 'text/calendar; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="guarda-contas.ics"',
+        },
+      })
+    }),
     http.get(`${API}/contas`, () =>
       HttpResponse.json(
         [...banco.contas].sort((a, b) =>
@@ -870,4 +880,64 @@ export function vencimentosDoPeriodo(
         : 1
       : a.descricao.localeCompare(b.descricao, 'pt-BR'),
   )
+}
+
+/**
+ * Um `.ics` de exemplo para a demonstração (#310): um evento de dia inteiro por conta, no próximo
+ * vencimento em aberto, com o aviso 1 dia antes às 9h. Mais simples que o do servidor (sem a
+ * repetição), mas abre em qualquer calendário.
+ */
+export function calendarioDeExemplo(
+  banco: BancoDaDemonstracao,
+  parametros: URLSearchParams,
+  hojeNaDemonstracao: string,
+): string {
+  const tipos = (parametros.get('tipos') ?? 'PAGAR,RECEBER').split(',')
+  const comValor = parametros.get('valorNoTitulo') !== 'false'
+  const nome = parametros.get('nome') || 'Guardá — Contas'
+  const escapar = (texto: string) => texto.replace(/([\\;,])/g, '\\$1')
+  const dia = (data: string) => data.replaceAll('-', '')
+  const proximos = new Map<string, Vencimento>()
+  for (const v of vencimentosDoPeriodo(
+    banco,
+    hojeNaDemonstracao,
+    somarAnos(hojeNaDemonstracao, 1),
+    hojeNaDemonstracao,
+  )) {
+    const tipo = v.categoria.tipo === 'RECEITA' ? 'RECEBER' : 'PAGAR'
+    if (
+      v.situacao === 'EM_ABERTO' &&
+      tipos.includes(tipo) &&
+      !proximos.has(v.contaId)
+    ) {
+      proximos.set(v.contaId, v)
+    }
+  }
+  const linhas = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Guarda//Demonstracao//PT-BR',
+    `X-WR-CALNAME:${escapar(nome)}`,
+  ]
+  for (const v of proximos.values()) {
+    const acao = v.categoria.tipo === 'RECEITA' ? 'Receber' : 'Pagar'
+    const valor = comValor
+      ? ` · R$ ${v.valor.toFixed(2).replace('.', ',')}`
+      : ''
+    linhas.push(
+      'BEGIN:VEVENT',
+      `UID:conta-${v.contaId}@guarda-demonstracao`,
+      `DTSTAMP:${dia(hojeNaDemonstracao)}T000000Z`,
+      `DTSTART;VALUE=DATE:${dia(v.vencimento)}`,
+      `SUMMARY:${escapar(`${acao} ${v.descricao}${valor}`)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapar(`${acao} ${v.descricao}`)}`,
+      'TRIGGER;RELATED=START:-PT15H',
+      'END:VALARM',
+      'END:VEVENT',
+    )
+  }
+  linhas.push('END:VCALENDAR')
+  return linhas.join('\r\n') + '\r\n'
 }
