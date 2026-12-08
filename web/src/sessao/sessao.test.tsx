@@ -84,6 +84,82 @@ describe('sessão no app (#130)', () => {
     expect(screen.queryByRole('heading', { name: 'Entrar' })).toBeNull()
   })
 
+  describe('abrir na hora (#326)', () => {
+    it('quem já entrou no aparelho abre o app sem esperar o servidor', async () => {
+      await prepararParaOUsuario(USUARIO)
+      // O servidor demora (acordando, rede lenta): só responde quando o teste deixar.
+      let responder = () => {}
+      const resposta = new Promise<void>((resolver) => (responder = resolver))
+      servidor.use(...respostasPadrao())
+      servidor.use(
+        http.get(`${API}/eu`, async () => {
+          await resposta
+          return HttpResponse.json(USUARIO)
+        }),
+      )
+
+      renderizarApp('/', CARREGANDO)
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Lançar' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Carregando…')).toBeNull()
+      responder()
+    })
+
+    it('se o servidor responde que a sessão venceu, leva ao login avisando', async () => {
+      await prepararParaOUsuario(USUARIO)
+      servidor.use(...respostasPadrao())
+      servidor.use(
+        http.get(`${API}/eu`, () => problema(401, 'Não autenticado', 'Entre.')),
+      )
+
+      const { roteador } = renderizarApp('/mes', CARREGANDO)
+
+      expect(
+        await screen.findByText('Sua sessão expirou. Entre de novo.'),
+      ).toBeInTheDocument()
+      expect(roteador.state.location.pathname).toBe('/entrar')
+    })
+
+    it('na Conta, conferindo não avisa falta de conexão e libera trocar senha ao confirmar', async () => {
+      await prepararParaOUsuario(USUARIO)
+      let responder = () => {}
+      const resposta = new Promise<void>((resolver) => (responder = resolver))
+      servidor.use(...respostasPadrao())
+      servidor.use(
+        http.get(`${API}/eu`, async () => {
+          await resposta
+          return HttpResponse.json(USUARIO)
+        }),
+      )
+
+      renderizarApp('/conta', CARREGANDO)
+
+      expect(await screen.findByText(USUARIO.email)).toBeInTheDocument()
+      expect(screen.queryByText(/Sem conexão/)).toBeNull()
+      expect(screen.queryByRole('link', { name: 'Trocar senha' })).toBeNull()
+
+      responder()
+
+      expect(
+        await screen.findByRole('link', { name: 'Trocar senha' }),
+      ).toBeInTheDocument()
+    })
+
+    it('na Conta, sem resposta do servidor, avisa a falta de conexão', async () => {
+      await prepararParaOUsuario(USUARIO)
+      servidor.use(...respostasPadrao())
+      servidor.use(http.get(`${API}/eu`, () => HttpResponse.error()))
+
+      renderizarApp('/conta', CARREGANDO)
+
+      expect(
+        await screen.findByText(/Sem conexão: sua sessão será conferida/),
+      ).toBeInTheDocument()
+    })
+  })
+
   it('ao abrir com a sessão de outra conta no aparelho, apaga o que ela não enviou e avisa', async () => {
     await prepararParaOUsuario({
       id: 'outra-pessoa',
