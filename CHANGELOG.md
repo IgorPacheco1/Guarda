@@ -80,6 +80,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
 
 ### Alterado
+- A importação sugere a categoria melhor (#327, ADR-0038): além do histórico com a mesma descrição,
+  reconhece a mesma loja com códigos, cidade ou "Pix enviado para" diferentes e, sem histórico, usa
+  palavras comuns da descrição (Uber → Transporte, iFood → Alimentação fora, farmácia → Saúde, mercado →
+  Mercado, Netflix → Assinaturas, salário → Salário). Só sem nada disso vem "Outras despesas" ou
+  "Outras receitas".
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem
   lançamentos ou contas e não pode ser excluída."
 
