@@ -46,6 +46,7 @@ public class CategoriaService {
      */
     private static final String INDICE_NOME_UNICO = "uk_categoria_nome";
     private static final String FK_TRANSACAO_CATEGORIA = "fk_transacao_categoria";
+    private static final String FK_CONTA_CATEGORIA = "fk_conta_categoria";
 
     /**
      * Quantos dias para trás contam na ordem por uso (#97). Um período recente, e não "desde
@@ -121,17 +122,17 @@ public class CategoriaService {
         Categoria categoria = buscarEntidade(id);
         exigirPersonalizada(categoria);
 
-        if (repository.possuiTransacoes(id)) {
-            throw new CategoriaComTransacoesException();
+        if (repository.estaEmUso(id)) {
+            throw new CategoriaEmUsoException();
         }
         try {
             repository.delete(categoria);
             // flush: executa o DELETE agora, para o erro do banco (se houver) aparecer aqui dentro.
             repository.flush();
         } catch (DataIntegrityViolationException e) {
-            // Uma transação foi criada entre a verificação acima e o DELETE: a FK do banco barrou.
-            if (violou(e, FK_TRANSACAO_CATEGORIA)) {
-                throw new CategoriaComTransacoesException();
+            // Um lançamento ou uma conta foi criado entre a verificação acima e o DELETE: a FK barrou.
+            if (violou(e, FK_TRANSACAO_CATEGORIA) || violou(e, FK_CONTA_CATEGORIA)) {
+                throw new CategoriaEmUsoException();
             }
             throw e;
         }

@@ -14,6 +14,17 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   de 2 a 120 vezes) e `conta_pagamento` (o vencimento pago e o lançamento que ele gerou). Os vencimentos
   não são gravados: saem da regra. Um vencimento é pago uma vez só; excluir a conta não apaga os
   lançamentos já gerados, e excluir o lançamento libera o vencimento.
+- Cadastro de contas (#302): `GET/POST/PUT/DELETE /api/v1/contas`. O tipo (pagar ou receber) vem da
+  categoria; parcelas só na parcelada (2 a 120); o primeiro vencimento fica entre 1 ano atrás e 2 anos à
+  frente. Editar uma conta que se repete muda os próximos vencimentos; excluir mantém os lançamentos.
+- Vencimentos do período (#302): `GET /api/v1/contas/vencimentos?de=&ate=` (até 2 anos) calcula os
+  vencimentos de todas as contas, com a situação (`ATRASADA`, `EM_ABERTO` ou `PAGA`, com o lançamento
+  gerado) e a parcela ("3 de 10"). As atrasadas de antes do período, até 1 ano atrás, também vêm. Dia 31
+  cai no último dia dos meses curtos; 29/02 cai em 28/02 nos anos que não são bissextos.
+
+### Alterado
+- Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem
+  lançamentos ou contas e não pode ser excluída."
 
 ### Segurança
 - As tabelas novas têm RLS, como as outras (ADR-0034), e o pagamento só aponta para uma conta da mesma
