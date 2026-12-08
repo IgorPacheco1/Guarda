@@ -69,6 +69,19 @@ final class Textos {
         return limpo.length() > TAMANHO_DA_DESCRICAO ? limpo.substring(0, TAMANHO_DA_DESCRICAO).strip() : limpo;
     }
 
+    /** Quanto de um campo do extrato uma mensagem de erro repete. */
+    static final int TAMANHO_DO_TRECHO = 40;
+
+    /**
+     * Um pedaço do arquivo para repetir numa mensagem de erro ou na amostra do CSV (revisão do M8,
+     * #279): sem caracteres de controle e cortado em {@code maximo} caracteres, com reticências. Um
+     * campo enorme (por engano ou de propósito) não volta inteiro na resposta.
+     */
+    static String trecho(String texto, int maximo) {
+        String limpo = texto.replaceAll("\\p{Cntrl}", " ").strip();
+        return limpo.length() > maximo ? limpo.substring(0, maximo).strip() + "…" : limpo;
+    }
+
     /** O maior número que um extrato escreve: mais que isso não é um valor de verdade. */
     private static final int TAMANHO_MAXIMO_DO_NUMERO = 30;
 

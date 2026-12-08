@@ -141,6 +141,16 @@ class LeitorDeOfxTests {
     }
 
     @Test
+    void campoEnormeNaoVoltaInteiroNaMensagem() {
+        String enorme = "x".repeat(5000);
+
+        assertThatThrownBy(() -> leitor.ler(ofx("<STMTTRN><DTPOSTED>20261103<TRNAMT>" + enorme)))
+                .isInstanceOf(ExtratoInvalidoException.class)
+                .hasMessageContaining("Lançamento 1: valor inválido (" + "x".repeat(40) + "…).")
+                .hasMessageNotContaining("x".repeat(41));
+    }
+
+    @Test
     void valorComZerosAMaisNoFimEAceito() {
         assertThat(lerUm("<DTPOSTED>20261103<TRNAMT>-5.5000").valor()).isEqualByComparingTo("5.50");
     }

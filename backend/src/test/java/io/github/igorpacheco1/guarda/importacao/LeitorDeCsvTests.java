@@ -83,6 +83,20 @@ class LeitorDeCsvTests {
     }
 
     @Test
+    void aAmostraDoCsvDesconhecidoTemColunasECelulasLimitadas() {
+        String linhaLarga = String.join(";", java.util.Collections.nCopies(100, "c".repeat(500)));
+        byte[] csv = ("Cabecalho;Qualquer\n" + linhaLarga + "\n").getBytes(StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> leitor.ler(csv, null))
+                .isInstanceOfSatisfying(CsvNaoReconhecidoException.class, erro -> {
+                    List<String> larga = erro.getPrimeirasLinhas().get(1);
+                    assertThat(larga).hasSize(LeitorDeCsv.COLUNAS_DE_AMOSTRA);
+                    assertThat(larga).allSatisfy(celula -> assertThat(celula)
+                            .isEqualTo("c".repeat(LeitorDeCsv.TAMANHO_DA_CELULA_DE_AMOSTRA) + "…"));
+                });
+    }
+
+    @Test
     void csvDesconhecidoComColunasIndicadasEmWindows1252() throws IOException {
         ExtratoLido extrato = leitor.ler(arquivo("outro-banco-1252.csv"), DATA_HISTORICO_VALOR);
 
