@@ -1,4 +1,11 @@
-import { Download, Info, KeyRound, ShieldCheck, Upload } from 'lucide-react'
+import {
+  CalendarClock,
+  Download,
+  Info,
+  KeyRound,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react'
 import type { Usuario } from '../api/tipos.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { CartaoDoPerfil } from '../conta/CartaoDoPerfil.tsx'
@@ -42,6 +49,17 @@ export function ContaPagina() {
             </p>
           </>
         )}
+
+        {/* Contas a pagar e a receber (#305): pedem internet, e a própria tela avisa se faltar. */}
+        <section className={styles.lista} aria-label="Contas">
+          <LinhaDaConta
+            icone={CalendarClock}
+            cor="laranja"
+            titulo="Contas a pagar e a receber"
+            subtitulo="Aluguel, internet, salário e o que mais vencer"
+            para="/contas"
+          />
+        </section>
 
         {/* Trazer o extrato do banco (#277) e levar os dados para fora (#269). */}
         <section className={styles.grupo} aria-labelledby="secao-seus-dados">

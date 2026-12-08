@@ -3,10 +3,12 @@ import { Layout } from './layout/Layout.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
 import { ContaPagina } from './paginas/ContaPagina.tsx'
+import { ContasPagina } from './paginas/ContasPagina.tsx'
 import { CriarContaPagina } from './paginas/CriarContaPagina.tsx'
 import { EditarLancamentoPagina } from './paginas/EditarLancamentoPagina.tsx'
 import { EntrarPagina } from './paginas/EntrarPagina.tsx'
 import { ExportarPagina } from './paginas/ExportarPagina.tsx'
+import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
@@ -47,6 +49,9 @@ export const rotas: RouteObject[] = [
       { path: 'conta/exportar', element: <ExportarPagina /> },
       { path: 'conta/importar', element: <ImportarPagina /> },
       { path: 'lancamentos/:id', element: <EditarLancamentoPagina /> },
+      { path: 'contas', element: <ContasPagina /> },
+      { path: 'contas/nova', element: <FormularioDeContaPagina /> },
+      { path: 'contas/:id', element: <FormularioDeContaPagina /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],
   },
