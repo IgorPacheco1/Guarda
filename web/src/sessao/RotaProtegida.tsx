@@ -5,8 +5,9 @@ import styles from './Autenticacao.module.css'
 import { useSessao } from './useSessao.ts'
 
 /**
- * Deixa passar só quem está logado (ADR-0027). Enquanto o app pergunta ao servidor, mostra
- * "Carregando…"; sem sessão, leva para a tela de entrar; sem nome (#194), pede o nome antes.
+ * Deixa passar só quem está logado (ADR-0027). Sem ninguém no aparelho, mostra "Carregando…"
+ * enquanto o app pergunta ao servidor (quem já entrou aqui abre na hora, #326); sem sessão, leva
+ * para a tela de entrar; sem nome (#194), pede o nome antes.
  */
 export function RotaProtegida({ children }: { children: ReactNode }) {
   const { estado } = useSessao()

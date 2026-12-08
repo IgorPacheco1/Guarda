@@ -40,11 +40,13 @@ async function prepararAparelho(usuario: Usuario): Promise<number> {
 }
 
 /**
- * Dono do estado da sessão (ADR-0027). Ao abrir, pergunta `GET /eu`:
- * - 200: logado;
- * - 401: vai para o login;
- * - sem conexão: abre como o último usuário que entrou neste aparelho, se houver (dá para
- *   lançar offline), e confere de novo quando a conexão volta; se não houver, mostra o login.
+ * Dono do estado da sessão (ADR-0027). Ao abrir, se alguém já entrou neste aparelho, o app abre
+ * na hora com essa pessoa (#326) e pergunta `GET /eu` por trás:
+ * - 200: a sessão fica confirmada;
+ * - 401: vai para o login, avisando que a sessão expirou;
+ * - sem conexão: continua com o usuário do aparelho (dá para lançar offline) e confere de novo
+ *   quando a conexão volta.
+ * Sem ninguém no aparelho, espera a resposta: 200 abre o app, 401 ou sem conexão mostra o login.
  *
  * Um 401 no meio do uso (a sessão venceu) também leva ao login, pelo gancho do cliente HTTP.
  */
@@ -96,7 +98,9 @@ export function SessaoProvider({
       // Sem conexão, ou servidor fora do ar: não dá para saber. Usa o último usuário do aparelho.
       const lembrado = await lerUsuarioDoAparelho().catch(() => undefined)
       setEstado((atual) => {
-        if (atual.situacao === 'logado') return atual
+        // Já aberto com o usuário do aparelho: a conferência acabou, sem resposta.
+        if (atual.situacao === 'logado')
+          return atual.conferindo ? { ...atual, conferindo: false } : atual
         return lembrado
           ? { situacao: 'logado', usuario: lembrado, confirmada: false }
           : { situacao: 'anonimo', semConexao: true }
@@ -114,6 +118,24 @@ export function SessaoProvider({
           : atual,
       ),
     )
+    // Abrir na hora (#326): quem já entrou neste aparelho não espera o servidor, que pode
+    // demorar (servidor acordando, rede lenta). As duas leituras correm juntas; se o servidor
+    // responder antes, o usuário do aparelho não sobrescreve a resposta.
+    void lerUsuarioDoAparelho()
+      .catch(() => undefined)
+      .then((lembrado) => {
+        if (!lembrado) return
+        setEstado((atual) =>
+          atual.situacao === 'carregando'
+            ? {
+                situacao: 'logado',
+                usuario: lembrado,
+                confirmada: false,
+                conferindo: true,
+              }
+            : atual,
+        )
+      })
     // A conferência é assíncrona: o estado só muda depois da resposta do servidor (sincroniza com algo de fora do React).
     // oxlint-disable-next-line react/set-state-in-effect
     void conferir()
