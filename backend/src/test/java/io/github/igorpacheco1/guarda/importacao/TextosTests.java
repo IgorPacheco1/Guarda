@@ -33,6 +33,20 @@ class TextosTests {
     }
 
     @Test
+    void chaveToleranteReconheceAMesmaLojaComCodigosCidadeEPalavrasDoBanco() {
+        assertThat(Textos.chaveTolerante("UBER *TRIP SAO PAULO BR")).isEqualTo("uber trip");
+        assertThat(Textos.chaveTolerante("Uber *Trip 1234 Belo Horizonte")).isEqualTo("uber trip");
+        assertThat(Textos.chaveTolerante("Pix enviado para Maria Exemplo")).isEqualTo("maria exemplo");
+        assertThat(Textos.chaveTolerante("Transferência enviada pelo Pix - MARIA EXEMPLO"))
+                .isEqualTo("maria exemplo");
+        assertThat(Textos.chaveTolerante("Compra no débito - Padaria Pão Dourado"))
+                .isEqualTo("padaria pao");
+        assertThat(Textos.chaveTolerante("NETFLIX.COM")).isEqualTo("netflix");
+        assertThat(Textos.chaveTolerante("Pix enviado 12/11")).isNull();
+        assertThat(Textos.chaveTolerante(null)).isNull();
+    }
+
+    @Test
     void numeroComoOsExtratosEscrevem() {
         assertThat(Textos.ehNumero("-12.50", 1)).isTrue();
         assertThat(Textos.ehNumero("+7", 1)).isTrue();

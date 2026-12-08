@@ -55,6 +55,41 @@ final class Textos {
     }
 
     /**
+     * Palavras que o banco põe em volta do nome da loja ou da pessoa e que mudam de um lançamento
+     * para outro ("Pix enviado para", "Compra no débito", "Pagamento de boleto efetuado", o ".com"
+     * do site). A chave tolerante tira todas.
+     */
+    private static final java.util.Set<String> PALAVRAS_DO_BANCO = java.util.Set.of(
+            "pix", "enviado", "enviada", "recebido", "recebida", "pelo", "pela", "para", "transferencia",
+            "ted", "doc", "compra", "compras", "debito", "credito", "cartao", "pagamento", "pagto", "pgto",
+            "pag", "boleto", "efetuado", "efetuada", "parcela", "parc", "estabelecimento", "online", "com",
+            "www", "ltda", "eireli", "epp");
+
+    /** Quantas palavras da descrição identificam a loja na chave tolerante. */
+    private static final int PALAVRAS_DA_CHAVE_TOLERANTE = 2;
+
+    /**
+     * Uma chave mais solta que {@link #chave} para o histórico (#327): sem as palavras que o banco
+     * põe em volta ({@link #PALAVRAS_DO_BANCO}), sem pedaços de código (palavras de 1 e 2 letras) e
+     * só com as {@value #PALAVRAS_DA_CHAVE_TOLERANTE} primeiras palavras que sobram, porque a cidade e
+     * os códigos costumam vir depois do nome. {@code "UBER *TRIP SAO PAULO BR"} e
+     * {@code "Uber *Trip 1234 Belo Horizonte"} dão {@code "uber trip"}; {@code "Pix enviado para Maria
+     * Souza"} e {@code "Transferência enviada pelo Pix - MARIA SOUZA"} dão {@code "maria souza"}.
+     * Sem nada que sobre, {@code null}.
+     */
+    static String chaveTolerante(String descricao) {
+        String chave = chave(descricao);
+        if (chave == null) {
+            return null;
+        }
+        String tolerante = java.util.Arrays.stream(chave.split(" "))
+                .filter(palavra -> palavra.length() > 2 && !PALAVRAS_DO_BANCO.contains(palavra))
+                .limit(PALAVRAS_DA_CHAVE_TOLERANTE)
+                .collect(java.util.stream.Collectors.joining(" "));
+        return tolerante.isEmpty() ? null : tolerante;
+    }
+
+    /**
      * A descrição do banco pronta para guardar: sem caracteres de controle, sem espaços repetidos
      * ou nas pontas, e cortada em {@value #TAMANHO_DA_DESCRICAO} caracteres. Vazia vira {@code null}.
      */
