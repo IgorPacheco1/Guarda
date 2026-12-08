@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { CATEGORIA_DO_SALARIO, vencimento } from '../testes/dados.ts'
 import {
   contasConcluidas,
+  contasDoMes,
   contasEmAberto,
+  diasEntre,
   periodoDaTela,
+  proximoEmAberto,
+  situacaoEmTexto,
   somarDias,
   somarMeses,
   textoDaRepeticao,
@@ -195,5 +199,96 @@ describe('montagem da tela Contas (#305)', () => {
   it('soma em centavos, sem erro de arredondamento', () => {
     const centavos = [0.1, 0.2, 0.3].map((valor) => vencimento({ valor }))
     expect(totaisAte(centavos, '2026-12-31').aPagar).toBe(0.6)
+  })
+})
+
+describe('cartão das próximas contas no Mês (#308)', () => {
+  const HOJE = '2026-12-07'
+
+  it('conta os dias entre duas datas, atravessando o ano', () => {
+    expect(diasEntre('2026-12-05', HOJE)).toBe(2)
+    expect(diasEntre(HOJE, '2027-01-01')).toBe(25)
+    expect(diasEntre(HOJE, HOJE)).toBe(0)
+  })
+
+  it('no mês atual: as atrasadas (de qualquer mês) e as que ainda vencem neste mês', () => {
+    const atrasadaDeNovembro = vencimento({
+      contaId: 'a',
+      vencimento: '2026-11-20',
+      situacao: 'ATRASADA',
+    })
+    const hoje = vencimento({ contaId: 'b', vencimento: HOJE })
+    const paga = vencimento({
+      contaId: 'c',
+      vencimento: '2026-12-06',
+      situacao: 'PAGA',
+    })
+    const janeiro = vencimento({ contaId: 'd', vencimento: '2027-01-05' })
+    expect(
+      contasDoMes([janeiro, hoje, paga, atrasadaDeNovembro], '2026-12', HOJE),
+    ).toEqual([atrasadaDeNovembro, hoje])
+  })
+
+  it('em outro mês: todos os vencimentos daquele mês', () => {
+    const paga = vencimento({
+      contaId: 'c',
+      vencimento: '2026-11-06',
+      situacao: 'PAGA',
+    })
+    const atrasada = vencimento({
+      contaId: 'a',
+      vencimento: '2026-11-02',
+      situacao: 'ATRASADA',
+    })
+    const outubro = vencimento({
+      contaId: 'o',
+      vencimento: '2026-10-20',
+      situacao: 'ATRASADA',
+    })
+    expect(contasDoMes([paga, outubro, atrasada], '2026-11', HOJE)).toEqual([
+      atrasada,
+      paga,
+    ])
+  })
+
+  it('escreve a situação, com o verbo de pagar ou receber', () => {
+    const texto = (dados: Parameters<typeof vencimento>[0]) =>
+      situacaoEmTexto(vencimento(dados), HOJE)
+    expect(texto({ vencimento: '2026-12-05', situacao: 'ATRASADA' })).toEqual({
+      texto: 'Atrasada há 2 dias',
+      atrasada: true,
+    })
+    expect(
+      texto({ vencimento: '2026-12-06', situacao: 'ATRASADA' }).texto,
+    ).toBe('Atrasada desde ontem')
+    expect(texto({ vencimento: HOJE }).texto).toBe('Vence hoje')
+    expect(texto({ vencimento: '2026-12-08' }).texto).toBe('Vence amanhã')
+    expect(
+      texto({ vencimento: '2026-12-10', categoria: CATEGORIA_DO_SALARIO })
+        .texto,
+    ).toBe('Recebe em 3 dias · 10/12')
+    expect(texto({ vencimento: '2026-12-28' }).texto).toBe('Vence em 28/12')
+    expect(
+      texto({
+        situacao: 'PAGA',
+        pagamento: { transacaoId: 't', valor: 1, data: '2026-12-01' },
+      }).texto,
+    ).toBe('Paga em 01/12')
+  })
+
+  it('acha o próximo vencimento em aberto da mesma conta', () => {
+    const atual = vencimento({ vencimento: '2026-12-10' })
+    expect(
+      proximoEmAberto(
+        [
+          atual,
+          vencimento({ vencimento: '2027-01-10', situacao: 'PAGA' }),
+          vencimento({ vencimento: '2027-02-10' }),
+          vencimento({ contaId: 'outra', vencimento: '2026-12-20' }),
+        ],
+        atual,
+      ),
+    ).toBe('2027-02-10')
+    expect(proximoEmAberto([atual], atual)).toBeNull()
   })
 })

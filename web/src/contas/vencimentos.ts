@@ -185,3 +185,88 @@ function porVencimento(a: Vencimento, b: Vencimento): number {
   if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1
   return a.descricao.localeCompare(b.descricao, 'pt-BR')
 }
+
+/** O próximo vencimento em aberto da mesma conta, depois deste (para a folha dizer quando fica). */
+export function proximoEmAberto(
+  vencimentos: Vencimento[],
+  atual: Vencimento,
+): string | null {
+  return (
+    vencimentos
+      .filter(
+        (v) =>
+          v.contaId === atual.contaId &&
+          v.vencimento > atual.vencimento &&
+          v.situacao !== 'PAGA',
+      )
+      .map((v) => v.vencimento)
+      .sort()[0] ?? null
+  )
+}
+
+/** Quantos dias de `de` até `ate` (negativo se `ate` vem antes). */
+export function diasEntre(de: string, ate: string): number {
+  const [a1, m1, d1] = de.split('-').map(Number)
+  const [a2, m2, d2] = ate.split('-').map(Number)
+  return Math.round(
+    (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) /
+      (24 * 60 * 60 * 1000),
+  )
+}
+
+/**
+ * As contas do cartão do Mês (#308). No mês atual: as atrasadas (de qualquer mês) e as que ainda
+ * vencem neste mês, atrasadas primeiro. Nos outros meses: todos os vencimentos daquele mês, pagos
+ * ou não, em ordem de data.
+ */
+export function contasDoMes(
+  vencimentos: Vencimento[],
+  mes: string,
+  hoje: string,
+): Vencimento[] {
+  const emOrdem = [...vencimentos].sort(porVencimento)
+  if (mes !== hoje.slice(0, 7)) {
+    return emOrdem.filter((v) => v.vencimento.slice(0, 7) === mes)
+  }
+  return [
+    ...emOrdem.filter((v) => v.situacao === 'ATRASADA'),
+    ...emOrdem.filter(
+      (v) => v.situacao === 'EM_ABERTO' && v.vencimento.slice(0, 7) === mes,
+    ),
+  ]
+}
+
+/**
+ * Como a conta está, em palavras, para o cartão do Mês: "Atrasada há 2 dias", "Vence hoje",
+ * "Recebe em 3 dias · 10/12", "Paga em 08/11". `atrasada` liga o ícone de alerta: o aviso não
+ * depende só da cor.
+ */
+export function situacaoEmTexto(
+  vencimento: Vencimento,
+  hoje: string,
+): { texto: string; atrasada: boolean } {
+  const receita = vencimento.categoria.tipo === 'RECEITA'
+  if (vencimento.situacao === 'ATRASADA') {
+    const dias = diasEntre(vencimento.vencimento, hoje)
+    return {
+      texto: dias === 1 ? 'Atrasada desde ontem' : `Atrasada há ${dias} dias`,
+      atrasada: true,
+    }
+  }
+  if (vencimento.situacao === 'PAGA' && vencimento.pagamento) {
+    const dia = formatarData(vencimento.pagamento.data).slice(0, 5)
+    return {
+      texto: `${receita ? 'Recebida' : 'Paga'} em ${dia}`,
+      atrasada: false,
+    }
+  }
+  const verbo = receita ? 'Recebe' : 'Vence'
+  const dias = diasEntre(hoje, vencimento.vencimento)
+  const dia = textoDoDia(vencimento.vencimento, hoje)
+  if (dias === 0) return { texto: `${verbo} hoje`, atrasada: false }
+  if (dias === 1) return { texto: `${verbo} amanhã`, atrasada: false }
+  if (dias <= 7) {
+    return { texto: `${verbo} em ${dias} dias · ${dia}`, atrasada: false }
+  }
+  return { texto: `${verbo} em ${dia}`, atrasada: false }
+}
