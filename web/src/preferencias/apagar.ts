@@ -1,5 +1,6 @@
 import { CHAVE_ESCONDER_VALORES } from './esconderValores.ts'
 import { aplicarTema, CHAVE_DO_TEMA } from './tema.ts'
+import { CHAVE_VISAO_DAS_CONTAS } from './visaoDasContas.ts'
 
 /**
  * Apaga as preferências do aparelho (#195) e volta o tema para o do sistema. Faz parte de "apagar
@@ -9,6 +10,7 @@ export function apagarPreferencias(): void {
   try {
     window.localStorage.removeItem(CHAVE_DO_TEMA)
     window.localStorage.removeItem(CHAVE_ESCONDER_VALORES)
+    window.localStorage.removeItem(CHAVE_VISAO_DAS_CONTAS)
   } catch {
     // Sem localStorage, não havia nada guardado.
   }
