@@ -47,6 +47,14 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   código). Confere todos os dígitos verificadores e usa o fator de vencimento novo (de 22/02/2025) ou o antigo,
   o que der a data mais perto de hoje. Código errado mostra o motivo sem apagar o que foi digitado. Tudo no
   aparelho: o código não é salvo nem enviado, e não há dependência nova.
+- Pagar ou receber uma conta no app (#307): tocar numa conta abre a folha "Pagar Internet" (ou "Receber
+  Salário"), com o valor previsto e a data de hoje para ajustar, e o aviso de que vira um lançamento no Mês.
+  Confirmar cria o lançamento e mostra "Pago: Internet." com "Desfazer". Nas Concluídas, cada pagamento mostra
+  o valor e a data, o lançamento gerado e "Desfazer pagamento". "Editar conta" fica na folha. Na demonstração,
+  pagar cria o lançamento no Mês de exemplo.
+
+### Corrigido
+- Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
 
 ### Alterado
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem
