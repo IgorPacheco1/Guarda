@@ -211,6 +211,14 @@
 
 .filtros button {
   font-size: var(--texto-medio);
+  white-space: nowrap;
+}
+
+/* Em 320px, "Revisar (2)" não cabe com a letra do alternador: diminui um pouco, sem quebrar. */
+@media (max-width: 359px) {
+  .filtros button {
+    font-size: var(--texto-legenda);
+  }
 }
 
 .listaDaRevisao {
