@@ -725,3 +725,54 @@ describe('tela de lançamento', () => {
     ).toHaveAttribute('href', '/categorias')
   })
 })
+
+describe('Lançar no tipo pedido pelo endereço (#311)', () => {
+  beforeEach(() => {
+    servidor.use(...respostasPadrao())
+  })
+
+  it('?tipo=receita abre em Receita, com as categorias de receita', async () => {
+    renderizarApp('/?tipo=receita')
+
+    expect(
+      await screen.findByRole('button', { name: 'Salário' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receita' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByRole('button', { name: 'Mercado' })).toBeNull()
+  })
+
+  it('?tipo=despesa abre em Despesa; um valor estranho também (como sem o parâmetro)', async () => {
+    renderizarApp('/?tipo=despesa')
+    expect(
+      await screen.findByRole('button', { name: 'Mercado' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Despesa' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    cleanup()
+
+    renderizarApp('/?tipo=qualquer')
+    expect(
+      await screen.findByRole('button', { name: 'Mercado' }),
+    ).toBeInTheDocument()
+  })
+
+  it('com o Lançar já aberto, o atalho de receita troca o tipo', async () => {
+    const { usuario, roteador } = renderizarApp('/')
+    await usuario.click(await screen.findByRole('button', { name: 'Mercado' }))
+
+    await roteador.navigate('/?tipo=receita')
+
+    expect(
+      await screen.findByRole('button', { name: 'Receita', pressed: true }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salário' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+})
