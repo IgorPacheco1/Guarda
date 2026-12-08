@@ -51,7 +51,7 @@ public interface CategoriaRepository extends JpaRepository<Categoria, UUID> {
      * condições do usuário e da data ficam no {@code ON}, e não no {@code WHERE}, justamente para
      * não tirá-las da lista. A contagem é feita no banco, sem trazer os lançamentos para a memória.
      *
-     * <p>Como a {@link #possuiTransacoes}, lê a tabela transacao direto em SQL, para o pacote
+     * <p>Como a {@link #estaEmUso}, lê a tabela transacao direto em SQL, para o pacote
      * categoria não depender do pacote transacao.
      */
     @Query(value = """
@@ -83,10 +83,14 @@ public interface CategoriaRepository extends JpaRepository<Categoria, UUID> {
     boolean existeNomeVisivelExceto(@Param("nome") String nome, @Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
 
     /**
-     * Consulta direta na tabela transacao, em SQL. Fica aqui (e não no TransacaoRepository)
-     * para o pacote categoria não depender do pacote transacao: transacao já depende de
-     * categoria, e a dependência nos dois sentidos deixaria os pacotes "amarrados" um no outro.
+     * A categoria tem lançamentos ou contas (#302)? Consulta direta nas tabelas transacao e conta, em
+     * SQL. Fica aqui (e não no TransacaoRepository) para o pacote categoria não depender dos pacotes
+     * transacao e conta: eles já dependem de categoria, e a dependência nos dois sentidos deixaria os
+     * pacotes "amarrados" uns nos outros.
      */
-    @Query(value = "SELECT EXISTS (SELECT 1 FROM transacao WHERE categoria_id = :id)", nativeQuery = true)
-    boolean possuiTransacoes(@Param("id") UUID id);
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM transacao WHERE categoria_id = :id)
+                OR EXISTS (SELECT 1 FROM conta WHERE categoria_id = :id)
+            """, nativeQuery = true)
+    boolean estaEmUso(@Param("id") UUID id);
 }

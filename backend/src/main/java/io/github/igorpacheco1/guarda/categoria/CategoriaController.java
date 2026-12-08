@@ -102,7 +102,7 @@ public class CategoriaController {
     @ApiResponse(responseCode = "204", description = "Categoria excluída.")
     @ApiResponse(responseCode = "400", description = "Id em formato inválido.")
     @ApiResponse(responseCode = "404", description = "Categoria não encontrada.")
-    @ApiResponse(responseCode = "409", description = "A categoria é do sistema ou tem transações vinculadas.")
+    @ApiResponse(responseCode = "409", description = "A categoria é do sistema ou tem lançamentos ou contas.")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable UUID id) {

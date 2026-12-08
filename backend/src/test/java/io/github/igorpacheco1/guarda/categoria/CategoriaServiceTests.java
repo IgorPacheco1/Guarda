@@ -311,9 +311,9 @@ class CategoriaServiceTests {
     void excluirCategoriaComTransacoesNaoApaga() {
         UUID id = UUID.randomUUID();
         when(repository.findVisivelPorId(id, DONO)).thenReturn(Optional.of(personalizada("Pets")));
-        when(repository.possuiTransacoes(id)).thenReturn(true);
+        when(repository.estaEmUso(id)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(CategoriaComTransacoesException.class);
+        assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(CategoriaEmUsoException.class);
         verify(repository, never()).delete(any());
     }
 
@@ -322,7 +322,7 @@ class CategoriaServiceTests {
         UUID id = UUID.randomUUID();
         Categoria pets = personalizada("Pets");
         when(repository.findVisivelPorId(id, DONO)).thenReturn(Optional.of(pets));
-        when(repository.possuiTransacoes(id)).thenReturn(false);
+        when(repository.estaEmUso(id)).thenReturn(false);
 
         service.excluir(id);
 
@@ -335,19 +335,32 @@ class CategoriaServiceTests {
         // A verificação diz "sem transações", mas uma transação foi criada logo antes do DELETE.
         UUID id = UUID.randomUUID();
         when(repository.findVisivelPorId(id, DONO)).thenReturn(Optional.of(personalizada("Pets")));
-        when(repository.possuiTransacoes(id)).thenReturn(false);
+        when(repository.estaEmUso(id)).thenReturn(false);
         doThrow(new DataIntegrityViolationException(
                 "ERROR: update or delete on table \"categoria\" violates foreign key constraint \"fk_transacao_categoria\""))
                 .when(repository).flush();
 
-        assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(CategoriaComTransacoesException.class);
+        assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(CategoriaEmUsoException.class);
+    }
+
+    @Test
+    void excluirTraduzViolacaoDaChaveEstrangeiraDaContaEm409() {
+        // #302: uma conta criada logo antes do DELETE também segura a categoria.
+        UUID id = UUID.randomUUID();
+        when(repository.findVisivelPorId(id, DONO)).thenReturn(Optional.of(personalizada("Pets")));
+        when(repository.estaEmUso(id)).thenReturn(false);
+        doThrow(new DataIntegrityViolationException(
+                "ERROR: update or delete on table \"categoria\" violates foreign key constraint \"fk_conta_categoria\""))
+                .when(repository).flush();
+
+        assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(CategoriaEmUsoException.class);
     }
 
     @Test
     void excluirNaoEscondeOutrasViolacoesDoBanco() {
         UUID id = UUID.randomUUID();
         when(repository.findVisivelPorId(id, DONO)).thenReturn(Optional.of(personalizada("Pets")));
-        when(repository.possuiTransacoes(id)).thenReturn(false);
+        when(repository.estaEmUso(id)).thenReturn(false);
         doThrow(new DataIntegrityViolationException("ERROR: outra restrição")).when(repository).flush();
 
         assertThatThrownBy(() -> service.excluir(id)).isInstanceOf(DataIntegrityViolationException.class);

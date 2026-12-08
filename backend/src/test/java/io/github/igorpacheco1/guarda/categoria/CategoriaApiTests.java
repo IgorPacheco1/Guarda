@@ -357,6 +357,20 @@ class CategoriaApiTests {
     }
 
     @Test
+    void excluirCategoriaComContasRetorna409() throws Exception {
+        // #302: uma conta a pagar também segura a categoria, mesmo sem nenhum lançamento.
+        String id = idDaCriada("Pets", "DESPESA");
+        jdbc.update("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES ('00000000-0000-0000-0000-000000000001', ?, 'Ração', 150.00, CURRENT_DATE, 'MENSAL')
+                """, UUID.fromString(id));
+
+        mockMvc.perform(delete(URL + "/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("A categoria tem lançamentos ou contas e não pode ser excluída."));
+    }
+
+    @Test
     void excluirIdInexistenteRetorna404() throws Exception {
         mockMvc.perform(delete(URL + "/" + UUID.randomUUID()))
                 .andExpect(status().isNotFound());

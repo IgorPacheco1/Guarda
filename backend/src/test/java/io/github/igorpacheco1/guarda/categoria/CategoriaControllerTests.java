@@ -159,7 +159,7 @@ class CategoriaControllerTests {
 
     @Test
     void excluirComTransacoesRetorna409() throws Exception {
-        doThrow(new CategoriaComTransacoesException()).when(service).excluir(ID);
+        doThrow(new CategoriaEmUsoException()).when(service).excluir(ID);
 
         mockMvc.perform(delete(URL + "/" + ID))
                 .andExpect(status().isConflict())

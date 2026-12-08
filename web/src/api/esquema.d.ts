@@ -46,6 +46,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca uma conta pelo id */
+        get: operations["buscar_1"];
+        /**
+         * Edita uma conta
+         * @description Substitui todos os campos. Numa conta que se repete, muda os próximos vencimentos; os já pagos continuam como estão. O primeiro vencimento só é conferido se mudar.
+         */
+        put: operations["atualizar_1"];
+        post?: never;
+        /**
+         * Exclui uma conta
+         * @description Apaga a conta e os pagamentos dela. Os lançamentos que ela já gerou continuam no Mês.
+         */
+        delete: operations["excluir_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categorias/{id}": {
         parameters: {
             query?: never;
@@ -54,15 +79,15 @@ export interface paths {
             cookie?: never;
         };
         /** Busca uma categoria pelo id */
-        get: operations["buscar_1"];
+        get: operations["buscar_2"];
         /**
          * Edita uma categoria
          * @description Nome, ícone e cor podem mudar; o tipo é fixo, porque trocá-lo mudaria o saldo de todo o histórico.
          */
-        put: operations["atualizar_1"];
+        put: operations["atualizar_2"];
         post?: never;
         /** Exclui uma categoria personalizada */
-        delete: operations["excluir_1"];
+        delete: operations["excluir_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -143,6 +168,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as contas
+         * @description Da que vence primeiro para a última.
+         */
+        get: operations["listar_1"];
+        put?: never;
+        /**
+         * Cria uma conta
+         * @description Parcelas só na `PARCELADA` (de 2 a 120). O primeiro vencimento precisa estar entre 1 ano antes e 2 anos depois de hoje.
+         */
+        post: operations["criar_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categorias": {
         parameters: {
             query?: never;
@@ -154,13 +203,13 @@ export interface paths {
          * Lista as categorias
          * @description Por padrão (`ordem=ALFABETICA`), agrupadas por tipo (DESPESA, depois RECEITA) e em ordem alfabética. Com `ordem=USO`, as mais usadas nos últimos 90 dias primeiro; no empate, e para as não usadas, ordem alfabética.
          */
-        get: operations["listar_1"];
+        get: operations["listar_2"];
         put?: never;
         /**
          * Cria uma categoria personalizada
          * @description O nome é único sem diferenciar maiúsculas, inclusive em relação às categorias do sistema. Espaços nas pontas são removidos.
          */
-        post: operations["criar_1"];
+        post: operations["criar_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -345,7 +394,7 @@ export interface paths {
          * Exclui a conta
          * @description Pede a senha e apaga a conta com todos os dados (categorias personalizadas e transações). Não tem volta. Encerra todas as sessões, inclusive esta.
          */
-        delete: operations["excluir_2"];
+        delete: operations["excluir_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -383,6 +432,26 @@ export interface paths {
          * @description Desde quando a conta existe, a sequência de dias seguidos lançando, o total de lançamentos e o de categorias usadas. Calculado na hora, no fuso de quem usa.
          */
         get: operations["estatisticas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contas/vencimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vencimentos do período
+         * @description Os vencimentos de todas as contas entre `de` e `ate` (até 2 anos), em ordem de data, cada um com a situação: `ATRASADA` (passou do dia e não foi pago), `EM_ABERTO` ou `PAGA` (com o lançamento gerado). Também vêm as atrasadas de antes de `de`, de até 1 ano atrás de hoje: quem mostra só o período filtra pela data.
+         */
+        get: operations["vencimentos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -499,6 +568,79 @@ export interface components {
              * @example outra senha bem longa
              */
             novaSenha: string;
+        };
+        ContaRequest: {
+            /**
+             * @description Até 255 caracteres. Identifica a conta na lista.
+             * @example Aluguel
+             */
+            descricao: string;
+            /**
+             * @description O valor previsto, sempre positivo, com até 2 casas decimais. Ao pagar, a pessoa confirma o valor de verdade.
+             * @example 1200
+             */
+            valor: number;
+            /**
+             * Format: uuid
+             * @description Id de uma categoria. O tipo dela diz se a conta é a pagar (DESPESA) ou a receber (RECEITA).
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            categoriaId: string;
+            /**
+             * Format: date
+             * @description O primeiro vencimento (AAAA-MM-DD). Os próximos saem da repetição.
+             * @example 2026-12-05
+             */
+            primeiroVencimento: string;
+            /**
+             * @description Como a conta se repete.
+             * @example MENSAL
+             * @enum {string}
+             */
+            repeticao: "NAO_REPETE" | "MENSAL" | "ANUAL" | "PARCELADA";
+            /**
+             * Format: int32
+             * @description Só na PARCELADA: em quantas vezes, de 2 a 120. Nas outras, não envie.
+             * @example 10
+             */
+            parcelas?: number;
+        };
+        ContaResponse: {
+            /**
+             * Format: uuid
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id: string;
+            /** @example Financiamento do carro */
+            descricao: string;
+            /**
+             * @description O valor previsto.
+             * @example 310
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2026-10-20
+             */
+            primeiroVencimento: string;
+            /**
+             * @example PARCELADA
+             * @enum {string}
+             */
+            repeticao: "NAO_REPETE" | "MENSAL" | "ANUAL" | "PARCELADA";
+            /**
+             * Format: int32
+             * @description Só na PARCELADA; senão, null.
+             * @example 10
+             */
+            parcelas: number | null;
+            /**
+             * Format: date
+             * @description Só na PARCELADA: o vencimento da última parcela; senão, null.
+             * @example 2027-07-20
+             */
+            ultimoVencimento: string | null;
+            categoria: components["schemas"]["CategoriaResumo"];
         };
         AtualizarCategoriaRequest: {
             /**
@@ -929,6 +1071,58 @@ export interface components {
              */
             totalDeCategorias: number;
         };
+        Pagamento: {
+            /** Format: uuid */
+            transacaoId: string;
+            /** @example 104.37 */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2026-12-07
+             */
+            data: string;
+        };
+        VencimentoResponse: {
+            /** Format: uuid */
+            contaId: string;
+            /** @example Internet */
+            descricao: string;
+            /**
+             * @description O valor previsto da conta.
+             * @example 99.9
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2026-12-07
+             */
+            vencimento: string;
+            /**
+             * @example MENSAL
+             * @enum {string}
+             */
+            repeticao: "NAO_REPETE" | "MENSAL" | "ANUAL" | "PARCELADA";
+            /**
+             * Format: int32
+             * @description Só na PARCELADA: o número desta parcela.
+             * @example 3
+             */
+            parcela: number | null;
+            /**
+             * Format: int32
+             * @description Só na PARCELADA: o total de parcelas.
+             * @example 10
+             */
+            parcelas: number | null;
+            /**
+             * @example EM_ABERTO
+             * @enum {string}
+             */
+            situacao: "ATRASADA" | "EM_ABERTO" | "PAGA";
+            categoria: components["schemas"]["CategoriaResumo"];
+            /** @description Só quando PAGA: o lançamento que o pagamento gerou. */
+            pagamento: components["schemas"]["Pagamento"];
+        };
         CsrfResponse: {
             /** @description Token CSRF da sessão atual. Guarde só em memória. */
             token: string;
@@ -1220,6 +1414,155 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A conta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContaResponse"];
+                };
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atualizar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContaRequest"];
+            };
+        };
+        responses: {
+            /** @description Conta editada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`) ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluir_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conta excluída. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscar_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description A categoria. */
             200: {
                 headers: {
@@ -1258,7 +1601,7 @@ export interface operations {
             };
         };
     };
-    atualizar_1: {
+    atualizar_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1320,7 +1663,7 @@ export interface operations {
             };
         };
     };
-    excluir_1: {
+    excluir_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1356,7 +1699,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description A categoria é do sistema ou tem transações vinculadas. */
+            /** @description A categoria é do sistema ou tem lançamentos ou contas. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1669,6 +2012,77 @@ export interface operations {
     };
     listar_1: {
         parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As contas da pessoa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContaResponse"][];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContaRequest"];
+            };
+        };
+        responses: {
+            /** @description Conta criada. O cabeçalho `Location` aponta para ela. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`), inclusive categoria inexistente (`categoriaId`), parcelas (`parcelas`) e vencimento fora do intervalo (`primeiroVencimento`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listar_2: {
+        parameters: {
             query?: {
                 /**
                  * @description Mostra só as categorias deste tipo.
@@ -1716,7 +2130,7 @@ export interface operations {
             };
         };
     };
-    criar_1: {
+    criar_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2230,7 +2644,7 @@ export interface operations {
             };
         };
     };
-    excluir_2: {
+    excluir_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2370,6 +2784,55 @@ export interface operations {
             };
             /** @description Sem login (ou sessão expirada). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    vencimentos: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Primeiro dia do período.
+                 * @example 2026-12-01
+                 */
+                de?: string;
+                /**
+                 * @description Último dia do período.
+                 * @example 2026-12-31
+                 */
+                ate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Os vencimentos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VencimentoResponse"][];
+                };
+            };
+            /** @description Período inválido: faltando uma das datas, `de` depois de `ate`, mais de 2 anos ou data em formato inválido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
