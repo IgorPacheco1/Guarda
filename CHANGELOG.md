@@ -68,6 +68,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   arquivo direto para o app de calendário; no iPhone, no iPad e no Safari do Mac, abre o arquivo e o
   calendário mostra "Adicionar todos"; no computador, baixa e diz como abrir. As opções ficam guardadas no
   aparelho. Sem internet, explica que precisa de conexão. A demonstração gera um `.ics` de exemplo.
+- Atalhos no ícone do app instalado (#311): tocar e segurar o ícone mostra "Lançar despesa", "Lançar receita" e
+  "Contas", com ícones próprios. O Lançar passa a aceitar `?tipo=despesa` ou `?tipo=receita` e abre já no tipo
+  (também com o app aberto); sem o parâmetro, continua começando em Despesa.
 
 ### Corrigido
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
