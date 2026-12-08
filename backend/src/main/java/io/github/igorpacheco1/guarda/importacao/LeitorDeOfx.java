@@ -103,17 +103,20 @@ public class LeitorDeOfx {
                 // cai na mensagem abaixo
             }
         }
-        throw new ExtratoInvalidoException("Lançamento " + numero + ": data inválida (" + texto + ").");
+        throw new ExtratoInvalidoException("Lançamento " + numero + ": data inválida ("
+                + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
     }
 
     private static BigDecimal valor(String texto, int numero) {
         String limpo = texto.replace(" ", "");
         if (!Textos.ehNumero(limpo, 1)) {
-            throw new ExtratoInvalidoException("Lançamento " + numero + ": valor inválido (" + texto + ").");
+            throw new ExtratoInvalidoException("Lançamento " + numero + ": valor inválido ("
+                    + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
         }
         BigDecimal valor = new BigDecimal(limpo.replace(',', '.'));
         if (valor.stripTrailingZeros().scale() > 2) {
-            throw new ExtratoInvalidoException("Lançamento " + numero + ": valor com mais de 2 casas (" + texto + ").");
+            throw new ExtratoInvalidoException("Lançamento " + numero + ": valor com mais de 2 casas ("
+                    + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
         }
         return valor.setScale(2);
     }

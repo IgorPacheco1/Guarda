@@ -46,4 +46,11 @@ class TextosTests {
         assertThat(Textos.ehNumero("12a", 1)).isFalse();
         assertThat(Textos.ehNumero("1".repeat(31), 1)).isFalse();
     }
+
+    @Test
+    void trechoDoArquivoNasMensagensSemControleECortado() {
+        assertThat(Textos.trecho("  R$ 5 ", 40)).isEqualTo("R$ 5");
+        assertThat(Textos.trecho("a\u0000b\nc", 40)).isEqualTo("a b c");
+        assertThat(Textos.trecho("x".repeat(100), 40)).isEqualTo("x".repeat(40) + "…");
+    }
 }

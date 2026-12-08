@@ -37,6 +37,13 @@ public class LeitorDeCsv {
     /** Quantas linhas voltam para a tela de indicar as colunas. */
     static final int LINHAS_DE_AMOSTRA = 5;
 
+    /**
+     * Quantas colunas e quantos caracteres por célula voltam na amostra (revisão do M8, #279): o
+     * bastante para a pessoa reconhecer cada coluna, sem devolver um arquivo malformado inteiro.
+     */
+    static final int COLUNAS_DE_AMOSTRA = 30;
+    static final int TAMANHO_DA_CELULA_DE_AMOSTRA = 60;
+
     /** As datas que os bancos usam. O ano em quatro dígitos e em posições diferentes impede confusão. */
     private static final List<DateTimeFormatter> FORMATOS_DE_DATA = List.of(
             formato("dd/MM/uuuu"), formato("uuuu-MM-dd"), formato("dd-MM-uuuu"), formato("dd.MM.uuuu"));
@@ -62,7 +69,10 @@ public class LeitorDeCsv {
         } else {
             throw new CsvNaoReconhecidoException(linhas.stream()
                     .limit(LINHAS_DE_AMOSTRA)
-                    .map(Linha::celulas)
+                    .map(linha -> linha.celulas().stream()
+                            .limit(COLUNAS_DE_AMOSTRA)
+                            .map(celula -> Textos.trecho(celula, TAMANHO_DA_CELULA_DE_AMOSTRA))
+                            .toList())
                     .toList());
         }
         if (extrato.lancamentos().isEmpty()) {
@@ -135,7 +145,8 @@ public class LeitorDeCsv {
     private static LocalDate data(String texto, int numero) {
         LocalDate data = lerData(texto);
         if (data == null) {
-            throw new ExtratoInvalidoException("Linha " + numero + ": data inválida (" + texto.strip() + ").");
+            throw new ExtratoInvalidoException("Linha " + numero + ": data inválida ("
+                    + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
         }
         return data;
     }
@@ -164,7 +175,8 @@ public class LeitorDeCsv {
             limpo = "-" + limpo.substring(1, limpo.length() - 1);
         }
         if (!Textos.ehNumero(limpo, Integer.MAX_VALUE)) {
-            throw new ExtratoInvalidoException("Linha " + numero + ": valor inválido (" + texto.strip() + ").");
+            throw new ExtratoInvalidoException("Linha " + numero + ": valor inválido ("
+                    + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
         }
         int ultimoPonto = limpo.lastIndexOf('.');
         int ultimaVirgula = limpo.lastIndexOf(',');
@@ -173,7 +185,8 @@ public class LeitorDeCsv {
                 : limpo.substring(0, decimal).replace(".", "").replace(",", "") + "." + limpo.substring(decimal + 1);
         BigDecimal valor = new BigDecimal(numeroSemMilhar);
         if (valor.stripTrailingZeros().scale() > 2) {
-            throw new ExtratoInvalidoException("Linha " + numero + ": valor com mais de 2 casas (" + texto.strip() + ").");
+            throw new ExtratoInvalidoException("Linha " + numero + ": valor com mais de 2 casas ("
+                    + Textos.trecho(texto, Textos.TAMANHO_DO_TRECHO) + ").");
         }
         return valor.setScale(2);
     }
