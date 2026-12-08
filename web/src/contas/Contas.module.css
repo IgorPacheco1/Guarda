@@ -168,3 +168,128 @@
   align-self: stretch;
   gap: var(--espaco-2);
 }
+
+/* ---- Folha de pagar ou receber (#307) ---- */
+
+/* Cada conta da lista é um botão com a cara do item da lista do Mês: abre a folha. */
+.botaoDoItem {
+  width: 100%;
+  border-top: none;
+  border-right: none;
+  border-left: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/*
+ * Como a folha de categoria (#192): no celular sobe de baixo; no computador é uma janela no meio
+ * da tela. É um <dialog> aberto com showModal().
+ */
+.folha {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 90dvh;
+  margin: 0;
+  padding: var(--espaco-5) var(--espaco-pagina)
+    calc(var(--espaco-5) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: none;
+  border-radius: var(--raio-cartao) var(--raio-cartao) 0 0;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  box-shadow: var(--sombra-cartao);
+  animation: subir var(--duracao-media) var(--curva-padrao);
+}
+
+.folha::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .folha {
+    inset: 0;
+    width: min(560px, 90vw);
+    margin: auto;
+    border-radius: var(--raio-cartao);
+  }
+}
+
+.conteudoDaFolha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.cabecalhoDaFolha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.tituloDaFolha {
+  margin: 0;
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1.2;
+}
+
+.subtituloDaFolha {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+}
+
+.textoDaFolha {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  line-height: 1.45;
+}
+
+/* "Valor pago" e "Pago em", na folha de um vencimento já pago. */
+.dadosDoPagamento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.dadosDoPagamento dt {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+.dadosDoPagamento dd {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.botoesDaFolha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+/* Os botões da folha ocupam a largura toda, como no protótipo. */
+.botoesDaFolha > * {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+}

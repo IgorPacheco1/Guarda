@@ -20,9 +20,11 @@ import {
   atualizarConta,
   buscarConta,
   criarConta,
+  desfazerPagamento,
   excluirConta as excluirContaAPagar,
   listarContas,
   listarVencimentos,
+  pagarConta,
 } from '../api/contas.ts'
 import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
@@ -650,6 +652,49 @@ describe('API da demonstração (#162)', () => {
       expect(
         await buscarTransacao('demonstracao-pagamento-carro-1'),
       ).toMatchObject({ descricao: 'Financiamento do carro' })
+    })
+
+    it('pagar cria o lançamento no Mês; desfazer apaga e a conta volta a ficar em aberto (#307)', async () => {
+      const lancamento = await pagarConta('demonstracao-conta-internet', {
+        vencimento: '2026-11-18',
+        valor: 104.5,
+        data: '2026-11-18',
+      })
+      expect(lancamento).toMatchObject({
+        valor: 104.5,
+        descricao: 'Internet',
+        categoria: { nome: 'Contas da casa' },
+      })
+      expect(await buscarTransacao(lancamento.id)).toEqual(lancamento)
+      expect(await situacoes()).toContain('Internet 2026-11-18 PAGA')
+      expect(
+        await statusDoErro(
+          pagarConta('demonstracao-conta-internet', {
+            vencimento: '2026-11-18',
+            valor: 1,
+            data: '2026-11-18',
+          }),
+        ),
+      ).toBe(409)
+      expect(
+        await statusDoErro(
+          pagarConta('demonstracao-conta-internet', {
+            vencimento: '2026-11-19',
+            valor: 1,
+            data: '2026-11-18',
+          }),
+        ),
+      ).toBe(400)
+
+      await desfazerPagamento('demonstracao-conta-internet', '2026-11-18')
+
+      expect(await situacoes()).toContain('Internet 2026-11-18 EM_ABERTO')
+      expect(await statusDoErro(buscarTransacao(lancamento.id))).toBe(404)
+      expect(
+        await statusDoErro(
+          desfazerPagamento('demonstracao-conta-internet', '2026-11-18'),
+        ),
+      ).toBe(404)
     })
 
     it('categoria usada por uma conta não pode ser excluída', async () => {

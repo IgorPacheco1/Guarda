@@ -11,6 +11,7 @@ import type {
   Credenciais,
   NovaCategoria,
   NovaTransacao,
+  PagamentoEnviado,
   Resumo,
   ResumoDaCategoria,
   Transacao,
@@ -103,6 +104,14 @@ export function respostasDaDemonstracao(
     cor: c.cor,
   })
   const conta = (id: string) => banco.contas.find((c) => c.id === id)
+  /** O pagamento do vencimento, se o lançamento dele ainda existe (apagar o lançamento libera). */
+  const pagamentoDe = (contaId: string, vencimento: string) =>
+    banco.pagamentos.find(
+      (p) =>
+        p.contaId === contaId &&
+        p.vencimento === vencimento &&
+        banco.transacoes.some((t) => t.id === p.transacaoId),
+    )
 
   /** As regras da API que a tela pode encontrar: categoria que não existe e parcelas. */
   function recusaDaConta(enviada: ContaEnviada) {
@@ -517,6 +526,64 @@ export function respostasDaDemonstracao(
       const editada = montarConta(existente.id, enviada)
       banco.contas = banco.contas.map((c) => (c === existente ? editada : c))
       return HttpResponse.json(editada)
+    }),
+    // Pagar cria o lançamento no Mês de exemplo, como a API (#303, #307).
+    http.post(`${API}/contas/:id/pagamentos`, async ({ request, params }) => {
+      const existente = conta(String(params.id))
+      if (!existente) return contaNaoEncontrada()
+      const pedido = (await request.json()) as PagamentoEnviado
+      if (
+        vencimentosDaRegra(existente, pedido.vencimento, pedido.vencimento)
+          .length === 0
+      ) {
+        return problema(400, 'Dados inválidos', 'Confira os campos.', [
+          {
+            campo: 'vencimento',
+            mensagem: 'Esta data não é um vencimento da conta.',
+          },
+        ])
+      }
+      if (pagamentoDe(existente.id, pedido.vencimento)) {
+        return problema(
+          409,
+          'Vencimento já pago',
+          'Este vencimento já foi pago ou recebido. Desfaça o pagamento para lançar de novo.',
+        )
+      }
+      const criada: Transacao = {
+        id: crypto.randomUUID(),
+        valor: pedido.valor,
+        data: pedido.data,
+        descricao: existente.descricao,
+        categoria: existente.categoria,
+      }
+      banco.transacoes.push(criada)
+      banco.ordemDeCriacao.set(criada.id, banco.ordemDeCriacao.size)
+      banco.pagamentos.push({
+        contaId: existente.id,
+        vencimento: pedido.vencimento,
+        transacaoId: criada.id,
+      })
+      return HttpResponse.json(criada, { status: 201 })
+    }),
+    http.delete(`${API}/contas/:id/pagamentos/:vencimento`, ({ params }) => {
+      const existente = conta(String(params.id))
+      if (!existente) return contaNaoEncontrada()
+      const pago = pagamentoDe(existente.id, String(params.vencimento))
+      if (!pago) {
+        return problema(
+          404,
+          'Pagamento não encontrado',
+          'Este vencimento não tem pagamento para desfazer.',
+        )
+      }
+      // Como a exclusão pela tela do lançamento: o id fica como excluído.
+      banco.pagamentos = banco.pagamentos.filter((p) => p !== pago)
+      banco.transacoes = banco.transacoes.filter(
+        (t) => t.id !== pago.transacaoId,
+      )
+      banco.excluidas.add(pago.transacaoId)
+      return semConteudo()
     }),
     http.delete(`${API}/contas/:id`, ({ params }) => {
       const existente = conta(String(params.id))
