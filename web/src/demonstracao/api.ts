@@ -1,5 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import type {
+  Conta,
+  ContaEnviada,
   ConfirmacaoDaImportacao,
   LinhaDaPrevia,
   PerfilEditado,
@@ -13,9 +15,20 @@ import type {
   ResumoDaCategoria,
   Transacao,
   TransacaoEditada,
+  Vencimento,
 } from '../api/tipos.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
-import { dataLocal, hoje, paraTextoDaApi } from '../formatacao/datas.ts'
+import {
+  somarDias,
+  ultimaParcela,
+  vencimentosDaRegra,
+} from '../contas/vencimentos.ts'
+import {
+  dataLocal,
+  hoje,
+  paraTextoDaApi,
+  somarAnos,
+} from '../formatacao/datas.ts'
 import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
 import { criarBancoDeExemplo, type BancoDaDemonstracao } from './banco.ts'
 
@@ -57,6 +70,9 @@ const categoriaNaoEncontrada = () =>
     'Não existe categoria com o id informado.',
   )
 
+const contaNaoEncontrada = () =>
+  problema(404, 'Conta não encontrada', 'Conta não encontrada')
+
 const categoriaInvalida = () =>
   problema(400, 'Dados inválidos', 'Confira os campos.', [
     { campo: 'categoriaId', mensagem: 'Categoria não encontrada.' },
@@ -86,6 +102,45 @@ export function respostasDaDemonstracao(
     icone: c.icone,
     cor: c.cor,
   })
+  const conta = (id: string) => banco.contas.find((c) => c.id === id)
+
+  /** As regras da API que a tela pode encontrar: categoria que não existe e parcelas. */
+  function recusaDaConta(enviada: ContaEnviada) {
+    if (!categoria(enviada.categoriaId)) return categoriaInvalida()
+    const parcelada = enviada.repeticao === 'PARCELADA'
+    const parcelas = enviada.parcelas
+    if (
+      parcelada &&
+      (parcelas === undefined || parcelas < 2 || parcelas > 120)
+    ) {
+      return problema(400, 'Dados inválidos', 'Confira os campos.', [
+        {
+          campo: 'parcelas',
+          mensagem: 'Informe em quantas vezes, de 2 a 120.',
+        },
+      ])
+    }
+    return null
+  }
+
+  function montarConta(id: string, enviada: ContaEnviada): Conta {
+    const parcelas =
+      enviada.repeticao === 'PARCELADA' ? (enviada.parcelas ?? null) : null
+    return {
+      id,
+      descricao: enviada.descricao.trim(),
+      valor: enviada.valor,
+      primeiroVencimento: enviada.primeiroVencimento,
+      repeticao: enviada.repeticao,
+      parcelas,
+      ultimoVencimento:
+        parcelas === null
+          ? null
+          : ultimaParcela(enviada.primeiroVencimento, parcelas),
+      categoria: resumoDaCategoria(categoria(enviada.categoriaId)!),
+    }
+  }
+
   const exigirLogin = () =>
     banco.logado
       ? null
@@ -317,17 +372,25 @@ export function respostasDaDemonstracao(
           ? { ...t, categoria: resumoDaCategoria(existente) }
           : t,
       )
+      banco.contas = banco.contas.map((c) =>
+        c.categoria.id === existente.id
+          ? { ...c, categoria: resumoDaCategoria(existente) }
+          : c,
+      )
       return HttpResponse.json(existente)
     }),
     http.delete(`${API}/categorias/:id`, ({ params }) => {
       const existente = categoria(String(params.id))
       if (!existente) return categoriaNaoEncontrada()
       if (existente.sistema) return categoriaDoSistema()
-      if (banco.transacoes.some((t) => t.categoria.id === existente.id)) {
+      if (
+        banco.transacoes.some((t) => t.categoria.id === existente.id) ||
+        banco.contas.some((c) => c.categoria.id === existente.id)
+      ) {
         return problema(
           409,
           'Categoria em uso',
-          'A categoria tem transações vinculadas e não pode ser excluída.',
+          'A categoria tem lançamentos ou contas e não pode ser excluída.',
         )
       }
       banco.categorias = banco.categorias.filter((c) => c !== existente)
@@ -413,6 +476,56 @@ export function respostasDaDemonstracao(
       if (!existente) return naoEncontrada()
       banco.transacoes = banco.transacoes.filter((t) => t !== existente)
       banco.excluidas.add(existente.id)
+      return semConteudo()
+    }),
+
+    // ---- Contas a pagar e a receber (#305) ----
+    // "vencimentos" vem antes de ":id", senão a rota do id responderia por ela.
+    http.get(`${API}/contas/vencimentos`, ({ request }) => {
+      const exigido = exigirLogin()
+      if (exigido) return exigido
+      const parametros = new URL(request.url).searchParams
+      const de = parametros.get('de') ?? ''
+      const ate = parametros.get('ate') ?? ''
+      return HttpResponse.json(vencimentosDoPeriodo(banco, de, ate, hoje()))
+    }),
+    http.get(`${API}/contas`, () =>
+      HttpResponse.json(
+        [...banco.contas].sort((a, b) =>
+          a.descricao.localeCompare(b.descricao, 'pt-BR'),
+        ),
+      ),
+    ),
+    http.get(`${API}/contas/:id`, ({ params }) => {
+      const encontrada = conta(String(params.id))
+      return encontrada ? HttpResponse.json(encontrada) : contaNaoEncontrada()
+    }),
+    http.post(`${API}/contas`, async ({ request }) => {
+      const enviada = (await request.json()) as ContaEnviada
+      const recusa = recusaDaConta(enviada)
+      if (recusa) return recusa
+      const criada = montarConta(crypto.randomUUID(), enviada)
+      banco.contas.push(criada)
+      return HttpResponse.json(criada, { status: 201 })
+    }),
+    http.put(`${API}/contas/:id`, async ({ request, params }) => {
+      const existente = conta(String(params.id))
+      if (!existente) return contaNaoEncontrada()
+      const enviada = (await request.json()) as ContaEnviada
+      const recusa = recusaDaConta(enviada)
+      if (recusa) return recusa
+      const editada = montarConta(existente.id, enviada)
+      banco.contas = banco.contas.map((c) => (c === existente ? editada : c))
+      return HttpResponse.json(editada)
+    }),
+    http.delete(`${API}/contas/:id`, ({ params }) => {
+      const existente = conta(String(params.id))
+      if (!existente) return contaNaoEncontrada()
+      // Os lançamentos que a conta gerou ficam; só os pagamentos dela somem.
+      banco.contas = banco.contas.filter((c) => c !== existente)
+      banco.pagamentos = banco.pagamentos.filter(
+        (p) => p.contaId !== existente.id,
+      )
       return semConteudo()
     }),
 
@@ -629,4 +742,65 @@ export function previaDeExemplo(
     ate: datas[datas.length - 1],
     lancamentos: linhas,
   }
+}
+
+/**
+ * Os vencimentos do período, como a API (#302): cada um com a situação e, se pago, o lançamento.
+ * As atrasadas de antes de `de` (até 1 ano atrás) também vêm.
+ */
+export function vencimentosDoPeriodo(
+  banco: BancoDaDemonstracao,
+  de: string,
+  ate: string,
+  hojeNaDemonstracao: string,
+): Vencimento[] {
+  const inicioDosAtrasos = somarAnos(hojeNaDemonstracao, -1)
+  const vencimentos: Vencimento[] = []
+  for (const conta of banco.contas) {
+    const antes =
+      de > inicioDosAtrasos
+        ? vencimentosDaRegra(conta, inicioDosAtrasos, somarDias(de, -1))
+        : []
+    const doPeriodo = vencimentosDaRegra(conta, de, ate)
+    for (const { data, parcela } of [...antes, ...doPeriodo]) {
+      const pago = banco.pagamentos.find(
+        (p) => p.contaId === conta.id && p.vencimento === data,
+      )
+      const lancamento = pago
+        ? banco.transacoes.find((t) => t.id === pago.transacaoId)
+        : undefined
+      const situacao = lancamento
+        ? 'PAGA'
+        : data < hojeNaDemonstracao
+          ? 'ATRASADA'
+          : 'EM_ABERTO'
+      // Antes do período, só entram as atrasadas.
+      if (data < de && situacao !== 'ATRASADA') continue
+      vencimentos.push({
+        contaId: conta.id,
+        descricao: conta.descricao,
+        valor: conta.valor,
+        vencimento: data,
+        repeticao: conta.repeticao,
+        parcela,
+        parcelas: conta.parcelas,
+        situacao,
+        categoria: conta.categoria,
+        pagamento: lancamento
+          ? {
+              transacaoId: lancamento.id,
+              valor: lancamento.valor,
+              data: lancamento.data,
+            }
+          : null,
+      })
+    }
+  }
+  return vencimentos.sort((a, b) =>
+    a.vencimento !== b.vencimento
+      ? a.vencimento < b.vencimento
+        ? -1
+        : 1
+      : a.descricao.localeCompare(b.descricao, 'pt-BR'),
+  )
 }

@@ -2,6 +2,8 @@ import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CATEGORIA_DO_SALARIO,
+  conta,
   MERCADO,
   pagina,
   respostasPadrao,
@@ -10,6 +12,7 @@ import {
   SALARIO,
   transacao,
   USUARIO,
+  vencimento,
 } from '../testes/dados.ts'
 import { violacoesDeAcessibilidade } from '../testes/acessibilidade.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
@@ -364,6 +367,47 @@ describe('acessibilidade das telas (#154)', () => {
     const { usuario } = renderizarApp('/conta/privacidade')
     await usuario.click(
       screen.getByRole('button', { name: 'Excluir minha conta' }),
+    )
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Contas, com as contas agrupadas (#305)', async () => {
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () =>
+        HttpResponse.json([
+          vencimento({ vencimento: '2020-01-05', situacao: 'ATRASADA' }),
+          vencimento({
+            contaId: 'salario',
+            descricao: 'Salário',
+            vencimento: '2099-01-10',
+            categoria: CATEGORIA_DO_SALARIO,
+          }),
+        ]),
+      ),
+    )
+    renderizarApp('/contas')
+    await screen.findByRole('heading', { name: 'Atrasadas' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Nova conta, parcelada e com os erros dos campos (#305)', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Mercado' })
+    await usuario.click(screen.getByRole('radio', { name: 'Parcelada' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Editar conta, com a confirmação de excluir aberta (#305)', async () => {
+    servidor.use(
+      http.get(`${API}/contas/:id`, () => HttpResponse.json(conta())),
+    )
+    const { usuario } = renderizarApp('/contas/id-da-conta')
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Excluir conta' }),
     )
 
     expect(await violacoesDeAcessibilidade()).toEqual([])

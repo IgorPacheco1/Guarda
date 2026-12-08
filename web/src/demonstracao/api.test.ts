@@ -16,6 +16,15 @@ import {
 } from '../api/categorias.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
+import {
+  atualizarConta,
+  buscarConta,
+  criarConta,
+  excluirConta as excluirContaAPagar,
+  listarContas,
+  listarVencimentos,
+} from '../api/contas.ts'
+import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
 import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
@@ -540,6 +549,120 @@ describe('API da demonstração (#162)', () => {
       expect(porDia.dias[1]).toEqual({ data: '2026-11-02', total: 0 })
       expect(porDia.dias[29].data).toBe('2026-11-30')
       expect(porDia.total).toBe((await buscarSaldo(NOVEMBRO)).despesas)
+    })
+  })
+
+  describe('contas (#305)', () => {
+    const PERIODO = { de: '2026-10-01', ate: '2027-11-18' }
+    const situacoes = async () =>
+      (await listarVencimentos(PERIODO)).map(
+        (v) => `${v.descricao} ${v.vencimento} ${v.situacao}`,
+      )
+
+    it('tem uma conta de cada repetição e uma atrasada, contadas a partir de hoje', async () => {
+      const vencimentos = await listarVencimentos(PERIODO)
+      const { atrasadas, estaSemana, maisAdiante } = contasEmAberto(
+        vencimentos,
+        '2026-11-18',
+      )
+
+      expect(atrasadas.map((v) => v.descricao)).toEqual(['Conta de luz'])
+      expect(estaSemana.map((v) => `${v.descricao} ${v.vencimento}`)).toEqual([
+        'Internet 2026-11-18',
+        'Salário 2026-11-21',
+      ])
+      expect(
+        maisAdiante.map((v) => `${v.descricao} ${textoDaRepeticao(v)}`),
+      ).toEqual(['Financiamento do carro Parcela 3 de 10', 'IPVA Todo ano'])
+      // As duas primeiras parcelas estão pagas, com o lançamento no Mês.
+      const pagas = vencimentos.filter((v) => v.situacao === 'PAGA')
+      expect(pagas.map((v) => v.vencimento)).toEqual(['2026-10-28'])
+      expect(
+        await buscarTransacao(pagas[0].pagamento!.transacaoId),
+      ).toMatchObject({ valor: 310, descricao: 'Financiamento do carro' })
+    })
+
+    it('cadastra, edita e exclui uma conta', async () => {
+      const criada = await criarConta({
+        descricao: ' Academia ',
+        valor: 120,
+        categoriaId: 'categoria-saude',
+        primeiroVencimento: '2026-11-25',
+        repeticao: 'PARCELADA',
+        parcelas: 3,
+      })
+      expect(criada).toMatchObject({
+        descricao: 'Academia',
+        ultimoVencimento: '2027-01-25',
+        categoria: { nome: 'Saúde', tipo: 'DESPESA' },
+      })
+      expect(await buscarConta(criada.id)).toEqual(criada)
+
+      const editada = await atualizarConta(criada.id, {
+        descricao: 'Academia',
+        valor: 130,
+        categoriaId: 'categoria-saude',
+        primeiroVencimento: '2026-11-25',
+        repeticao: 'MENSAL',
+      })
+      expect(editada).toMatchObject({
+        valor: 130,
+        parcelas: null,
+        ultimoVencimento: null,
+      })
+      expect((await listarContas()).map((c) => c.descricao)).toContain(
+        'Academia',
+      )
+
+      await excluirContaAPagar(criada.id)
+      expect(await statusDoErro(buscarConta(criada.id))).toBe(404)
+    })
+
+    it('recusa categoria que não existe e parcelas fora de 2 a 120', async () => {
+      const conta = {
+        descricao: 'X',
+        valor: 1,
+        categoriaId: 'nao-existe',
+        primeiroVencimento: '2026-11-25',
+        repeticao: 'MENSAL' as const,
+      }
+      expect(await statusDoErro(criarConta(conta))).toBe(400)
+      expect(
+        await statusDoErro(
+          criarConta({
+            ...conta,
+            categoriaId: MERCADO,
+            repeticao: 'PARCELADA',
+            parcelas: 1,
+          }),
+        ),
+      ).toBe(400)
+    })
+
+    it('excluir o lançamento do pagamento libera o vencimento; excluir a conta mantém os lançamentos', async () => {
+      await excluirTransacao('demonstracao-pagamento-carro-2')
+      expect(await situacoes()).toContain(
+        'Financiamento do carro 2026-10-28 ATRASADA',
+      )
+
+      await excluirContaAPagar('demonstracao-conta-carro')
+      expect((await situacoes()).join()).not.toContain('Financiamento')
+      expect(
+        await buscarTransacao('demonstracao-pagamento-carro-1'),
+      ).toMatchObject({ descricao: 'Financiamento do carro' })
+    })
+
+    it('categoria usada por uma conta não pode ser excluída', async () => {
+      const nova = await criarCategoria({ nome: 'Pets', tipo: 'DESPESA' })
+      await criarConta({
+        descricao: 'Ração',
+        valor: 90,
+        categoriaId: nova.id,
+        primeiroVencimento: '2026-11-25',
+        repeticao: 'MENSAL',
+      })
+
+      expect(await statusDoErro(excluirCategoria(nova.id))).toBe(409)
     })
   })
 })

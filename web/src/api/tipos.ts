@@ -59,5 +59,20 @@ export type LancamentoImportado = Esquemas['LancamentoImportadoRequest']
 export type ConfirmacaoDaImportacao = Esquemas['ConfirmarImportacaoRequest']
 export type ImportacaoConcluida = Esquemas['ImportacaoConcluidaResponse']
 
+/** Uma conta a pagar ou a receber (#302, ADR-0039). O tipo vem da categoria. */
+export type Conta = Esquemas['ContaResponse']
+/** O que se manda para criar ou editar uma conta. */
+export type ContaEnviada = Esquemas['ContaRequest']
+export type Repeticao = Conta['repeticao']
+export type PagamentoDoVencimento = Esquemas['Pagamento']
+/**
+ * Um vencimento do período, com a situação. O `pagamento` vem `null` enquanto não foi pago: o
+ * OpenAPI marca o campo como obrigatório, mas não diz que ele pode ser nulo.
+ */
+export type Vencimento = Omit<Esquemas['VencimentoResponse'], 'pagamento'> & {
+  pagamento: PagamentoDoVencimento | null
+}
+export type SituacaoDoVencimento = Vencimento['situacao']
+
 export type Problema = Esquemas['Problema']
 export type ErroDeCampo = Esquemas['ErroDeCampo']

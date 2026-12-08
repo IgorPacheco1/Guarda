@@ -34,6 +34,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   atualizar em vez de duplicar. Opções: quais contas (`tipos=PAGAR,RECEBER`), valor no título
   (`valorNoTitulo`), categoria e parcelas na descrição (`detalhes`) e o nome do calendário (`nome`, até 60
   caracteres; padrão "Guardá — Contas"). Sem dependência nova.
+- Tela Contas no app (#305): `/contas`, aberta pela Conta, com o que falta pagar e receber até o fim do
+  mês, o filtro "Em aberto" e "Concluídas" e a lista agrupada em Atrasadas, Esta semana e Mais adiante
+  (cada conta no próximo vencimento, com a repetição escrita: "Todo mês", "Parcela 3 de 10", "Todo ano").
+  Nova conta e editar (`/contas/nova`, `/contas/:id`): a pagar ou a receber, descrição, valor, vencimento,
+  categoria do tipo e repetição, com "em quantas vezes" e a data da última parcela na parcelada. Excluir
+  pede confirmação e avisa que os lançamentos já gerados ficam. Sem internet, a tela avisa que as contas
+  precisam de conexão. A demonstração tem contas de exemplo (uma de cada repetição e uma atrasada).
 
 ### Alterado
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem

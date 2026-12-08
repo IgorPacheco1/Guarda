@@ -1,0 +1,187 @@
+import type { Periodo, Repeticao, Vencimento } from '../api/tipos.ts'
+import {
+  dataLocal,
+  formatarData,
+  mesVizinho,
+  paraTextoDaApi,
+  periodoDoMes,
+  somarAnos,
+} from '../formatacao/datas.ts'
+
+/**
+ * As regras de data das contas no app (#305), as mesmas da API (CalendarioDeVencimentos, ADR-0039):
+ * cada vencimento sai do **primeiro**, e o dia que não existe no mês cai no último dia (31/01 →
+ * 28/02 → 31/03). Também monta a tela Contas a partir dos vencimentos que a API devolve.
+ */
+
+function doisDigitos(numero: number): string {
+  return String(numero).padStart(2, '0')
+}
+
+function diasNoMes(ano: number, mes: number): number {
+  return new Date(ano, mes, 0).getDate()
+}
+
+/** Soma meses como o Java (LocalDate.plusMonths): 31/01 + 1 mês = 28/02 (ou 29/02). */
+export function somarMeses(data: string, meses: number): string {
+  const [ano, mes, dia] = data.split('-').map(Number)
+  const total = ano * 12 + (mes - 1) + meses
+  const novoAno = Math.floor(total / 12)
+  const novoMes = (total % 12) + 1
+  const novoDia = Math.min(dia, diasNoMes(novoAno, novoMes))
+  return `${novoAno}-${doisDigitos(novoMes)}-${doisDigitos(novoDia)}`
+}
+
+export function somarDias(data: string, dias: number): string {
+  const local = dataLocal(data)
+  return paraTextoDaApi(
+    new Date(local.getFullYear(), local.getMonth(), local.getDate() + dias),
+  )
+}
+
+/** O vencimento da última parcela: o primeiro mais `parcelas - 1` meses. */
+export function ultimaParcela(primeiro: string, parcelas: number): string {
+  return somarMeses(primeiro, parcelas - 1)
+}
+
+/** A regra de uma conta: o que basta para calcular os vencimentos. */
+export type Regra = {
+  primeiroVencimento: string
+  repeticao: Repeticao
+  parcelas: number | null
+}
+
+/**
+ * Os vencimentos da regra entre `de` e `ate` (as duas pontas incluídas), em ordem. `parcela` só
+ * na parcelada. Usada pela demonstração, que responde como a API.
+ */
+export function vencimentosDaRegra(
+  { primeiroVencimento, repeticao, parcelas }: Regra,
+  de: string,
+  ate: string,
+): { data: string; parcela: number | null }[] {
+  const vencimentos: { data: string; parcela: number | null }[] = []
+  if (ate < de || ate < primeiroVencimento) return vencimentos
+  if (repeticao === 'NAO_REPETE') {
+    if (primeiroVencimento >= de) {
+      vencimentos.push({ data: primeiroVencimento, parcela: null })
+    }
+    return vencimentos
+  }
+  const passo = repeticao === 'ANUAL' ? 12 : 1
+  const quantas = repeticao === 'PARCELADA' ? (parcelas ?? 0) : Infinity
+  for (let n = 0; n < quantas; n++) {
+    const data = somarMeses(primeiroVencimento, n * passo)
+    if (data > ate) break
+    if (data >= de) {
+      vencimentos.push({
+        data,
+        parcela: repeticao === 'PARCELADA' ? n + 1 : null,
+      })
+    }
+  }
+  return vencimentos
+}
+
+/** "Todo mês", "Todo ano", "Parcela 3 de 10"; `null` na conta que não repete. */
+export function textoDaRepeticao(
+  vencimento: Pick<Vencimento, 'repeticao' | 'parcela' | 'parcelas'>,
+): string | null {
+  switch (vencimento.repeticao) {
+    case 'MENSAL':
+      return 'Todo mês'
+    case 'ANUAL':
+      return 'Todo ano'
+    case 'PARCELADA':
+      return `Parcela ${vencimento.parcela} de ${vencimento.parcelas}`
+    default:
+      return null
+  }
+}
+
+/** "Hoje", "Amanhã", "20/12" ou, em outro ano, "15/01/2027". */
+export function textoDoDia(data: string, hoje: string): string {
+  if (data === hoje) return 'Hoje'
+  if (data === somarDias(hoje, 1)) return 'Amanhã'
+  const completa = formatarData(data)
+  return data.slice(0, 4) === hoje.slice(0, 4) ? completa.slice(0, 5) : completa
+}
+
+/**
+ * O período que a tela Contas pede à API: do começo do mês passado (para "Concluídas" mostrar o
+ * que foi pago há pouco) até daqui a 1 ano (para a conta anual aparecer). As atrasadas mais antigas
+ * vêm assim mesmo: a API manda as de até 1 ano atrás.
+ */
+export function periodoDaTela(hoje: string): Periodo {
+  return {
+    de: periodoDoMes(mesVizinho(hoje.slice(0, 7), -1)).de,
+    ate: somarAnos(hoje, 1),
+  }
+}
+
+export type ContasEmAberto = {
+  atrasadas: Vencimento[]
+  estaSemana: Vencimento[]
+  maisAdiante: Vencimento[]
+}
+
+/**
+ * A lista "Em aberto": todas as atrasadas e, de cada conta sem atraso, só o próximo vencimento
+ * (uma conta mensal não aparece 12 vezes). "Esta semana" vai de hoje até daqui a 6 dias.
+ */
+export function contasEmAberto(
+  vencimentos: Vencimento[],
+  hoje: string,
+): ContasEmAberto {
+  const emOrdem = [...vencimentos].sort(porVencimento)
+  const atrasadas = emOrdem.filter((v) => v.situacao === 'ATRASADA')
+  const comAtraso = new Set(atrasadas.map((v) => v.contaId))
+  const proximas = new Map<string, Vencimento>()
+  for (const vencimento of emOrdem) {
+    if (
+      vencimento.situacao === 'EM_ABERTO' &&
+      !comAtraso.has(vencimento.contaId) &&
+      !proximas.has(vencimento.contaId)
+    ) {
+      proximas.set(vencimento.contaId, vencimento)
+    }
+  }
+  const fimDaSemana = somarDias(hoje, 6)
+  const emAberto = [...proximas.values()]
+  return {
+    atrasadas,
+    estaSemana: emAberto.filter((v) => v.vencimento <= fimDaSemana),
+    maisAdiante: emAberto.filter((v) => v.vencimento > fimDaSemana),
+  }
+}
+
+/** A lista "Concluídas": o que foi pago no período, o mais recente primeiro. */
+export function contasConcluidas(vencimentos: Vencimento[]): Vencimento[] {
+  return vencimentos
+    .filter((v) => v.situacao === 'PAGA')
+    .sort((a, b) => porVencimento(b, a))
+}
+
+/**
+ * Quanto falta pagar e receber até `ate` (o fim do mês): todos os vencimentos em aberto ou
+ * atrasados até lá, e não só o próximo de cada conta. Somado em centavos, sem erro de arredondamento.
+ */
+export function totaisAte(
+  vencimentos: Vencimento[],
+  ate: string,
+): { aPagar: number; aReceber: number } {
+  let aPagar = 0
+  let aReceber = 0
+  for (const v of vencimentos) {
+    if (v.situacao === 'PAGA' || v.vencimento > ate) continue
+    const centavos = Math.round(v.valor * 100)
+    if (v.categoria.tipo === 'RECEITA') aReceber += centavos
+    else aPagar += centavos
+  }
+  return { aPagar: aPagar / 100, aReceber: aReceber / 100 }
+}
+
+function porVencimento(a: Vencimento, b: Vencimento): number {
+  if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1
+  return a.descricao.localeCompare(b.descricao, 'pt-BR')
+}

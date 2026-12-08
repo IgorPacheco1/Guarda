@@ -1,0 +1,132 @@
+/*
+ * Tela Contas e formulário da conta (#305). A lista usa as classes da lista do Mês
+ * (Mes.module.css), para as duas terem a mesma cara; aqui fica só o que é das contas.
+ */
+
+.topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
+.novaConta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-4);
+  border-radius: var(--raio-medio);
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+
+/* "A pagar até 31/12" e "A receber até 31/12", lado a lado. */
+.totais {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.rotuloDoTotal {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+.valorDoTotal {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.receita {
+  color: var(--cor-receita);
+}
+
+/* O título do grupo das atrasadas tem a cor de erro: é o que pede atenção primeiro. */
+.atrasadas {
+  color: var(--cor-erro);
+}
+
+/*
+ * O subtítulo da conta ("18/12 · Parcela 3 de 10") pode quebrar a linha: no celular estreito, cortar
+ * com reticências esconderia justamente a parcela.
+ */
+.subtitulo {
+  white-space: normal;
+}
+
+/* "Hoje" no subtítulo de uma conta que vence hoje. */
+.venceHoje {
+  color: var(--cor-destaque);
+  font-weight: var(--peso-forte);
+}
+
+/* ---- Formulário ---- */
+
+.opcoesDaRepeticao {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-2);
+}
+
+.opcaoDaRepeticao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-3);
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+/* A opção escolhida ganha a borda do texto, mais forte que a dos campos. */
+.opcaoDaRepeticao:has(input:checked) {
+  border-color: var(--cor-texto);
+}
+
+.opcaoDaRepeticao input {
+  margin: 0;
+  accent-color: var(--cor-destaque);
+}
+
+.linhaDasParcelas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.campoDasParcelas {
+  width: 5.5rem;
+}
+
+.ultimaParcela {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+}

@@ -1,12 +1,14 @@
 import { http, HttpResponse } from 'msw/http'
 import type {
   Categoria,
+  Conta,
   PaginaDeTransacoes,
   Resumo,
   ResumoDaCategoria,
   ResumoDiario,
   Transacao,
   Usuario,
+  Vencimento,
 } from '../api/tipos.ts'
 import { API } from './servidor.ts'
 
@@ -67,6 +69,46 @@ export function transacao(dados: Partial<Transacao> = {}): Transacao {
     ...dados,
   }
 }
+
+function resumoDe(categoria: Categoria) {
+  const { id, nome, tipo, icone, cor } = categoria
+  return { id, nome, tipo, icone, cor }
+}
+
+/** Uma conta a pagar (#305): por padrão, a internet de todo mês, na categoria Transporte. */
+export function conta(dados: Partial<Conta> = {}): Conta {
+  return {
+    id: '00000000-0000-4000-8000-0000000000c1',
+    descricao: 'Internet',
+    valor: 99.9,
+    primeiroVencimento: '2026-11-10',
+    repeticao: 'MENSAL',
+    parcelas: null,
+    ultimoVencimento: null,
+    categoria: resumoDe(TRANSPORTE),
+    ...dados,
+  }
+}
+
+/** Um vencimento como `GET /contas/vencimentos` devolve (#302): por padrão, em aberto. */
+export function vencimento(dados: Partial<Vencimento> = {}): Vencimento {
+  return {
+    contaId: '00000000-0000-4000-8000-0000000000c1',
+    descricao: 'Internet',
+    valor: 99.9,
+    vencimento: '2026-12-10',
+    repeticao: 'MENSAL',
+    parcela: null,
+    parcelas: null,
+    situacao: 'EM_ABERTO',
+    categoria: resumoDe(TRANSPORTE),
+    pagamento: null,
+    ...dados,
+  }
+}
+
+/** O resumo de uma categoria, como vem dentro de uma conta ou de um vencimento. */
+export const CATEGORIA_DO_SALARIO = resumoDe(SALARIO)
 
 /** Uma página da listagem de transações, como a API devolve (#92). */
 export function pagina(

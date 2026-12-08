@@ -1,4 +1,5 @@
-import type { Categoria, Transacao, Usuario } from '../api/tipos.ts'
+import type { Categoria, Conta, Transacao, Usuario } from '../api/tipos.ts'
+import { somarDias, somarMeses, ultimaParcela } from '../contas/vencimentos.ts'
 import { paraTextoDaApi } from '../formatacao/datas.ts'
 
 /**
@@ -16,6 +17,16 @@ export type BancoDaDemonstracao = {
   ordemDeCriacao: Map<string, number>
   /** Os `idExterno` já importados (#278): importar o mesmo lançamento de novo é ignorado. */
   importados: Set<string>
+  /** Contas a pagar e a receber (#305). */
+  contas: Conta[]
+  /** Os vencimentos pagos: cada um aponta para o lançamento que gerou (ADR-0039). */
+  pagamentos: PagamentoDaDemonstracao[]
+}
+
+export type PagamentoDaDemonstracao = {
+  contaId: string
+  vencimento: string
+  transacaoId: string
 }
 
 export const USUARIO_DE_EXEMPLO: Usuario = {
@@ -133,6 +144,12 @@ export function criarBancoDeExemplo(
     })
   })
 
+  const { contas, pagamentos, lancamentosPagos } = contasDeExemplo(
+    paraTextoDaApi(agora),
+    porNome,
+  )
+  transacoes.push(...lancamentosPagos)
+
   return {
     usuario: USUARIO_DE_EXEMPLO,
     logado: true,
@@ -141,5 +158,102 @@ export function criarBancoDeExemplo(
     excluidas: new Set(),
     ordemDeCriacao: new Map(transacoes.map((t, i) => [t.id, i])),
     importados: new Set(),
+    contas,
+    pagamentos,
   }
+}
+
+/**
+ * Contas de exemplo (#305), contadas a partir de hoje para a demonstração ficar igual em qualquer
+ * época: uma de cada repetição e uma atrasada. O financiamento já tem as duas primeiras parcelas
+ * pagas (com os lançamentos no Mês), para aparecer como "Parcela 3 de 10".
+ */
+function contasDeExemplo(hoje: string, porNome: Map<string, Categoria>) {
+  const conta = (
+    id: string,
+    descricao: string,
+    valor: number,
+    nomeDaCategoria: string,
+    primeiroVencimento: string,
+    repeticao: Conta['repeticao'],
+    parcelas: number | null = null,
+  ): Conta => {
+    const categoria = porNome.get(nomeDaCategoria)!
+    return {
+      id,
+      descricao,
+      valor,
+      primeiroVencimento,
+      repeticao,
+      parcelas,
+      ultimoVencimento:
+        parcelas === null ? null : ultimaParcela(primeiroVencimento, parcelas),
+      categoria: {
+        id: categoria.id,
+        nome: categoria.nome,
+        tipo: categoria.tipo,
+        icone: categoria.icone,
+        cor: categoria.cor,
+      },
+    }
+  }
+  const financiamento = conta(
+    'demonstracao-conta-carro',
+    'Financiamento do carro',
+    310,
+    'Transporte',
+    somarMeses(somarDias(hoje, 10), -2),
+    'PARCELADA',
+    10,
+  )
+  const contas = [
+    conta(
+      'demonstracao-conta-luz',
+      'Conta de luz',
+      189.9,
+      'Contas da casa',
+      somarDias(hoje, -3),
+      'NAO_REPETE',
+    ),
+    conta(
+      'demonstracao-conta-internet',
+      'Internet',
+      99.9,
+      'Contas da casa',
+      hoje,
+      'MENSAL',
+    ),
+    conta(
+      'demonstracao-conta-salario',
+      'Salário',
+      4800,
+      'Salário',
+      somarDias(hoje, 3),
+      'MENSAL',
+    ),
+    financiamento,
+    conta(
+      'demonstracao-conta-ipva',
+      'IPVA',
+      1200,
+      'Impostos e taxas',
+      somarDias(hoje, 40),
+      'ANUAL',
+    ),
+  ]
+  const pagamentos: PagamentoDaDemonstracao[] = []
+  const lancamentosPagos: Transacao[] = []
+  for (const parcela of [0, 1]) {
+    const vencimento = somarMeses(financiamento.primeiroVencimento, parcela)
+    const transacaoId = `demonstracao-pagamento-carro-${parcela + 1}`
+    pagamentos.push({ contaId: financiamento.id, vencimento, transacaoId })
+    lancamentosPagos.push({
+      id: transacaoId,
+      valor: financiamento.valor,
+      data: vencimento,
+      descricao: financiamento.descricao,
+      categoria: financiamento.categoria,
+    })
+  }
+  return { contas, pagamentos, lancamentosPagos }
 }
