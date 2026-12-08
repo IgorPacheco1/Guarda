@@ -1,11 +1,12 @@
 import { ChevronLeft, CircleCheck, Plus, ReceiptText } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
 import { Aviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { TelaVazia } from '../componentes/TelaVazia.tsx'
+import { CalendarioDasContas } from '../contas/CalendarioDasContas.tsx'
 import styles from '../contas/Contas.module.css'
 import { FolhaDoVencimento } from '../contas/FolhaDoVencimento.tsx'
 import { useAvisoDoPagamento } from '../contas/useAvisoDoPagamento.ts'
@@ -28,8 +29,16 @@ import editar from '../lancamento/Editar.module.css'
 import lancamento from '../lancamento/Lancamento.module.css'
 import mes from '../mes/Mes.module.css'
 import { Valor } from '../mes/Valor.tsx'
+import {
+  lerVisaoDasContas,
+  salvarVisaoDasContas,
+  type VisaoDasContas,
+} from '../preferencias/visaoDasContas.ts'
 
 type Filtro = 'emAberto' | 'concluidas'
+
+/** A folha aberta: o vencimento e o próximo da mesma conta (para a folha dizer quando fica). */
+type Aberto = { vencimento: Vencimento; proximo: string | null }
 
 /** Estado que quem abre a tela manda junto, para o "Voltar" levar de volta ao mesmo lugar. */
 type EstadoRecebido = { voltarPara?: string } | null
@@ -39,6 +48,8 @@ type EstadoRecebido = { voltarPara?: string } | null
  * receber até o fim do mês, e as contas em aberto agrupadas em Atrasadas, Esta semana e Mais
  * adiante (cada conta no seu próximo vencimento). "Concluídas" mostra o que foi pago desde o mês
  * passado. Tocar numa conta abre a folha de pagar ou receber, com "Editar conta" (#307).
+ *
+ * "Ver como" troca entre a Lista e o Calendário (#309); o app lembra a última escolha.
  */
 export function ContasPagina() {
   const voltarPara =
@@ -47,8 +58,20 @@ export function ContasPagina() {
   const periodo = useMemo(() => periodoDaTela(hoje), [hoje])
   const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
   const [filtro, setFiltro] = useState<Filtro>('emAberto')
-  const [aberto, setAberto] = useState<Vencimento | null>(null)
-  const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(recarregar)
+  const [visao, setVisao] = useState<VisaoDasContas>(lerVisaoDasContas)
+  const [aberto, setAberto] = useState<Aberto | null>(null)
+  // Muda a cada pagamento ou desfazer: o calendário busca o mês dele de novo (#309).
+  const [versao, setVersao] = useState(0)
+  const atualizar = useCallback(() => {
+    recarregar()
+    setVersao((n) => n + 1)
+  }, [recarregar])
+  const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(atualizar)
+
+  function escolherVisao(nova: VisaoDasContas) {
+    setVisao(nova)
+    salvarVisaoDasContas(nova)
+  }
 
   return (
     <>
@@ -64,47 +87,87 @@ export function ContasPagina() {
         </Link>
       </div>
 
-      {estado.situacao === 'carregando' && (
-        <p className={mes.mensagem}>Carregando as contas…</p>
-      )}
-
-      {estado.situacao === 'erro' && (
-        <div className={editar.estado}>
-          <p role="alert">{estado.mensagem}</p>
+      <div className={styles.conteudo}>
+        <div
+          className={lancamento.alternador}
+          role="group"
+          aria-label="Ver como"
+        >
           <button
             type="button"
-            className={lancamento.botaoSecundario}
-            onClick={tentarDeNovo}
+            className={lancamento.opcaoDoAlternador}
+            aria-pressed={visao === 'lista'}
+            onClick={() => escolherVisao('lista')}
           >
-            Tentar de novo
+            Lista
+          </button>
+          <button
+            type="button"
+            className={lancamento.opcaoDoAlternador}
+            aria-pressed={visao === 'calendario'}
+            onClick={() => escolherVisao('calendario')}
+          >
+            Calendário
           </button>
         </div>
-      )}
 
-      {estado.situacao === 'pronto' && (
-        <ListaDasContas
-          vencimentos={estado.vencimentos}
-          hoje={hoje}
-          filtro={filtro}
-          aoFiltrar={setFiltro}
-          aoAbrir={setAberto}
-        />
-      )}
+        {visao === 'calendario' && (
+          <CalendarioDasContas
+            hoje={hoje}
+            versao={versao}
+            aoAbrir={(vencimento, proximo) =>
+              setAberto({ vencimento, proximo })
+            }
+          />
+        )}
 
-      {aberto && estado.situacao === 'pronto' && (
+        {visao === 'lista' && estado.situacao === 'carregando' && (
+          <p className={mes.mensagem}>Carregando as contas…</p>
+        )}
+
+        {visao === 'lista' && estado.situacao === 'erro' && (
+          <div className={editar.estado}>
+            <p role="alert">{estado.mensagem}</p>
+            <button
+              type="button"
+              className={lancamento.botaoSecundario}
+              onClick={tentarDeNovo}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        )}
+
+        {visao === 'lista' && estado.situacao === 'pronto' && (
+          <ListaDasContas
+            vencimentos={estado.vencimentos}
+            hoje={hoje}
+            filtro={filtro}
+            aoFiltrar={setFiltro}
+            aoAbrir={(vencimento) =>
+              setAberto({
+                vencimento,
+                proximo: proximoEmAberto(estado.vencimentos, vencimento),
+              })
+            }
+          />
+        )}
+      </div>
+
+      {aberto && (
         <FolhaDoVencimento
-          vencimento={aberto}
-          proximo={proximoEmAberto(estado.vencimentos, aberto)}
+          vencimento={aberto.vencimento}
+          proximo={aberto.proximo}
           hoje={hoje}
           aoPagar={() => {
             setAberto(null)
-            pagou(aberto)
+            pagou(aberto.vencimento)
           }}
           aoDesfazer={() => {
             setAberto(null)
             desfez()
           }}
-          aoDesatualizar={recarregar}
+          aoDesatualizar={atualizar}
           aoFechar={() => setAberto(null)}
         />
       )}

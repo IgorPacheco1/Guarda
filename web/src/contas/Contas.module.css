@@ -382,3 +382,147 @@
   align-items: flex-start;
   gap: var(--espaco-2);
 }
+
+/* ---- Calendário das Contas (#309) ---- */
+
+.calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.topoDoCalendario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mesDoCalendario {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.setaDoCalendario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  border: none;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto-secundario);
+  cursor: pointer;
+}
+
+.semana,
+.grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.semana {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+  text-align: center;
+}
+
+.dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: var(--altura-toque);
+  padding: var(--espaco-1) 0;
+  border: 2px solid transparent;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-medio);
+  cursor: pointer;
+}
+
+/* Hoje: o número mais forte e um contorno fino. */
+.diaDeHoje {
+  border-color: var(--cor-borda-campo);
+  font-weight: var(--peso-titulo);
+}
+
+/* O dia escolhido: o contorno do texto, mais forte que o de hoje. */
+.diaEscolhido {
+  border-color: var(--cor-texto);
+}
+
+/* Altura fixa: o número não pula quando o dia tem marcas. */
+.marcasDoDia {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.marcaAPagar,
+.marcaAReceber {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--raio-pilula);
+}
+
+.marcaAPagar {
+  background: var(--cor-destaque);
+}
+
+.marcaAReceber {
+  border: 2px solid var(--cor-receita);
+  box-sizing: border-box;
+}
+
+.marcaAtrasada {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-erro);
+  color: var(--cor-superficie);
+  font-size: 10px;
+  font-weight: var(--peso-titulo);
+  line-height: 1;
+}
+
+.marcaPaga {
+  flex-shrink: 0;
+  color: var(--cor-texto-secundario);
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-3);
+  margin: 0;
+  padding: var(--espaco-1) var(--espaco-1) 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+  list-style: none;
+}
+
+.legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

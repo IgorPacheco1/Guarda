@@ -4,6 +4,11 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apagarPreferencias } from './apagar.ts'
 import {
+  CHAVE_VISAO_DAS_CONTAS,
+  lerVisaoDasContas,
+  salvarVisaoDasContas,
+} from './visaoDasContas.ts'
+import {
   CHAVE_ESCONDER_VALORES,
   lerEsconderValores,
   salvarEsconderValores,
@@ -105,16 +110,29 @@ describe('esconder valores (#195)', () => {
   })
 })
 
+describe('visão das Contas (#309)', () => {
+  it('começa na lista e lembra o calendário', () => {
+    expect(lerVisaoDasContas()).toBe('lista')
+    salvarVisaoDasContas('calendario')
+    expect(localStorage.getItem(CHAVE_VISAO_DAS_CONTAS)).toBe('calendario')
+    expect(lerVisaoDasContas()).toBe('calendario')
+    salvarVisaoDasContas('lista')
+    expect(localStorage.getItem(CHAVE_VISAO_DAS_CONTAS)).toBeNull()
+  })
+})
+
 describe('apagar as preferências (#195)', () => {
-  it('apaga o tema e o esconder valores, e a tela volta ao tema do sistema', () => {
+  it('apaga o tema, o esconder valores e a visão das Contas, e a tela volta ao tema do sistema', () => {
     salvarTema('escuro')
     salvarEsconderValores(true)
+    salvarVisaoDasContas('calendario')
     sistema(false)
 
     apagarPreferencias()
 
     expect(lerTema()).toBe('sistema')
     expect(lerEsconderValores()).toBe(false)
+    expect(lerVisaoDasContas()).toBe('lista')
     expect(temaNaTela()).toBe('claro')
   })
 })
