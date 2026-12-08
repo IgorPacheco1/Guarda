@@ -368,6 +368,56 @@ dentro, sem senha do banco e com revisão antes de salvar. É o primeiro upload 
 - Outros layouts de CSV além do Nubank: um por vez, depois.
 - Gráfico no PDF e escolher um período na exportação.
 
+## M9: Contas a pagar e a receber (v0.11.0, em andamento)
+
+**Objetivo:** lembrar o que vai vencer e o que vai entrar, e virar lançamento sem digitar de novo.
+Planejamento na #299, com os protótipos das telas aprovados pelo autor.
+
+### Decisões do planejamento
+
+- **Contas** (ADR-0039): tabela própria, separada dos lançamentos, para pagar **e** receber (o tipo vem
+  da categoria). O saldo do Mês só muda quando a conta é paga ou recebida.
+- **Repetição** (ADR-0039): não repete, todo mês, todo ano e parcelada (2 a 120 vezes). Os vencimentos
+  são calculados pela regra; só os pagamentos são gravados (`conta_pagamento`, ligado ao lançamento).
+  Dia 31 cai no último dia dos meses curtos.
+- **Pagar ou receber:** confirmação com valor e data editáveis, que gera o lançamento. "Desfazer" apaga
+  o lançamento e a conta volta a ficar em aberto. Excluir a conta não apaga os lançamentos já gerados.
+- **Telas:** cartão "Próximas contas" no Mês e a tela Contas, com as visões Lista e Calendário. A
+  navegação continua com 4 itens.
+- **Calendário do aparelho** (ADR-0040): `.ics` gerado no backend e personalizado (quais contas, valor no
+  título, categoria e parcela, nome do calendário), com aviso 1 dia antes às 9h, e "Adicionar ao
+  calendário" num toque. A assinatura por link, que atualiza sozinha, fica para depois da Produção.
+- **Boleto:** em Nova conta, colar a linha digitável preenche o valor e o vencimento (lido no app, sem
+  dependência). Consultar os boletos do CPF (DDA) foi descartado: só por APIs pagas para empresas, e
+  iria contra o "não liga na sua conta do banco".
+- **Atalhos no ícone do app:** "Lançar despesa", "Lançar receita" e "Contas".
+- **Sem internet:** criar e pagar contas pedem conexão; o offline é o M10.
+
+### Escopo, na ordem
+
+| # | Issue | O que entrega |
+|---|---|---|
+| 1 | Detalhar o M9 (#299) | Este planejamento, protótipos e ADRs 0039 e 0040 |
+| 2 | Versão 0.11.0-snapshot (#300) | Abre a próxima versão no backend e no app |
+| 3 | Contas no banco (#301) | Migration `V12` com `conta` e `conta_pagamento`, com RLS |
+| 4 | Cadastro e vencimentos (#302) | `/api/v1/contas` e os vencimentos calculados do período |
+| 5 | Pagar e desfazer no backend (#303) | O pagamento gera e o desfazer apaga o lançamento |
+| 6 | Calendário `.ics` (#304) | `GET /api/v1/contas/calendario.ics` personalizado |
+| 7 | Tela Contas (#305) | Lista, nova conta, editar e excluir |
+| 8 | Código do boleto (#306) | Preencher valor e vencimento pela linha digitável |
+| 9 | Pagar e desfazer no app (#307) | Folha de pagar ou receber e o "Desfazer" |
+| 10 | Próximas contas no Mês (#308) | Cartão com as atrasadas e as próximas |
+| 11 | Calendário no app (#309) | Visão Calendário na tela Contas |
+| 12 | Adicionar ao calendário (#310) | Um toque leva as contas para o calendário do aparelho |
+| 13 | Atalhos no ícone (#311) | Manifesto do PWA e Lançar no tipo pedido |
+| 14 | Revisão e v0.11.0 (#312) | Revisão de segurança e da release |
+
+### Fora do M9
+
+- Repetição semanal ou "a cada N dias", e ler o boleto pela câmera.
+- Assinatura do calendário por link (`webcal://`): depois da Produção.
+- Notificações do próprio app: dependem do servidor no ar.
+
 ## Depois do M7
 
 A hospedagem foi adiada por custo. O spike #224 mediu a imagem Docker do backend: com 0,1 de CPU (como no
@@ -377,12 +427,12 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | Milestone | Versão | O que entrega |
 |---|---|---|
 | M8: Seus dados | v0.10.0 | Exportar em CSV/planilha, PDF do mês e importar extrato (CSV e OFX) com revisão |
-| M9: Contas a pagar | v0.11.0 | Contas a pagar e recorrentes, exportar para o calendário, atalhos no ícone do app |
+| M9: Contas a pagar | v0.11.0 | Contas a pagar e a receber com repetição, calendário no app e no aparelho, atalhos no ícone do app |
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
 | **M11: Produção** | **v1.0.0** | Hospedagem, o resto do bloco de segurança, domínio e política de privacidade |
 | M12: Telegram | v1.1.0 | Lançar pelo Telegram (depende do servidor no ar) |
 
-Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M8 está acima). Os limites aceitos que a
+Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9 está acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.
 
 ## Ordem e dependências
