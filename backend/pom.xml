@@ -27,7 +27,7 @@
 		<!-- Documentação OpenAPI e Swagger UI (ADR-0010). A linha 3.x é a do Spring Boot 4;
 		     o Spring Boot não gerencia esta versão, então o Dependabot mantém atualizada. -->
 		<springdoc.version>3.2.1</springdoc.version>
-		<openpdf.version>3.0.7</openpdf.version>
+		<openpdf.version>4.0.0</openpdf.version>
 	</properties>
 	<dependencies>
 		<dependency>
