@@ -16,7 +16,8 @@ public record LinhaDaPreviaResponse(
         @Schema(description = "O texto do banco; pode faltar.", example = "MERCADO SAO JOAO") String descricao,
         @Schema(requiredMode = REQUIRED, description = "Sempre positivo.", example = "187.35") BigDecimal valor,
         @Schema(requiredMode = REQUIRED, description = "Vem do sinal no extrato.", example = "DESPESA") TipoCategoria tipo,
-        @Schema(requiredMode = REQUIRED, description = "Pelo histórico da pessoa; sem histórico, a categoria padrão do tipo.")
+        @Schema(requiredMode = REQUIRED, description = "Pelo histórico da pessoa (mesma descrição, depois a mesma loja) "
+                + "e, sem histórico, por palavras da descrição; sem nada disso, a categoria padrão do tipo.")
         CategoriaResponse categoriaSugerida,
         @Schema(requiredMode = REQUIRED, example = "NOVO") SituacaoNaPrevia situacao,
         @Schema(description = "Hash que reconhece o lançamento numa reimportação; volta igual na confirmação. "

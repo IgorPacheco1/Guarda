@@ -63,7 +63,7 @@ class ImportacaoApiTests {
     }
 
     @Test
-    void lancamentosNovosVemComACategoriaPadraoDoTipoEOIdExterno() throws Exception {
+    void lancamentosNovosVemComACategoriaSugeridaEOIdExterno() throws Exception {
         previa(recurso(OFX_DA_CONTA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.origem").value("OFX do banco 0999"))
@@ -74,10 +74,72 @@ class ImportacaoApiTests {
                 .andExpect(jsonPath("$.lancamentos[0].valor").value(12.50))
                 .andExpect(jsonPath("$.lancamentos[0].tipo").value("DESPESA"))
                 .andExpect(jsonPath("$.lancamentos[0].situacao").value("NOVO"))
-                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Outras despesas"))
+                // Sem histórico, a palavra da descrição indica a categoria (#327).
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Alimentação fora"))
                 .andExpect(jsonPath("$.lancamentos[0].idExterno", matchesPattern("[0-9a-f]{64}")))
                 .andExpect(jsonPath("$.lancamentos[0].parecido").value(nullValue()))
+                .andExpect(jsonPath("$.lancamentos[1].categoriaSugerida.nome").value("Salário"));
+    }
+
+    @Test
+    void semHistoricoNemPalavraConhecidaVemACategoriaPadraoDoTipo() throws Exception {
+        previa(csv("date,title,amount", "2026-11-10,Pix enviado para Maria Exemplo,30.00",
+                "2026-11-11,Pix recebido de Joao Exemplo,-50.00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Outras despesas"))
                 .andExpect(jsonPath("$.lancamentos[1].categoriaSugerida.nome").value("Outras receitas"));
+    }
+
+    @Test
+    void naPrimeiraImportacaoAsLojasConhecidasJaVemComACategoria() throws Exception {
+        previa(csv("date,title,amount",
+                "2026-11-10,Uber *Trip,18.40",
+                "2026-11-11,Ifood *Restaurante Exemplo,42.90",
+                "2026-11-12,Drogaria Exemplo,25.00",
+                "2026-11-13,Supermercado Exemplo,187.35",
+                "2026-11-14,Netflix.com,39.90"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Transporte"))
+                .andExpect(jsonPath("$.lancamentos[1].categoriaSugerida.nome").value("Alimentação fora"))
+                .andExpect(jsonPath("$.lancamentos[2].categoriaSugerida.nome").value("Saúde"))
+                .andExpect(jsonPath("$.lancamentos[3].categoriaSugerida.nome").value("Mercado"))
+                .andExpect(jsonPath("$.lancamentos[4].categoriaSugerida.nome").value("Assinaturas"));
+    }
+
+    @Test
+    void oQueAPessoaJaUsouGanhaDaPalavraChave() throws Exception {
+        UUID lazer = categoria("Lazer");
+        lancar(lazer, "30.00", "2026-10-01", "Uber *Trip", null);
+
+        previa(csv("date,title,amount", "2026-11-10,UBER *TRIP,18.40"))
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Lazer"));
+    }
+
+    @Test
+    void reconheceAMesmaLojaComCodigosECidadeDiferentes() throws Exception {
+        lancar(mercado, "30.00", "2026-10-01", "Compra no débito - Loja Exemplo Centro", null);
+
+        previa(csv("date,title,amount", "2026-11-10,LOJA EXEMPLO *1234 BELO HORIZONTE,18.40"))
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Mercado"));
+    }
+
+    @Test
+    void oHistoricoExatoGanhaDoTolerante() throws Exception {
+        UUID lazer = categoria("Lazer");
+        lancar(lazer, "30.00", "2026-10-01", "Loja Exemplo Shopping", null);
+        lancar(mercado, "30.00", "2026-10-02", "Loja Exemplo Centro", null);
+
+        // A mais recente com a mesma loja é Mercado, mas esta descrição exata já foi Lazer.
+        previa(csv("date,title,amount", "2026-11-10,LOJA EXEMPLO SHOPPING,18.40"))
+                .andExpect(jsonPath("$.lancamentos[0].categoriaSugerida.nome").value("Lazer"));
+    }
+
+    @Test
+    void todaCategoriaDasPalavrasChaveExisteNoSistema() {
+        PalavrasChave.categoriasCitadas().forEach(nome ->
+                org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM categoria WHERE sistema AND nome = ?", Integer.class, nome))
+                        .as(nome).isEqualTo(1));
     }
 
     @Test
@@ -151,7 +213,8 @@ class ImportacaoApiTests {
         previa(recurso(OFX_DA_CONTA))
                 .andExpect(jsonPath("$.lancamentos[0].situacao").value("NOVO"))
                 .andExpect(jsonPath("$.lancamentos[2].situacao").value("NOVO"))
-                .andExpect(jsonPath("$.lancamentos[2].categoriaSugerida.nome").value("Outras despesas"));
+                // O histórico da outra pessoa (Alimentação fora) não conta: vem a da palavra-chave.
+                .andExpect(jsonPath("$.lancamentos[2].categoriaSugerida.nome").value("Mercado"));
     }
 
     @Test
@@ -261,6 +324,11 @@ class ImportacaoApiTests {
             throws Exception {
         return mockMvc.perform(multipart(URL).file(arquivo)
                 .param("colunaData", data).param("colunaDescricao", descricao).param("colunaValor", valor));
+    }
+
+    /** Um CSV da fatura do Nubank inventado na hora: valor positivo é despesa. */
+    private static byte[] csv(String... linhas) {
+        return String.join("\n", linhas).getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private MockMultipartHttpServletRequestBuilder pedido(byte[] arquivo) {

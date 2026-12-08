@@ -227,20 +227,32 @@ public class ImportacaoService {
     }
 
     /**
-     * A categoria sugerida (ADR-0038): a que a pessoa usou por último com a mesma descrição e o
-     * mesmo tipo; sem histórico, a categoria padrão do tipo ("Outras despesas" ou "Outras receitas").
+     * A categoria sugerida (ADR-0038, #327), nesta ordem:
+     * <ol>
+     *   <li>a que a pessoa usou por último com a mesma descrição ({@link Textos#chave}) e o mesmo tipo;</li>
+     *   <li>a que ela usou por último com a mesma loja, mesmo com códigos, cidade ou "Pix enviado para"
+     *       diferentes ({@link Textos#chaveTolerante});</li>
+     *   <li>a categoria do sistema que uma palavra da descrição indica ({@link PalavrasChave});</li>
+     *   <li>a categoria padrão do tipo ("Outras despesas" ou "Outras receitas").</li>
+     * </ol>
+     * Só entram categorias que a pessoa enxerga e do mesmo tipo do lançamento.
      */
     private Sugestoes sugestoes(UUID usuarioId) {
         Map<UUID, Categoria> visiveis = new HashMap<>();
         Map<TipoCategoria, Categoria> padroes = new HashMap<>();
+        Map<ChaveDoHistorico, Categoria> doSistema = new HashMap<>();
         for (Categoria categoria : categorias.findVisiveis(usuarioId)) {
             visiveis.put(categoria.getId(), categoria);
             padroes.putIfAbsent(categoria.getTipo(), categoria);
-            if (categoria.isSistema() && categoria.getNome().startsWith("Outras ")) {
-                padroes.put(categoria.getTipo(), categoria);
+            if (categoria.isSistema()) {
+                doSistema.put(new ChaveDoHistorico(categoria.getNome(), categoria.getTipo()), categoria);
+                if (categoria.getNome().startsWith("Outras ")) {
+                    padroes.put(categoria.getTipo(), categoria);
+                }
             }
         }
         Map<ChaveDoHistorico, Categoria> historico = new HashMap<>();
+        Map<ChaveDoHistorico, Categoria> tolerante = new HashMap<>();
         jdbc.query("""
                         SELECT t.descricao, t.categoria_id, c.tipo
                         FROM transacao t
@@ -250,24 +262,48 @@ public class ImportacaoService {
                         LIMIT ?
                         """,
                 (RowCallbackHandler) linha -> {
-                    String chave = Textos.chave(linha.getString("descricao"));
+                    String descricao = linha.getString("descricao");
+                    TipoCategoria tipo = TipoCategoria.valueOf(linha.getString("tipo"));
                     Categoria categoria = visiveis.get(linha.getObject("categoria_id", UUID.class));
-                    if (chave != null && categoria != null) {
-                        // A primeira que aparece é a mais recente: as seguintes não trocam.
-                        historico.putIfAbsent(
-                                new ChaveDoHistorico(chave, TipoCategoria.valueOf(linha.getString("tipo"))), categoria);
+                    if (categoria == null) {
+                        return;
+                    }
+                    // A primeira que aparece é a mais recente: as seguintes não trocam.
+                    String chave = Textos.chave(descricao);
+                    if (chave != null) {
+                        historico.putIfAbsent(new ChaveDoHistorico(chave, tipo), categoria);
+                    }
+                    String solta = Textos.chaveTolerante(descricao);
+                    if (solta != null) {
+                        tolerante.putIfAbsent(new ChaveDoHistorico(solta, tipo), categoria);
                     }
                 },
                 usuarioId, TAMANHO_DO_HISTORICO);
-        return new Sugestoes(historico, padroes);
+        return new Sugestoes(historico, tolerante, doSistema, padroes);
     }
 
-    private record Sugestoes(Map<ChaveDoHistorico, Categoria> historico, Map<TipoCategoria, Categoria> padroes) {
+    private record Sugestoes(Map<ChaveDoHistorico, Categoria> historico, Map<ChaveDoHistorico, Categoria> tolerante,
+                             Map<ChaveDoHistorico, Categoria> doSistema, Map<TipoCategoria, Categoria> padroes) {
 
         Categoria para(LancamentoLido lido) {
+            TipoCategoria tipo = lido.tipo();
             String chave = Textos.chave(lido.descricao());
-            Categoria doHistorico = chave == null ? null : historico.get(new ChaveDoHistorico(chave, lido.tipo()));
-            return doHistorico != null ? doHistorico : padroes.get(lido.tipo());
+            if (chave != null) {
+                Categoria exata = historico.get(new ChaveDoHistorico(chave, tipo));
+                if (exata != null) {
+                    return exata;
+                }
+            }
+            String solta = Textos.chaveTolerante(lido.descricao());
+            if (solta != null) {
+                Categoria parecida = tolerante.get(new ChaveDoHistorico(solta, tipo));
+                if (parecida != null) {
+                    return parecida;
+                }
+            }
+            return PalavrasChave.categoria(chave, tipo)
+                    .map(nome -> doSistema.get(new ChaveDoHistorico(nome, tipo)))
+                    .orElse(padroes.get(tipo));
         }
     }
 

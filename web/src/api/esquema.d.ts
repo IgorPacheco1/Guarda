@@ -872,7 +872,7 @@ export interface components {
              * @enum {string}
              */
             tipo: "RECEITA" | "DESPESA";
-            /** @description Pelo histórico da pessoa; sem histórico, a categoria padrão do tipo. */
+            /** @description Pelo histórico da pessoa (mesma descrição, depois a mesma loja) e, sem histórico, por palavras da descrição; sem nada disso, a categoria padrão do tipo. */
             categoriaSugerida: components["schemas"]["CategoriaResponse"];
             /**
              * @example NOVO
