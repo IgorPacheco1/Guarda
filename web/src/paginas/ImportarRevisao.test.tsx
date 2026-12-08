@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type {
@@ -527,9 +527,13 @@ describe('Importar extrato: revisar e salvar (#278)', () => {
         name: 'Importação concluída',
       })
 
-      const evento = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(evento)
-      expect(evento.defaultPrevented).toBe(false)
+      // O aviso de saída sai num efeito, logo depois de a tela de concluída aparecer: no CI, mais
+      // lento, o evento chegava antes disso às vezes. Esperar deixa o teste estável.
+      await waitFor(() => {
+        const evento = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(evento)
+        expect(evento.defaultPrevented).toBe(false)
+      })
       await usuario.click(
         screen.getByRole('link', { name: 'Voltar para a Conta' }),
       )
