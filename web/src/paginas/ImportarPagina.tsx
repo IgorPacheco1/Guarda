@@ -1,31 +1,53 @@
 import { ChevronLeft } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router'
-import type { PreviaDaImportacao } from '../api/tipos.ts'
+import { useEffect, useState } from 'react'
+import { Link, useBlocker } from 'react-router'
+import type { ImportacaoConcluida, PreviaDaImportacao } from '../api/tipos.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import conta from '../conta/Conta.module.css'
+import type { Mes } from '../formatacao/datas.ts'
+import { ConfirmarSaida } from '../importacao/ConfirmarSaida.tsx'
 import { EscolherArquivo } from '../importacao/EscolherArquivo.tsx'
+import { ImportacaoConcluida as Concluida } from '../importacao/ImportacaoConcluida.tsx'
 import styles from '../importacao/Importacao.module.css'
 import { IndicarColunas } from '../importacao/IndicarColunas.tsx'
-import { ResumoDaPrevia } from '../importacao/ResumoDaPrevia.tsx'
+import { RevisarLancamentos } from '../importacao/RevisarLancamentos.tsx'
 
 type Etapa =
   | { nome: 'escolher' }
   | { nome: 'colunas'; arquivo: File; primeirasLinhas: string[][] }
   | { nome: 'revisar'; previa: PreviaDaImportacao }
+  | { nome: 'concluida'; resultado: ImportacaoConcluida; mes: Mes }
 
 /**
  * Importar extrato (#277, ADR-0038), em `/conta/importar`: escolher o arquivo, indicar as colunas
- * de um CSV desconhecido e revisar antes de salvar (#278). As etapas ficam no estado da tela, e
+ * de um CSV desconhecido, revisar e salvar (#278). As etapas ficam no estado da tela, e
  * não no endereço: a prévia só existe na memória, e recarregar a página recomeça do arquivo.
  */
 export function ImportarPagina() {
   const [etapa, setEtapa] = useState<Etapa>({ nome: 'escolher' })
-  const recomecar = () => setEtapa({ nome: 'escolher' })
+  const [trocandoArquivo, setTrocandoArquivo] = useState(false)
+  const recomecar = () => {
+    setTrocandoArquivo(false)
+    setEtapa({ nome: 'escolher' })
+  }
+
+  // Na revisão, sair da tela perde o que foi lido: pergunta antes (#278). O `useBlocker` segura a
+  // navegação dentro do app; o `beforeunload`, fechar ou recarregar a aba.
+  const revisando = etapa.nome === 'revisar'
+  const bloqueio = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      revisando && currentLocation.pathname !== nextLocation.pathname,
+  )
+  useEffect(() => {
+    if (!revisando) return
+    const avisar = (evento: BeforeUnloadEvent) => evento.preventDefault()
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [revisando])
 
   return (
     <>
-      {etapa.nome === 'escolher' ? (
+      {etapa.nome === 'escolher' || etapa.nome === 'concluida' ? (
         <Link to="/conta" className={conta.voltar}>
           <ChevronLeft size={20} aria-hidden="true" />
           Voltar para a Conta
@@ -34,15 +56,17 @@ export function ImportarPagina() {
         <button
           type="button"
           className={`${conta.voltar} ${styles.voltarComoBotao}`}
-          onClick={recomecar}
+          onClick={revisando ? () => setTrocandoArquivo(true) : recomecar}
         >
           <ChevronLeft size={20} aria-hidden="true" />
           Trocar o arquivo
         </button>
       )}
-      <p className={styles.passo}>
-        Passo {etapa.nome === 'revisar' ? 2 : 1} de 2
-      </p>
+      {etapa.nome !== 'concluida' && (
+        <p className={styles.passo}>
+          Passo {etapa.nome === 'revisar' ? 2 : 1} de 2
+        </p>
+      )}
 
       {etapa.nome === 'escolher' && (
         <>
@@ -70,12 +94,37 @@ export function ImportarPagina() {
       {etapa.nome === 'revisar' && (
         <>
           <CabecalhoPagina titulo="Revisar lançamentos" />
-          <ResumoDaPrevia previa={etapa.previa} />
-          <p className={conta.texto}>
-            O extrato foi lido. A revisão, para escolher o que salvar, chega na
-            próxima atualização do app.
-          </p>
+          <RevisarLancamentos
+            previa={etapa.previa}
+            aoSalvar={(resultado, mes) =>
+              setEtapa({ nome: 'concluida', resultado, mes })
+            }
+          />
         </>
+      )}
+
+      {etapa.nome === 'concluida' && (
+        <>
+          <CabecalhoPagina titulo="Importação concluída" />
+          <Concluida
+            resultado={etapa.resultado}
+            mes={etapa.mes}
+            aoImportarOutro={recomecar}
+          />
+        </>
+      )}
+
+      {bloqueio.state === 'blocked' && (
+        <ConfirmarSaida
+          aoSair={() => bloqueio.proceed()}
+          aoFicar={() => bloqueio.reset()}
+        />
+      )}
+      {trocandoArquivo && (
+        <ConfirmarSaida
+          aoSair={recomecar}
+          aoFicar={() => setTrocandoArquivo(false)}
+        />
       )}
     </>
   )

@@ -151,24 +151,6 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
     ).toBeInTheDocument()
   })
 
-  it('"Trocar o arquivo" volta para o primeiro passo', async () => {
-    aoReceberPrevia()
-    const { usuario } = renderizarApp('/conta/importar')
-    await usuario.upload(campoDoArquivo(), extrato())
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Revisar lançamentos',
-    })
-
-    await usuario.click(
-      screen.getByRole('button', { name: 'Trocar o arquivo' }),
-    )
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Importar extrato' }),
-    ).toBeInTheDocument()
-  })
-
   it('arquivo vazio ou acima de 2 MB é recusado aqui mesmo, sem gastar um envio', async () => {
     const recebidos = aoReceberPrevia()
     const { usuario } = renderizarApp('/conta/importar')
@@ -236,6 +218,19 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
       })
       return { ...tela, recebidos }
     }
+
+    it('"Trocar o arquivo" volta para o primeiro passo sem perguntar', async () => {
+      const { usuario } = await chegarNasColunas()
+
+      await usuario.click(
+        screen.getByRole('button', { name: 'Trocar o arquivo' }),
+      )
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Importar extrato' }),
+      ).toBeInTheDocument()
+    })
 
     it('mostra as primeiras linhas e já sugere as colunas', async () => {
       await chegarNasColunas()

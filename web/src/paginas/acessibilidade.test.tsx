@@ -288,6 +288,78 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Importar extrato: revisão, folha de categoria e conclusão (#278)', async () => {
+    servidor.use(
+      http.post(`${API}/importacoes/previa`, () =>
+        HttpResponse.json({
+          origem: 'Nubank (conta)',
+          de: '2026-11-01',
+          ate: '2026-11-15',
+          lancamentos: [
+            {
+              data: '2026-11-15',
+              descricao: 'FEIRA',
+              valor: 63.1,
+              tipo: 'DESPESA',
+              categoriaSugerida: MERCADO,
+              situacao: 'NOVO',
+            },
+            {
+              data: '2026-11-01',
+              descricao: 'NETFLIX',
+              valor: 39.9,
+              tipo: 'DESPESA',
+              categoriaSugerida: MERCADO,
+              situacao: 'JA_IMPORTADO',
+            },
+          ],
+        }),
+      ),
+      http.post(`${API}/importacoes`, () =>
+        HttpResponse.json(
+          { salvos: 1, ignorados: 0, receitas: 0, despesas: 63.1 },
+          { status: 201 },
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/conta/importar')
+    await usuario.upload(
+      screen.getByLabelText(/Escolher arquivo/),
+      new File(['<OFX></OFX>'], 'extrato.ofx'),
+    )
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Revisar lançamentos',
+    })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(
+      screen.getByRole('button', {
+        name: 'Categoria de FEIRA: Mercado. Trocar',
+      }),
+    )
+    await screen.findByRole('button', { name: 'Transporte' })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Trocar o arquivo' }),
+    )
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+    await usuario.click(
+      screen.getByRole('button', { name: 'Continuar revisando' }),
+    )
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Salvar 1 lançamento' }),
+    )
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Importação concluída',
+    })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Seus dados e privacidade, com a confirmação de excluir aberta (#217)', async () => {
     const { usuario } = renderizarApp('/conta/privacidade')
     await usuario.click(
