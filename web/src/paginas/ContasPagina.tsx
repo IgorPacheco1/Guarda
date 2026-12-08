@@ -1,20 +1,20 @@
 import { ChevronLeft, CircleCheck, Plus, ReceiptText } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { desfazerPagamento } from '../api/contas.ts'
 import type { Vencimento } from '../api/tipos.ts'
-import { Aviso, type DadosDoAviso } from '../componentes/Aviso.tsx'
+import { Aviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { TelaVazia } from '../componentes/TelaVazia.tsx'
-import { mensagemDoErro } from '../contas/conexao.ts'
 import styles from '../contas/Contas.module.css'
 import { FolhaDoVencimento } from '../contas/FolhaDoVencimento.tsx'
+import { useAvisoDoPagamento } from '../contas/useAvisoDoPagamento.ts'
 import { useVencimentos } from '../contas/useVencimentos.ts'
 import {
   contasConcluidas,
   contasEmAberto,
   periodoDaTela,
+  proximoEmAberto,
   textoDaRepeticao,
   textoDoDia,
   totaisAte,
@@ -48,39 +48,7 @@ export function ContasPagina() {
   const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
   const [filtro, setFiltro] = useState<Filtro>('emAberto')
   const [aberto, setAberto] = useState<Vencimento | null>(null)
-  const [aviso, setAviso] = useState<DadosDoAviso | null>(null)
-  const fecharAviso = useCallback(() => setAviso(null), [])
-
-  /** "Desfazer" do aviso, logo depois de pagar: apaga o lançamento que acabou de ser criado. */
-  async function desfazerLogoDepois(vencimento: Vencimento) {
-    setAviso(null)
-    try {
-      await desfazerPagamento(vencimento.contaId, vencimento.vencimento)
-      setAviso({ mensagem: 'Pagamento desfeito.' })
-    } catch (erro) {
-      setAviso({ mensagem: mensagemDoErro(erro) })
-    }
-    recarregar()
-  }
-
-  function pagou(vencimento: Vencimento) {
-    setAberto(null)
-    const receita = vencimento.categoria.tipo === 'RECEITA'
-    setAviso({
-      mensagem: `${receita ? 'Recebido' : 'Pago'}: ${vencimento.descricao}.`,
-      acao: {
-        rotulo: 'Desfazer',
-        aoClicar: () => void desfazerLogoDepois(vencimento),
-      },
-    })
-    recarregar()
-  }
-
-  function desfez() {
-    setAberto(null)
-    setAviso({ mensagem: 'Pagamento desfeito.' })
-    recarregar()
-  }
+  const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(recarregar)
 
   return (
     <>
@@ -128,8 +96,14 @@ export function ContasPagina() {
           vencimento={aberto}
           proximo={proximoEmAberto(estado.vencimentos, aberto)}
           hoje={hoje}
-          aoPagar={() => pagou(aberto)}
-          aoDesfazer={desfez}
+          aoPagar={() => {
+            setAberto(null)
+            pagou(aberto)
+          }}
+          aoDesfazer={() => {
+            setAberto(null)
+            desfez()
+          }}
           aoDesatualizar={recarregar}
           aoFechar={() => setAberto(null)}
         />
@@ -363,23 +337,5 @@ function LinhaDoVencimento({
         />
       </span>
     </button>
-  )
-}
-
-/** O próximo vencimento em aberto da mesma conta, depois deste (para a folha dizer quando fica). */
-function proximoEmAberto(
-  vencimentos: Vencimento[],
-  atual: Vencimento,
-): string | null {
-  return (
-    vencimentos
-      .filter(
-        (v) =>
-          v.contaId === atual.contaId &&
-          v.vencimento > atual.vencimento &&
-          v.situacao !== 'PAGA',
-      )
-      .map((v) => v.vencimento)
-      .sort()[0] ?? null
   )
 }

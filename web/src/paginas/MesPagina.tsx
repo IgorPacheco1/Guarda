@@ -14,6 +14,7 @@ import {
 import { CartaoDoSaldo } from '../mes/CartaoDoSaldo.tsx'
 import { GastoPorDia } from '../mes/GastoPorDia.tsx'
 import { ListaDoMes } from '../mes/ListaDoMes.tsx'
+import { ProximasContas } from '../mes/ProximasContas.tsx'
 import { ResumoPorCategoria } from '../mes/ResumoPorCategoria.tsx'
 import styles from '../mes/Mes.module.css'
 import { SeletorDeMes } from '../mes/SeletorDeMes.tsx'
@@ -27,7 +28,8 @@ import { lerEsconderValores } from '../preferencias/esconderValores.ts'
 
 /**
  * Tela do mês (#29): saldo em destaque com o olho que esconde os valores e a comparação com o mês
- * anterior (#188), resumo por categoria (#96) e transações agrupadas por dia. As transações
+ * anterior (#188), as próximas contas (#308), resumo por categoria (#96) e transações agrupadas
+ * por dia. As transações
  * chegam em páginas e a próxima é carregada ao rolar até o fim da lista (#92).
  * Saldo, resumo e transações carregam cada um no seu tempo, com o próprio erro e o próprio
  * "Tentar de novo" (#153): uma parte que falha não esconde as outras.
@@ -49,7 +51,8 @@ export function MesPagina() {
   const recarregarResumo = resumo.tentarDeNovo
   const recarregarComparacao = comparacao.tentarDeNovo
   const recarregarGastoPorDia = gastoPorDia.tentarDeNovo
-  // Quando algum lançamento guardado no aparelho chega ao servidor, o mês é buscado de novo.
+  // Quando algum lançamento guardado no aparelho chega ao servidor, ou quando uma conta é paga
+  // pelo cartão das próximas contas, o mês é buscado de novo.
   const aoEnviarDaFila = useCallback(() => {
     tentarDeNovo()
     recarregarSaldo()
@@ -93,6 +96,8 @@ export function MesPagina() {
               <span>{comparacao.texto}</span>
             </p>
           )}
+          {/* Pagar uma conta por aqui cria um lançamento: o Mês é buscado de novo (#308). */}
+          <ProximasContas mes={mes} aoMudar={aoEnviarDaFila} />
           {temLancamentos && (
             <GastoPorDia
               mes={mes}

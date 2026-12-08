@@ -52,6 +52,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   Confirmar cria o lançamento e mostra "Pago: Internet." com "Desfazer". Nas Concluídas, cada pagamento mostra
   o valor e a data, o lançamento gerado e "Desfazer pagamento". "Editar conta" fica na folha. Na demonstração,
   pagar cria o lançamento no Mês de exemplo.
+- Próximas contas no Mês (#308): no mês atual, um cartão com até 3 contas (as atrasadas primeiro, com ícone e
+  texto: "Atrasada há 2 dias"), "Vence hoje", "Vence amanhã" e "Recebe em 3 dias · 10/12", o botão de pagar ou
+  receber ali mesmo e "Ver todas". Nos outros meses, as contas daquele mês, pagas ou não. Pagar pelo cartão
+  atualiza o saldo e a lista do Mês na hora. Sem contas, o cartão não aparece; sem internet, some sem erro; se
+  só ele falhar, o resto do Mês continua. Respeita o olho de esconder os valores.
 
 ### Corrigido
 - Teste da importação que às vezes falhava ao conferir o aviso de saída logo depois de salvar.
