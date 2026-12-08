@@ -58,3 +58,19 @@ podem ficar no aparelho para a próxima.
   (os DTOs do backend marcam os campos como obrigatórios, #77). Regerar com `npm run api:tipos`.
 - Fora do escopo (M6): "esqueci a senha" e confirmar o e-mail. Criptografar os dados no aparelho
   continua fora do M5.
+
+## Atualização (2026-12-08, #326)
+
+- **Quem já entrou no aparelho abre o app na hora.** Antes, toda abertura esperava `GET /eu` (até 8 s)
+  com "Carregando…" na tela, e isso aparecia ao voltar para o app com o servidor acordando ou a rede
+  lenta. Agora o app lê o último usuário do IndexedDB e, se houver, abre com ele (sessão "conferindo")
+  enquanto `GET /eu` corre por trás: `200` confirma, `401` leva ao login com "Sua sessão expirou", sem
+  resposta fica como "sem conexão" (item 5). Sem ninguém no aparelho, nada muda: espera o servidor.
+- **O que depende do servidor espera a confirmação**, como já era sem conexão: trocar senha, editar o
+  perfil, excluir a conta e pedir o nome (#194). O aviso "Sem conexão" só aparece quando a conferência
+  terminou sem resposta, não enquanto ela está no caminho.
+- **Por que é seguro:** o cookie continua decidindo. Os dados das telas vêm do servidor com a sessão do
+  cookie, a fila só envia depois de conferir o dono (item 6) e um `401` em qualquer pedido derruba o
+  estado (item 3). O que aparece antes da resposta é só o que o aparelho já guardava.
+- **Alternativa descartada:** baixar o tempo limite de 8 s. Encurta a espera, mas não a elimina, e
+  derrubaria a conferência em redes lentas que respondem.
