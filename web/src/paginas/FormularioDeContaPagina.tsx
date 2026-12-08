@@ -12,6 +12,8 @@ import type { ContaEnviada, Repeticao, TipoCategoria } from '../api/tipos.ts'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import formulario from '../componentes/Formulario.module.css'
+import type { BoletoLido } from '../contas/boleto.ts'
+import { CampoDoBoleto } from '../contas/CampoDoBoleto.tsx'
 import { mensagemDoErro } from '../contas/conexao.ts'
 import styles from '../contas/Contas.module.css'
 import {
@@ -50,7 +52,8 @@ function digitosDoValor(valor: number): string {
 }
 
 /**
- * Nova conta (`/contas/nova`) e editar uma conta (`/contas/:id`) (#305): a pagar ou a receber,
+ * Nova conta (`/contas/nova`) e editar uma conta (`/contas/:id`) (#305). Na nova, o código do
+ * boleto pode preencher o valor e o vencimento (#306). Os campos: a pagar ou a receber,
  * descrição, valor, vencimento, categoria (só as do tipo) e repetição. Na parcelada, "em quantas
  * vezes" e a data da última parcela. Na edição, excluir com confirmação: os lançamentos que a
  * conta já gerou ficam. Depois de salvar ou excluir, volta para as Contas com um aviso.
@@ -126,6 +129,20 @@ export function FormularioDeContaPagina() {
   function trocarTipo(novo: TipoCategoria) {
     setTipo(novo)
     setCategoriaId(null) // as categorias de despesa e de receita são diferentes
+  }
+
+  /** O código do boleto preenche o valor e o vencimento que vierem nele (#306). Boleto é a pagar. */
+  function preencherPeloBoleto({ centavos, vencimento }: BoletoLido) {
+    if (tipo !== 'DESPESA') trocarTipo('DESPESA')
+    if (centavos) setDigitos(centavos)
+    if (vencimento) setPrimeiroVencimento(vencimento)
+    setErros((anteriores) => ({
+      ...anteriores,
+      valor: centavos ? undefined : anteriores.valor,
+      primeiroVencimento: vencimento
+        ? undefined
+        : anteriores.primeiroVencimento,
+    }))
   }
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
@@ -252,6 +269,10 @@ export function FormularioDeContaPagina() {
       {carga.situacao === 'pronto' && (
         <>
           <form className={lancamento.formulario} onSubmit={salvar} noValidate>
+            {!editando && (
+              <CampoDoBoleto hoje={hoje} aoLer={preencherPeloBoleto} />
+            )}
+
             <div
               className={lancamento.alternador}
               role="group"

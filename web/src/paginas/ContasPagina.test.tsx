@@ -458,3 +458,92 @@ describe('nova conta e editar (#305)', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('código do boleto em Nova conta (#306)', () => {
+  /** Inventado, com os dígitos certos: vencimento 10/12/2026 e R$ 159,90. */
+  const BOLETO = '34191.23454 67890.123457 67890.123457 4 16560000015990'
+
+  it('digitar o código preenche o valor e o vencimento', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Transporte' })
+
+    await usuario.type(
+      screen.getByLabelText('Tem o boleto? Cole o código (opcional)'),
+      BOLETO,
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Valor' })).toHaveValue('159,90')
+    expect(screen.getByLabelText('Primeiro vencimento')).toHaveValue(
+      '2026-12-10',
+    )
+    expect(
+      screen.getByText('Pronto: valor e vencimento preenchidos.'),
+    ).toBeInTheDocument()
+  })
+
+  it('"Colar" lê a área de transferência; boleto é sempre a pagar', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Transporte' })
+    await usuario.click(screen.getByRole('button', { name: 'A receber' }))
+    await navigator.clipboard.writeText(BOLETO)
+
+    await usuario.click(screen.getByRole('button', { name: 'Colar' }))
+
+    expect(
+      await screen.findByText('Pronto: valor e vencimento preenchidos.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Tem o boleto? Cole o código (opcional)'),
+    ).toHaveValue(BOLETO)
+    expect(
+      screen.getByRole('button', { name: 'A pagar', pressed: true }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Valor' })).toHaveValue('159,90')
+  })
+
+  it('código errado explica o motivo e continua no campo, sem mexer no formulário', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Transporte' })
+    const campo = screen.getByLabelText(
+      'Tem o boleto? Cole o código (opcional)',
+    )
+
+    // Um número trocado no valor (o último): o dígito geral não confere.
+    await usuario.type(campo, BOLETO.slice(0, -1) + '1')
+
+    expect(campo).toHaveAccessibleDescription(
+      'Os números do código não conferem. Confira se nenhum número foi trocado.',
+    )
+    expect(campo).toHaveAttribute('aria-invalid', 'true')
+    expect(campo).toHaveValue(BOLETO.slice(0, -1) + '1')
+    expect(screen.getByRole('textbox', { name: 'Valor' })).toHaveValue('0,00')
+  })
+
+  it('enquanto digita não acusa erro; ao sair do campo incompleto, explica o tamanho', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Transporte' })
+    const campo = screen.getByLabelText(
+      'Tem o boleto? Cole o código (opcional)',
+    )
+
+    await usuario.type(campo, '34191')
+    expect(campo).not.toHaveAttribute('aria-invalid')
+
+    await usuario.tab()
+    expect(campo).toHaveAccessibleDescription(
+      'O código tem 5 números. O de um boleto tem 47, e o de contas de luz, água e tributos, 48.',
+    )
+  })
+
+  it('não aparece na edição', async () => {
+    servidor.use(
+      http.get(`${API}/contas/${ID}`, () => HttpResponse.json(conta())),
+    )
+    renderizarApp(`/contas/${ID}`)
+
+    await screen.findByLabelText('Descrição')
+    expect(
+      screen.queryByLabelText('Tem o boleto? Cole o código (opcional)'),
+    ).toBeNull()
+  })
+})
