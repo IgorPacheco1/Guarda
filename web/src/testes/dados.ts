@@ -167,6 +167,8 @@ export function respostasPadrao() {
   return [
     http.get(`${API}/categorias`, () => HttpResponse.json(CATEGORIAS)),
     http.get(`${API}/transacoes`, () => HttpResponse.json(pagina([]))),
+    // Sem contas: o cartão "Próximas contas" do Mês não aparece (#308).
+    http.get(`${API}/contas/vencimentos`, () => HttpResponse.json([])),
     http.get(`${API}/resumo`, ({ request }) => {
       const parametros = new URL(request.url).searchParams
       return HttpResponse.json(

@@ -293,3 +293,92 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+/* ---- Próximas contas no Mês (#308) ---- */
+
+.verTodas {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--altura-toque);
+  color: var(--cor-destaque);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
+.listaDoCartao {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhaDoCartao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* Os textos ocupam o espaço que sobra; o valor e o botão ficam do tamanho deles. */
+.linhaDoCartao > :nth-child(2) {
+  flex: 1;
+}
+
+.direitaDoCartao {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--espaco-1);
+}
+
+.situacao {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--espaco-1);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.situacaoHoje {
+  color: var(--cor-destaque);
+  font-weight: var(--peso-forte);
+}
+
+/* Atrasada: cor de erro, ícone e texto ("Atrasada há 2 dias"), para não depender só da cor. */
+.situacaoAtrasada {
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+
+.pagarDoCartao,
+.pagarComDestaque {
+  flex-shrink: 0;
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-3);
+  border-radius: var(--raio-medio);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.pagarDoCartao {
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  background: transparent;
+  color: var(--cor-texto);
+}
+
+/* A primeira atrasada: o botão cheio puxa o olho para o que está atrasado. */
+.pagarComDestaque {
+  border: none;
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+}
+
+.erroDasContas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+}
