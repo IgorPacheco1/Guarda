@@ -7,12 +7,17 @@ import io.github.igorpacheco1.guarda.conta.dto.VencimentoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.TransacaoResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,13 +32,16 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Endpoints HTTP das contas a pagar e a receber (#302, ADR-0039). As regras ficam no
- * {@link ContaService} (cadastro e vencimentos) e no {@link PagamentoDeContaService} (pagar e desfazer, #303).
+ * {@link ContaService} (cadastro e vencimentos), no {@link PagamentoDeContaService} (pagar e desfazer, #303) e
+ * no {@link CalendarioDasContasService} (o arquivo {@code .ics}, #304).
  */
 @Tag(name = "Contas", description = "Contas a pagar e a receber, com ou sem repetição. Pagar ou receber "
         + "vem do tipo da categoria. Os vencimentos são calculados pela regra.")
@@ -45,6 +53,10 @@ public class ContaController {
 
     private final ContaService service;
     private final PagamentoDeContaService pagamentos;
+    private final CalendarioDasContasService calendario;
+
+    /** {@code text/calendar; charset=utf-8}. */
+    static final MediaType TEXT_CALENDAR = new MediaType("text", "calendar", StandardCharsets.UTF_8);
 
     @Operation(summary = "Lista as contas", description = "Da que vence primeiro para a última.")
     @ApiResponse(responseCode = "200", description = "As contas da pessoa.")
@@ -68,6 +80,39 @@ public class ContaController {
             @Parameter(description = "Último dia do período.", example = "2026-12-31")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
         return service.vencimentos(de, ate);
+    }
+
+    @Operation(summary = "Calendário das contas (.ics)",
+            description = "As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um "
+                    + "evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição "
+                    + "(as parceladas, só com as parcelas que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo "
+                    + "por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na "
+                    + "hora e não guardado no servidor.")
+    @ApiResponse(responseCode = "200", description = "O arquivo `.ics`.",
+            content = @Content(mediaType = "text/calendar", schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "400", description = "Opção inválida: tipo desconhecido ou nome com mais de 60 "
+            + "caracteres (`nome`).")
+    @GetMapping("/calendario.ics")
+    public ResponseEntity<String> calendario(
+            @Parameter(description = "Quais contas entram. Sem o parâmetro, as duas.", example = "PAGAR,RECEBER")
+            @RequestParam(required = false) List<TipoDeConta> tipos,
+            @Parameter(description = "Valor no título (\"Pagar Internet · R$ 99,90\"). `false` tira o valor, porque "
+                    + "a agenda costuma aparecer na tela bloqueada.")
+            @RequestParam(defaultValue = "true") boolean valorNoTitulo,
+            @Parameter(description = "Categoria e parcelas na descrição do evento.")
+            @RequestParam(defaultValue = "true") boolean detalhes,
+            @Parameter(description = "Nome do calendário, até 60 caracteres. Sem ele (ou em branco): \"Guardá — Contas\".")
+            @RequestParam(required = false) String nome) {
+        String ics = calendario.gerar(new OpcoesDoCalendario(
+                tipos == null || tipos.isEmpty() ? EnumSet.allOf(TipoDeConta.class) : EnumSet.copyOf(tipos),
+                valorNoTitulo, detalhes, nome));
+        return ResponseEntity.ok()
+                .contentType(TEXT_CALENDAR)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("guarda-contas.ics")
+                        .build()
+                        .toString())
+                .body(ics);
     }
 
     @Operation(summary = "Busca uma conta pelo id")
