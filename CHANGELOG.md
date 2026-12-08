@@ -8,6 +8,14 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+## [0.10.0] - 2026-12-07
+
+Seus dados (M8): a pessoa leva os dados para fora e traz o extrato do banco para dentro. Na Conta, o
+grupo novo **Seus dados** exporta tudo num `.zip` com CSV (portabilidade da LGPD) e importa o extrato
+do banco (OFX de qualquer banco, CSV do Nubank ou qualquer CSV com as colunas indicadas), sempre com
+revisão antes de salvar e sem pedir a senha do banco. O Mês ganhou o PDF do mês. É o primeiro upload
+do app: o arquivo é lido na memória e descartado, com limites de tamanho, de quantidade e de envios.
+
 ### Adicionado
 - Exportar todos os seus dados (#268, ADR-0036): `GET /api/v1/eu/exportacao` devolve um `.zip` com
   `transacoes.csv`, `categorias.csv` e um `LEIAME.txt` que explica as colunas. Os CSV seguem o padrão
@@ -47,6 +55,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   demonstração, salvar cria os lançamentos e importar de novo mostra os mesmos como já importados.
 
 ### Segurança
+- Revisão do upload no fim do M8 (#279): as mensagens de erro do extrato repetem no máximo 40
+  caracteres do campo com problema, e a amostra de um CSV não reconhecido volta com até 30 colunas e
+  60 caracteres por célula. Assim um arquivo malformado (por engano ou de propósito) não volta inteiro
+  na resposta nem trava a tela de indicar as colunas.
 - Primeiro upload do app (#275, ADR-0038): até 2 MB e 1.000 lançamentos, tipo conferido pelo conteúdo
   (um PDF renomeado para `.ofx` é recusado com `415`), até 10 prévias por pessoa a cada hora (`429`) e
   nada do arquivo em disco nem no log.
@@ -502,7 +514,8 @@ negócio: a aplicação sobe, conecta no PostgreSQL, aplica o schema e expõe o 
 ### Removido
 - Arquivos de IDE (`.idea/`) e banco de dados local (`data/*.db`) removidos do versionamento.
 
-[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v0.9.0...HEAD
+[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.6.0...v0.7.0

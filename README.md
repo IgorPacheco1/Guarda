@@ -72,6 +72,9 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
   lançamentos agrupados por dia. Um toque no olho esconde os valores da tela.
 - **Corrigir ou excluir** qualquer lançamento.
 - **Buscar** por texto, categoria, tipo, valor e período, em lançamentos de qualquer época.
+- **Importar o extrato do banco** (OFX de qualquer banco ou CSV do Nubank), revisando tudo antes de
+  salvar: o app sugere a categoria e avisa o que parece já ter sido lançado.
+- **Levar seus dados:** exportar tudo em planilha (CSV) e baixar o PDF de cada mês.
 - **Organizar categorias** com o seu ícone e a sua cor.
 - **Personalizar:** seu nome, a cor do seu avatar, o tema e se o Mês abre com os valores
   escondidos.
@@ -88,6 +91,8 @@ O app está em evolução constante.
   tentativas. A sessão fica num cookie que o JavaScript não lê, com proteção contra CSRF.
 - Cada pessoa só enxerga os próprios dados. Isso é conferido por testes automáticos que simulam
   duas pessoas usando o app ao mesmo tempo.
+- O extrato importado é lido e descartado na hora: só ficam os lançamentos que você confirmar. O
+  app nunca pede a senha do banco.
 - No aparelho ficam só as suas preferências, uma cópia das suas categorias e os lançamentos que
   ainda não foram enviados (para lançar sem internet). Sair da conta apaga tudo isso.
 - O app ainda não está publicado na internet; para conhecer, use a

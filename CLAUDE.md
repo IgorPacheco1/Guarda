@@ -14,10 +14,8 @@ produção.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** **M8 (Seus dados, v0.10.0)**, planejado na #266 (protótipos aprovados, ADRs 0036 a
-0038): exportar tudo em `.zip` com CSV, PDF do mês com OpenPDF e importar extrato (OFX, CSV do Nubank
-e CSV com colunas indicadas) com revisão antes de salvar. Issues #267 a #279, na ordem do
-`docs/roadmap.md`. As telas novas seguem o design system, nos dois temas. A hospedagem foi adiada por
+**Foco atual:** M8 (Seus dados) concluído (v0.10.0). Próximo: planejar o **M9 (Contas a pagar,
+v0.11.0)** com o autor, numa issue `docs: detalhar o M9`. A hospedagem foi adiada por
 custo (spike #224): até lá, o app fica na demonstração do GitHub Pages, e os milestones seguintes
 melhoram o app, um por release: M8 (Seus dados, v0.10.0), M9 (Contas a pagar, v0.11.0), M10
 (Offline seguro, v0.12.0), **M11 (Produção, v1.0.0)** e M12 (Telegram, v1.1.0). Os ADRs antigos
@@ -197,7 +195,18 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   requisições por minuto na API, antes do Spring Security, e 3 contas novas por hora; os testes zeram
   os contadores. CodeQL (Default setup, já com TypeScript, #251) e varredura de segredos com push
   protection (#252) conferidos e registrados nas issues. Revisão da release na #253.
-- **Depois:** M8 a M10 (melhorias), **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
+- **M8 (Seus dados, v0.10.0) concluído:** planejado na #266 (ADRs 0036 a 0038). Exportar tudo em
+  `.zip` com CSV no padrão brasileiro (`exportacao/`, `GET /api/v1/eu/exportacao`, #268/#269), PDF do
+  mês com OpenPDF e a Manrope embutida (`relatorio/`, `GET /api/v1/relatorios/mes`, #270/#271) e
+  importar extrato (`importacao/`, #272 a #278): `id_externo` com SHA-256 (V11), leitores próprios de
+  OFX e CSV sem regex sobre o arquivo (ReDoS, CodeQL), prévia sem estado (`POST /importacoes/previa`,
+  até 2 MB, 1.000 lançamentos e 10 prévias por hora por pessoa) e confirmação numa transação só
+  (`POST /importacoes`). No app, Conta → Seus dados, botão do PDF no Mês e a importação em dois passos
+  (escolher/indicar colunas e revisar). Nos testes do app, o foco é conferido com `esperarFoco` (um
+  teste recusa o matcher direto) e a configuração espera os pedidos de cada teste terminarem; o CI
+  roda no Node 26 (`web/.nvmrc`). Revisão da release na #279. Pendente: confirmar os cabeçalhos reais
+  dos CSV do Nubank (a tela de indicar as colunas cobre a diferença).
+- **Depois:** M9 e M10 (melhorias), **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
   com o autor antes de implementar; o spike de hospedagem (#224) e a imagem Docker já estão prontos.
 - **Pendências registradas:** override do `glob` no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com

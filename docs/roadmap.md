@@ -308,7 +308,7 @@ funções novas, para toda tabela nova já nascer protegida. Planejamento na #24
 - A revisão (#253) acrescentou um teste que exige RLS em toda tabela com `usuario_id`, para as
   tabelas novas dos próximos milestones.
 
-## M8: Seus dados (v0.10.0, em andamento)
+## M8: Seus dados (v0.10.0, concluído)
 
 **Objetivo:** a pessoa leva os dados para fora (portabilidade da LGPD) e traz o extrato do banco para
 dentro, sem senha do banco e com revisão antes de salvar. É o primeiro upload do app. Planejamento na
@@ -350,6 +350,18 @@ dentro, sem senha do banco e com revisão antes de salvar. É o primeiro upload 
 | 12 | Importar no app, passo 1 (#277) | Escolher o arquivo e indicar as colunas |
 | 13 | Importar no app, passo 2 (#278) | Revisão, troca de categoria e conclusão |
 | 14 | Revisão e v0.10.0 (#279) | Revisão do upload e da release |
+
+### Como terminou
+
+- Os leitores de OFX e CSV começaram com expressões regulares sobre o arquivo; o CodeQL apontou risco
+  de ReDoS e eles foram reescritos com `indexOf` e laços simples (#275).
+- O upload foi revisado na #279: as mensagens de erro e a amostra do CSV não reconhecido repetem só um
+  trecho limitado do arquivo.
+- Os testes do app ficaram mais estáveis no CI: o foco é esperado (`esperarFoco`) e cada teste espera
+  os próprios pedidos terminarem antes do seguinte. O envio de arquivo nos testes é montado como no
+  navegador, porque o `File` do jsdom não funciona com o `fetch` do Node 26.
+- Os cabeçalhos dos CSV do Nubank seguem a documentação pública; falta conferir com arquivos reais.
+  Se mudarem, a tela de indicar as colunas cobre até o ajuste.
 
 ### Fora do M8
 
