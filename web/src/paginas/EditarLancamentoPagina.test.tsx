@@ -6,6 +6,7 @@ import { MERCADO, pagina, respostasPadrao, transacao } from '../testes/dados.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
 import { MENSAGEM_SEM_CONEXAO } from './EditarLancamentoPagina.tsx'
+import { esperarFoco } from '../testes/foco.ts'
 
 const ID = '00000000-0000-4000-8000-0000000000aa'
 const FEIRA = transacao({ id: ID, data: '2026-11-03', descricao: 'feira' })
@@ -189,9 +190,9 @@ describe('tela de editar lançamento (#101)', () => {
       within(secao).getByText('Excluir este lançamento? Não dá para desfazer.'),
     ).toBeInTheDocument()
     // O foco fica no "Cancelar": um Enter sem querer não apaga nada.
-    expect(
+    await esperarFoco(() =>
       within(secao).getByRole('button', { name: 'Cancelar' }),
-    ).toHaveFocus()
+    )
     expect(exclusoes).toEqual([])
 
     await usuario.click(within(secao).getByRole('button', { name: 'Excluir' }))

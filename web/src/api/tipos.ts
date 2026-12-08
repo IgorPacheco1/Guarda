@@ -56,6 +56,7 @@ export type LinhaDaPrevia = Esquemas['LinhaDaPreviaResponse']
 export type SituacaoNaPrevia = LinhaDaPrevia['situacao']
 /** Um lançamento revisado, para salvar (#276). */
 export type LancamentoImportado = Esquemas['LancamentoImportadoRequest']
+export type ConfirmacaoDaImportacao = Esquemas['ConfirmarImportacaoRequest']
 export type ImportacaoConcluida = Esquemas['ImportacaoConcluidaResponse']
 
 export type Problema = Esquemas['Problema']

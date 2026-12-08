@@ -20,6 +20,7 @@ import {
 import { semRepetidos } from '../testes/pedidos.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
+import { esperarFoco } from '../testes/foco.ts'
 
 type Usuario = ReturnType<typeof renderizarApp>['usuario']
 
@@ -126,7 +127,7 @@ describe('tela de lançamento', () => {
   it('abre com o foco no valor e, enquanto ele está vazio, a dica de tocar para digitar (#216)', async () => {
     const { usuario } = await abrirLancar()
 
-    expect(visor()).toHaveFocus()
+    await esperarFoco(() => visor())
     expect(visor()).toHaveAttribute('inputmode', 'numeric')
     expect(visor()).toHaveAccessibleDescription('Toque no valor para digitar')
 
@@ -200,7 +201,7 @@ describe('tela de lançamento', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Descrição' }))
     const campo = screen.getByLabelText('Descrição (opcional)')
-    await waitFor(() => expect(campo).toHaveFocus())
+    await esperarFoco(campo)
     await usuario.keyboard('pão 2')
     expect(campo).toHaveValue('pão 2')
     expect(visor()).toHaveValue('R$ 1,29')
@@ -265,7 +266,7 @@ describe('tela de lançamento', () => {
     const titulo = await screen.findByRole('heading', {
       name: 'Despesa lançada',
     })
-    await waitFor(() => expect(titulo).toHaveFocus())
+    await esperarFoco(titulo)
     expect(screen.getByText('R$ 12,90 em Mercado, hoje')).toBeInTheDocument()
     expect(envios).toEqual([
       {
@@ -288,7 +289,7 @@ describe('tela de lançamento', () => {
     await usuario.click(screen.getByRole('button', { name: 'Lançar outra' }))
 
     // Pronto para o próximo: valor, categoria e descrição limpos; foco no valor.
-    await waitFor(() => expect(visor()).toHaveFocus())
+    await esperarFoco(() => visor())
     expect(visor()).toHaveValue('R$ 0,00')
     expect(screen.getByRole('button', { name: 'Mercado' })).toHaveAttribute(
       'aria-pressed',

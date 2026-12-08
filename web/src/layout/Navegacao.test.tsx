@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { respostasPadrao } from '../testes/dados.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { servidor } from '../testes/servidor.ts'
+import { esperarFoco } from '../testes/foco.ts'
 
 /**
  * Primeiro teste de tela do projeto (#33): serve de modelo para os outros.
@@ -200,9 +201,9 @@ describe('layout do computador (#161)', () => {
 
     await usuario.tab()
     const pular = screen.getByRole('link', { name: 'Pular para o conteúdo' })
-    expect(pular).toHaveFocus()
+    await esperarFoco(pular)
 
     await usuario.keyboard('{Enter}')
-    expect(screen.getByRole('main')).toHaveFocus()
+    await esperarFoco(() => screen.getByRole('main'))
   })
 })
