@@ -14,11 +14,8 @@ produção.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** **M9 (Contas a pagar e a receber, v0.11.0)**, planejado na #299 (protótipos aprovados,
-ADRs 0039 e 0040): contas com repetição calculada (todo mês, todo ano, parcelada), pagar ou receber
-gerando o lançamento, próximas contas no Mês, calendário no app e "Adicionar ao calendário" (`.ics`)
-num toque, código do boleto em Nova conta e atalhos no ícone do app. Issues #300 a #312, na ordem do
-`docs/roadmap.md`. As telas novas seguem o design system, nos dois temas. A hospedagem foi adiada por
+**Foco atual:** M9 (Contas a pagar e a receber) concluído (v0.11.0). Próximo: planejar o **M10
+(Offline seguro, v0.12.0)** com o autor, numa issue `docs: detalhar o M10`. A hospedagem foi adiada por
 custo (spike #224): até lá, o app fica na demonstração do GitHub Pages, e os milestones seguintes
 melhoram o app, um por release: M8 (Seus dados, v0.10.0), M9 (Contas a pagar, v0.11.0), M10
 (Offline seguro, v0.12.0), **M11 (Produção, v1.0.0)** e M12 (Telegram, v1.1.0). Os ADRs antigos
@@ -209,10 +206,19 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   teste recusa o matcher direto) e a configuração espera os pedidos de cada teste terminarem; o CI
   roda no Node 26 (`web/.nvmrc`). Revisão da release na #279. Pendente: confirmar os cabeçalhos reais
   dos CSV do Nubank (a tela de indicar as colunas cobre a diferença).
-- **M9 (Contas a pagar e a receber, v0.11.0) em andamento:** planejamento na #299. Tabelas `conta` e
-  `conta_pagamento` (V12, RLS); vencimentos calculados pela regra, só os pagamentos gravados
-  (ADR-0039); `.ics` gerado no backend e "Adicionar ao calendário" num toque (ADR-0040). Escopo e
-  decisões em `docs/roadmap.md`.
+- **M9 (Contas a pagar e a receber, v0.11.0) concluído:** planejado na #299 (ADRs 0039 e 0040).
+  Tabelas `conta` e `conta_pagamento` (V12, RLS, FK composta com `usuario_id`); vencimentos calculados
+  pela regra, só os pagamentos gravados (`conta/`, `/api/v1/contas`, `/vencimentos`, `/pagamentos`).
+  Os beans do pacote `conta` têm nome explícito (`contasAPagarController`, `contasAPagarService`)
+  porque `auth` já tem `ContaController` e `ContaService`. `.ics` escrito à mão (`ArquivoIcs`: CRLF,
+  escape, dobra em 75 bytes, RRULE, VALARM) e "Adicionar ao calendário" num toque (compartilhar no
+  Android, abrir no iPhone/Mac, baixar no computador). No app: tela Contas (lista e calendário),
+  boleto lido no aparelho (`contas/boleto.ts`), Próximas contas no Mês e atalhos no ícone
+  (`shortcuts`, Lançar lê `?tipo=`). Na revisão (#312) entraram duas correções pedidas pelo autor: o
+  app abre na hora com o usuário do aparelho e confere a sessão por trás (#326, ADR-0027), e a
+  importação sugere a categoria por histórico exato, histórico tolerante e palavras-chave (#327,
+  ADR-0038). Lição do CSS: não juntar classes de dois módulos que mexem na mesma propriedade; no build
+  a ordem dos arquivos muda (o subtítulo das contas era cortado).
 - **Depois:** M10 (melhorias), **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
   com o autor antes de implementar; o spike de hospedagem (#224) e a imagem Docker já estão prontos.
 - **Pendências registradas:** override do `glob` no `web/package.json` até o `workbox-build` pedir

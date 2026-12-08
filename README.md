@@ -75,6 +75,12 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
 - **Importar o extrato do banco** (OFX de qualquer banco ou CSV do Nubank), revisando tudo antes de
   salvar: o app sugere a categoria e avisa o que parece já ter sido lançado.
 - **Levar seus dados:** exportar tudo em planilha (CSV) e baixar o PDF de cada mês.
+- **Contas a pagar e a receber:** aluguel, internet, salário e parcelas, com lista e calendário,
+  "Próximas contas" no Mês e pagar ou receber num toque, que já vira lançamento. Colar o código do
+  boleto preenche valor e vencimento, e um toque leva as contas para o calendário do celular, com
+  aviso 1 dia antes.
+- **Atalhos no ícone do app:** segurar o ícone abre direto "Lançar despesa", "Lançar receita" ou
+  "Contas".
 - **Organizar categorias** com o seu ícone e a sua cor.
 - **Personalizar:** seu nome, a cor do seu avatar, o tema e se o Mês abre com os valores
   escondidos.
@@ -93,6 +99,7 @@ O app está em evolução constante.
   duas pessoas usando o app ao mesmo tempo.
 - O extrato importado é lido e descartado na hora: só ficam os lançamentos que você confirmar. O
   app nunca pede a senha do banco.
+- O código do boleto é lido no próprio aparelho, e o app não consulta os boletos do seu CPF.
 - No aparelho ficam só as suas preferências, uma cópia das suas categorias e os lançamentos que
   ainda não foram enviados (para lançar sem internet). Sair da conta apaga tudo isso.
 - O app ainda não está publicado na internet; para conhecer, use a

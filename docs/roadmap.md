@@ -368,7 +368,7 @@ dentro, sem senha do banco e com revisão antes de salvar. É o primeiro upload 
 - Outros layouts de CSV além do Nubank: um por vez, depois.
 - Gráfico no PDF e escolher um período na exportação.
 
-## M9: Contas a pagar e a receber (v0.11.0, em andamento)
+## M9: Contas a pagar e a receber (v0.11.0, concluído)
 
 **Objetivo:** lembrar o que vai vencer e o que vai entrar, e virar lançamento sem digitar de novo.
 Planejamento na #299, com os protótipos das telas aprovados pelo autor.
@@ -411,6 +411,18 @@ Planejamento na #299, com os protótipos das telas aprovados pelo autor.
 | 12 | Adicionar ao calendário (#310) | Um toque leva as contas para o calendário do aparelho |
 | 13 | Atalhos no ícone (#311) | Manifesto do PWA e Lançar no tipo pedido |
 | 14 | Revisão e v0.11.0 (#312) | Revisão de segurança e da release |
+
+### Como terminou
+
+- Os testes à mão do primeiro uso trouxeram duas correções, feitas em issues próprias antes da release:
+  o app abre na hora para quem já entrou no aparelho (#326) e a importação de extrato sugere a
+  categoria por palavras-chave e pela mesma loja no histórico (#327).
+- O `.ics` foi escrito à mão, sem dependência, e conferido contra a RFC 5545 nos testes (`LeitorDeIcs`).
+- Os beans do pacote `conta` ganharam nome explícito: o Spring usa o nome da classe, e `auth` já tinha
+  `ContaController` e `ContaService`.
+- A revisão (#312) achou o subtítulo das contas cortado no app publicado: dois módulos de CSS mexiam no
+  mesmo `white-space`, e no build a ordem dos arquivos muda. O subtítulo ganhou estilo próprio.
+- Falta conferir à mão, num iPhone e num Android, o "Adicionar ao calendário" e os atalhos do ícone.
 
 ### Fora do M9
 
