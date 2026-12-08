@@ -4,6 +4,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apagarPreferencias } from './apagar.ts'
 import {
+  CHAVE_OPCOES_DO_CALENDARIO,
+  lerOpcoesDoCalendario,
+  OPCOES_PADRAO,
+  salvarOpcoesDoCalendario,
+} from './opcoesDoCalendario.ts'
+import {
   CHAVE_VISAO_DAS_CONTAS,
   lerVisaoDasContas,
   salvarVisaoDasContas,
@@ -113,6 +119,7 @@ describe('esconder valores (#195)', () => {
 describe('visão das Contas (#309)', () => {
   it('começa na lista e lembra o calendário', () => {
     expect(lerVisaoDasContas()).toBe('lista')
+    expect(localStorage.getItem(CHAVE_OPCOES_DO_CALENDARIO)).toBeNull()
     salvarVisaoDasContas('calendario')
     expect(localStorage.getItem(CHAVE_VISAO_DAS_CONTAS)).toBe('calendario')
     expect(lerVisaoDasContas()).toBe('calendario')
@@ -121,11 +128,30 @@ describe('visão das Contas (#309)', () => {
   })
 })
 
+describe('opções de "Adicionar ao calendário" (#310)', () => {
+  it('começa no padrão, guarda o que a pessoa escolheu e ignora o que estiver estragado', () => {
+    expect(lerOpcoesDoCalendario()).toEqual(OPCOES_PADRAO)
+
+    const escolhidas = { ...OPCOES_PADRAO, aReceber: false, nome: 'Casa' }
+    salvarOpcoesDoCalendario(escolhidas)
+    expect(lerOpcoesDoCalendario()).toEqual(escolhidas)
+
+    localStorage.setItem(
+      CHAVE_OPCOES_DO_CALENDARIO,
+      JSON.stringify({ aPagar: 'sim', nome: 7 }),
+    )
+    expect(lerOpcoesDoCalendario()).toEqual(OPCOES_PADRAO)
+    localStorage.setItem(CHAVE_OPCOES_DO_CALENDARIO, '{quebrado')
+    expect(lerOpcoesDoCalendario()).toEqual(OPCOES_PADRAO)
+  })
+})
+
 describe('apagar as preferências (#195)', () => {
-  it('apaga o tema, o esconder valores e a visão das Contas, e a tela volta ao tema do sistema', () => {
+  it('apaga o tema, o esconder valores e as escolhas das Contas, e a tela volta ao tema do sistema', () => {
     salvarTema('escuro')
     salvarEsconderValores(true)
     salvarVisaoDasContas('calendario')
+    salvarOpcoesDoCalendario({ ...OPCOES_PADRAO, nome: 'Casa' })
     sistema(false)
 
     apagarPreferencias()
@@ -133,6 +159,7 @@ describe('apagar as preferências (#195)', () => {
     expect(lerTema()).toBe('sistema')
     expect(lerEsconderValores()).toBe(false)
     expect(lerVisaoDasContas()).toBe('lista')
+    expect(localStorage.getItem(CHAVE_OPCOES_DO_CALENDARIO)).toBeNull()
     expect(temaNaTela()).toBe('claro')
   })
 })

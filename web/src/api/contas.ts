@@ -1,4 +1,4 @@
-import { requisicao } from './cliente.ts'
+import { baixarArquivo, requisicao, type ArquivoBaixado } from './cliente.ts'
 import type {
   Conta,
   ContaEnviada,
@@ -73,4 +73,31 @@ export function desfazerPagamento(
     'DELETE',
     `/contas/${encodeURIComponent(contaId)}/pagamentos/${encodeURIComponent(vencimento)}`,
   )
+}
+
+/** O que a pessoa escolhe em "Adicionar ao calendário" (#310). */
+export type OpcoesDoCalendario = {
+  aPagar: boolean
+  aReceber: boolean
+  valorNoTitulo: boolean
+  detalhes: boolean
+  nome: string
+}
+
+/**
+ * O arquivo `.ics` das contas em aberto, para o calendário do aparelho (#304, ADR-0040). Gerado na
+ * hora pelo servidor, com as opções da pessoa.
+ */
+export function baixarCalendario(
+  opcoes: OpcoesDoCalendario,
+): Promise<ArquivoBaixado> {
+  const tipos = [opcoes.aPagar && 'PAGAR', opcoes.aReceber && 'RECEBER']
+    .filter(Boolean)
+    .join(',')
+  return baixarArquivo('/contas/calendario.ics', {
+    tipos,
+    valorNoTitulo: String(opcoes.valorNoTitulo),
+    detalhes: String(opcoes.detalhes),
+    nome: opcoes.nome.trim() || undefined,
+  })
 }

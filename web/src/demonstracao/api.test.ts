@@ -18,6 +18,7 @@ import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
 import {
   atualizarConta,
+  baixarCalendario,
   buscarConta,
   criarConta,
   desfazerPagamento,
@@ -695,6 +696,25 @@ describe('API da demonstração (#162)', () => {
           desfazerPagamento('demonstracao-conta-internet', '2026-11-18'),
         ),
       ).toBe(404)
+    })
+
+    it('gera um .ics de exemplo com as contas escolhidas (#310)', async () => {
+      const arquivo = await baixarCalendario({
+        aPagar: true,
+        aReceber: false,
+        valorNoTitulo: true,
+        detalhes: true,
+        nome: 'Casa; e trabalho',
+      })
+      const texto = await arquivo.conteudo.text()
+
+      expect(arquivo.nome).toBe('guarda-contas.ics')
+      expect(texto).toMatch(/^BEGIN:VCALENDAR\r\n/)
+      expect(texto).toContain('X-WR-CALNAME:Casa\\; e trabalho')
+      expect(texto).toContain('SUMMARY:Pagar Internet · R$ 99\\,90')
+      expect(texto).toContain('DTSTART;VALUE=DATE:20261118')
+      expect(texto).toContain('TRIGGER;RELATED=START:-PT15H')
+      expect(texto).not.toContain('Salário')
     })
 
     it('categoria usada por uma conta não pode ser excluída', async () => {
