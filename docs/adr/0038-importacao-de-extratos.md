@@ -100,3 +100,30 @@ planejamento do M8 (#266) decidiu o desenho com o autor; a implementação vai d
   - Um lançamento importado e depois excluído volta se o mesmo extrato for importado de novo (o
     `id_externo` some com ele). Aceito por enquanto: a revisão mostra o lançamento como novo.
   - A importação precisa de internet.
+
+## Atualização (2026-12-08, #327)
+
+Na prática, a primeira importação vinha quase toda em "Outras despesas": os extratos (OFX e CSV do
+Nubank) não trazem a categoria do banco, e o histórico só achava a descrição igual. A sugestão (item
+18) passa a seguir esta ordem, sempre entre as categorias que a pessoa enxerga e do mesmo tipo:
+
+1. **Histórico exato:** a última categoria usada com a mesma descrição normalizada (como antes).
+2. **Histórico tolerante:** a última usada com a mesma loja, mesmo com códigos, cidade ou "Pix enviado
+   para" diferentes. A chave tira as palavras que o banco põe em volta, as palavras de 1 e 2 letras e
+   fica com as 2 primeiras que sobram (`Textos.chaveTolerante`).
+3. **Palavras-chave:** uma lista no código (`PalavrasChave`) liga palavras comuns às categorias do
+   sistema ("uber" → Transporte, "ifood" → Alimentação fora, "farmacia" → Saúde, "netflix" →
+   Assinaturas). Só palavra inteira, a expressão mais longa ganha ("uber eats" → Alimentação fora) e
+   algumas expressões não indicam nada ("mercado livre", "mercado pago").
+4. **Padrão do tipo:** "Outras despesas" ou "Outras receitas".
+
+- **Por que agora aceitar regras fixas** (a alternativa descartada acima): elas entram só depois do
+  histórico, então nunca passam por cima do que a pessoa já escolheu, e só apontam para categorias do
+  sistema, que existem para todos. O custo de envelhecer é pequeno: uma palavra errada só muda a
+  sugestão, e a pessoa revisa antes de salvar.
+- **Por que a lista fica no código e não no banco:** mudar uma palavra muda o comportamento para
+  todos; assim passa por revisão e testes, sem migration. Um teste confere que toda categoria citada
+  existe no sistema.
+- **Custo aceito do histórico tolerante:** duas lojas diferentes com as mesmas 2 primeiras palavras
+  ("Maria Souza Lima" e "Maria Souza Pereira") se confundem. O histórico exato ainda ganha, e a
+  revisão mostra a sugestão.
