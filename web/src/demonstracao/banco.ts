@@ -14,6 +14,8 @@ export type BancoDaDemonstracao = {
   excluidas: Set<string>
   /** Quando a transação foi criada, para desempatar a ordem da lista (como o `criadoEm` da API). */
   ordemDeCriacao: Map<string, number>
+  /** Os `idExterno` já importados (#278): importar o mesmo lançamento de novo é ignorado. */
+  importados: Set<string>
 }
 
 export const USUARIO_DE_EXEMPLO: Usuario = {
@@ -138,5 +140,6 @@ export function criarBancoDeExemplo(
     transacoes,
     excluidas: new Set(),
     ordemDeCriacao: new Map(transacoes.map((t, i) => [t.id, i])),
+    importados: new Set(),
   }
 }

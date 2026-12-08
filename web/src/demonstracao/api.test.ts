@@ -17,7 +17,7 @@ import {
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarEstatisticas } from '../api/conta.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
-import { fazerPrevia } from '../api/importacao.ts'
+import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
 import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
@@ -419,6 +419,78 @@ describe('API da demonstração (#162)', () => {
     expect(
       previa.lancamentos.some((l) => l.situacao === 'TALVEZ_JA_LANCADO'),
     ).toBe(false)
+  })
+
+  it('salvar a importação cria os lançamentos e ignora os já importados (#278)', async () => {
+    const previa = await fazerPrevia(new File(['x'], 'extrato.ofx'))
+    const [padaria, , , parecida] = previa.lancamentos
+    const antes = banco.transacoes.length
+    const lancamentos = [padaria, parecida].map((linha) => ({
+      valor: linha.valor,
+      data: linha.data,
+      descricao: linha.descricao,
+      categoriaId: linha.categoriaSugerida.id,
+      idExterno: linha.idExterno,
+    }))
+
+    const resultado = await confirmarImportacao(lancamentos)
+
+    expect(resultado.salvos).toBe(2)
+    expect(resultado.ignorados).toBe(0)
+    expect(resultado.despesas + resultado.receitas).toBeCloseTo(
+      padaria.valor + parecida.valor,
+    )
+    expect(banco.transacoes).toHaveLength(antes + 2)
+    expect(
+      banco.transacoes.some(
+        (t) => t.descricao === 'PADARIA PÃO DOURADO' && t.valor === 12.5,
+      ),
+    ).toBe(true)
+
+    // De novo: a padaria (com idExterno) é ignorada e a prévia já a mostra como importada.
+    const deNovo = await confirmarImportacao([lancamentos[0]])
+    expect(deNovo).toEqual({
+      salvos: 0,
+      ignorados: 1,
+      receitas: 0,
+      despesas: 0,
+    })
+    const outraPrevia = await fazerPrevia(new File(['x'], 'extrato.ofx'))
+    expect(outraPrevia.lancamentos[0].situacao).toBe('JA_IMPORTADO')
+  })
+
+  it('salvar a importação com uma receita soma nas receitas; categoria inexistente não salva nada', async () => {
+    const salario = banco.categorias.find((c) => c.tipo === 'RECEITA')!
+    const antes = banco.transacoes.length
+
+    const resultado = await confirmarImportacao([
+      { valor: 100, data: '2026-11-10', categoriaId: salario.id },
+    ])
+    expect(resultado).toEqual({
+      salvos: 1,
+      ignorados: 0,
+      receitas: 100,
+      despesas: 0,
+    })
+
+    expect(
+      await statusDoErro(
+        confirmarImportacao([
+          { valor: 1, data: '2026-11-10', categoriaId: salario.id },
+          { valor: 1, data: '2026-11-10', categoriaId: 'nao-existe' },
+        ]),
+      ),
+    ).toBe(400)
+    expect(banco.transacoes).toHaveLength(antes + 1)
+
+    banco.logado = false
+    expect(
+      await statusDoErro(
+        confirmarImportacao([
+          { valor: 1, data: '2026-11-10', categoriaId: salario.id },
+        ]),
+      ),
+    ).toBe(401)
   })
 
   it('qualquer outro pedido para a API recebe um erro, sem sair do navegador', async () => {

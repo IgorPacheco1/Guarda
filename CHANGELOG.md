@@ -38,7 +38,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   CSV que o servidor não reconhece abre **Indicar as colunas**, com as primeiras linhas do arquivo e um
   palpite de qual coluna é a data, a descrição e o valor, e o sinal da despesa. Sem internet, explica
   que a importação precisa de conexão. Na demonstração, qualquer arquivo vira um extrato de exemplo.
-  A revisão, para escolher o que salvar, chega na #278.
+- **Revisar e salvar** a importação (#278): a lista do extrato com filtros Todos, Novos e Revisar. Os
+  novos já vêm marcados. Os possíveis duplicados vêm desmarcados e com o motivo escrito ("talvez já
+  lançado", com o lançamento parecido, ou "já importado"). Tocar na categoria abre uma folha com as
+  categorias do tipo, e a escolha pode valer para os outros lançamentos com a mesma descrição.
+  "Salvar N lançamentos" leva à conclusão, com quantos foram salvos (e ignorados), as somas e "Ver no
+  Mês". Sair da revisão sem salvar (outra tela, "Trocar o arquivo", fechar a aba) pede confirmação. Na
+  demonstração, salvar cria os lançamentos e importar de novo mostra os mesmos como já importados.
 
 ### Segurança
 - Primeiro upload do app (#275, ADR-0038): até 2 MB e 1.000 lançamentos, tipo conferido pelo conteúdo

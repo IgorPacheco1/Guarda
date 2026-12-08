@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import type {
+  ConfirmacaoDaImportacao,
   LinhaDaPrevia,
   PerfilEditado,
   PreviaDaImportacao,
@@ -191,6 +192,43 @@ export function respostasDaDemonstracao(
       const naoLogado = exigirLogin()
       if (naoLogado) return naoLogado
       return HttpResponse.json(previaDeExemplo(banco))
+    }),
+    // Confirmar a importação (#278): salva tudo ou nada, como a API. Um lançamento já importado
+    // (mesmo idExterno) é ignorado sem erro.
+    http.post(`${API}/importacoes`, async ({ request }) => {
+      const naoLogado = exigirLogin()
+      if (naoLogado) return naoLogado
+      const { lancamentos } = (await request.json()) as ConfirmacaoDaImportacao
+      if (lancamentos.some((l) => !categoria(l.categoriaId))) {
+        return categoriaInvalida()
+      }
+      const resultado = { salvos: 0, ignorados: 0, receitas: 0, despesas: 0 }
+      for (const lancamento of lancamentos) {
+        if (
+          lancamento.idExterno &&
+          banco.importados.has(lancamento.idExterno)
+        ) {
+          resultado.ignorados++
+          continue
+        }
+        if (lancamento.idExterno) banco.importados.add(lancamento.idExterno)
+        const escolhida = categoria(lancamento.categoriaId)!
+        const id = crypto.randomUUID()
+        banco.transacoes.push({
+          id,
+          valor: lancamento.valor,
+          data: lancamento.data,
+          descricao: lancamento.descricao?.trim() || null,
+          categoria: resumoDaCategoria(escolhida),
+        })
+        banco.ordemDeCriacao.set(id, banco.ordemDeCriacao.size)
+        resultado.salvos++
+        if (escolhida.tipo === 'RECEITA') resultado.receitas += lancamento.valor
+        else resultado.despesas += lancamento.valor
+      }
+      resultado.receitas = Math.round(resultado.receitas * 100) / 100
+      resultado.despesas = Math.round(resultado.despesas * 100) / 100
+      return HttpResponse.json(resultado, { status: 201 })
     }),
     // Perfil (#193): muda nome e/ou avatar; o que não vier fica como está.
     http.patch(`${API}/eu/perfil`, async ({ request }) => {
@@ -500,6 +538,18 @@ function idExternoDeExemplo(numero: number): string {
   return numero.toString(16).padStart(64, '0')
 }
 
+/** Novo, ou já importado se a pessoa já salvou este lançamento na demonstração (#278). */
+function situacaoDeExemplo(
+  banco: BancoDaDemonstracao,
+  numero: number,
+): Pick<LinhaDaPrevia, 'situacao' | 'idExterno'> {
+  const idExterno = idExternoDeExemplo(numero)
+  return {
+    situacao: banco.importados.has(idExterno) ? 'JA_IMPORTADO' : 'NOVO',
+    idExterno,
+  }
+}
+
 /** "2026-11-18" menos alguns dias, no mesmo formato. */
 function diasAtras(dias: number): string {
   const dia = dataLocal(hoje())
@@ -523,8 +573,7 @@ export function previaDeExemplo(
       valor: 12.5,
       tipo: 'DESPESA',
       categoriaSugerida: categoria('Alimentação fora'),
-      situacao: 'NOVO',
-      idExterno: idExternoDeExemplo(1),
+      ...situacaoDeExemplo(banco, 1),
     },
     {
       data: diasAtras(2),
@@ -532,8 +581,7 @@ export function previaDeExemplo(
       valor: 42.9,
       tipo: 'DESPESA',
       categoriaSugerida: categoria('Alimentação fora'),
-      situacao: 'NOVO',
-      idExterno: idExternoDeExemplo(2),
+      ...situacaoDeExemplo(banco, 2),
     },
     {
       data: diasAtras(3),
@@ -541,8 +589,7 @@ export function previaDeExemplo(
       valor: 18.4,
       tipo: 'DESPESA',
       categoriaSugerida: categoria('Transporte'),
-      situacao: 'NOVO',
-      idExterno: idExternoDeExemplo(3),
+      ...situacaoDeExemplo(banco, 3),
     },
     {
       data: diasAtras(10),
