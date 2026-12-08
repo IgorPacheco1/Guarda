@@ -1,19 +1,14 @@
-import { CircleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
 import { Aviso } from '../componentes/Aviso.tsx'
-import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { MENSAGEM_SEM_CONEXAO } from '../contas/conexao.ts'
 import contas from '../contas/Contas.module.css'
 import { FolhaDoVencimento } from '../contas/FolhaDoVencimento.tsx'
+import { LinhaComPagar } from '../contas/LinhaComPagar.tsx'
 import { useAvisoDoPagamento } from '../contas/useAvisoDoPagamento.ts'
 import { useVencimentos } from '../contas/useVencimentos.ts'
-import {
-  contasDoMes,
-  proximoEmAberto,
-  situacaoEmTexto,
-} from '../contas/vencimentos.ts'
+import { contasDoMes, proximoEmAberto } from '../contas/vencimentos.ts'
 import {
   formatarMes,
   hoje as calcularHoje,
@@ -21,7 +16,6 @@ import {
   type Mes,
 } from '../formatacao/datas.ts'
 import styles from './Mes.module.css'
-import { Valor } from './Valor.tsx'
 
 /** Quantas contas o cartão mostra; o resto fica no "Ver todas". */
 const NO_CARTAO = 3
@@ -100,7 +94,7 @@ export function ProximasContas({ mes, aoMudar }: Props) {
       <ul className={contas.listaDoCartao}>
         {mostradas.map((vencimento, indice) => (
           <li key={`${vencimento.contaId}-${vencimento.vencimento}`}>
-            <LinhaDoCartao
+            <LinhaComPagar
               vencimento={vencimento}
               hoje={hoje}
               destaque={indice === 0 && vencimento.situacao === 'ATRASADA'}
@@ -136,66 +130,5 @@ export function ProximasContas({ mes, aoMudar }: Props) {
       )}
       {avisoNaTela}
     </section>
-  )
-}
-
-function LinhaDoCartao({
-  vencimento,
-  hoje,
-  destaque,
-  aoPagar,
-}: {
-  vencimento: Vencimento
-  hoje: string
-  destaque: boolean
-  aoPagar: () => void
-}) {
-  const { categoria } = vencimento
-  const receita = categoria.tipo === 'RECEITA'
-  const { texto, atrasada } = situacaoEmTexto(vencimento, hoje)
-  const acao = receita ? 'Receber' : 'Pagar'
-
-  return (
-    <div className={contas.linhaDoCartao}>
-      <IconeDaCategoria icone={categoria.icone} cor={categoria.cor} />
-      <div className={styles.textos}>
-        <span className={styles.categoria}>{vencimento.descricao}</span>
-        <span
-          className={
-            atrasada
-              ? `${contas.situacao} ${contas.situacaoAtrasada}`
-              : vencimento.vencimento === hoje
-                ? `${contas.situacao} ${contas.situacaoHoje}`
-                : contas.situacao
-          }
-        >
-          {atrasada && <CircleAlert size={14} aria-hidden="true" />}
-          {texto}
-        </span>
-      </div>
-      {/* Valor e botão um embaixo do outro: no celular estreito sobra espaço para o nome. */}
-      <div className={contas.direitaDoCartao}>
-        <span
-          className={
-            receita ? `${styles.valor} ${styles.receita}` : styles.valor
-          }
-        >
-          <Valor valor={vencimento.valor} tipo={categoria.tipo} />
-        </span>
-        {vencimento.situacao !== 'PAGA' && (
-          <button
-            type="button"
-            // O nome inclui a conta ("Pagar Aluguel"): com várias, "Pagar" sozinho não diz qual.
-            aria-label={`${acao} ${vencimento.descricao}`}
-            className={
-              destaque ? contas.pagarComDestaque : contas.pagarDoCartao
-            }
-            onClick={aoPagar}
-          >
-            {acao}
-          </button>
-        )}
-      </div>
-    </div>
   )
 }
