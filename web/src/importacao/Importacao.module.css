@@ -196,3 +196,307 @@
   color: var(--cor-texto-secundario);
   font-size: var(--texto-pequeno);
 }
+
+/* Revisão (#278). */
+.revisao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+/* Três filtros em vez dos dois do alternador das categorias. */
+.filtros {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.filtros button {
+  font-size: var(--texto-medio);
+}
+
+.listaDaRevisao {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+/*
+ * Uma linha: caixa de marcar, descrição e data, valor; embaixo, a categoria (e o motivo, se for
+ * um possível duplicado). Em telas estreitas a categoria desce, para a descrição ter espaço.
+ */
+.linhaDaRevisao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'marcar texto valor'
+    '. categoria categoria'
+    '. motivo motivo';
+  gap: var(--espaco-1) var(--espaco-3);
+  align-items: center;
+  padding: var(--espaco-3) var(--espaco-4);
+}
+
+.linhaDaRevisao + .linhaDaRevisao {
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* Desmarcado fica mais apagado: a pessoa vê de longe o que não vai ser salvo. */
+.linhaDaRevisao:not([data-marcado]) .textoDaLinha,
+.linhaDaRevisao:not([data-marcado]) .valorDaLinha {
+  opacity: 0.55;
+}
+
+.marcar {
+  grid-area: marcar;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--cor-destaque);
+  cursor: pointer;
+}
+
+.textoDaLinha {
+  display: flex;
+  grid-area: texto;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.descricaoDaLinha {
+  overflow: hidden;
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-forte);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dataDaLinha {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+}
+
+.valorDaLinha {
+  grid-area: valor;
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.receita {
+  color: var(--cor-receita);
+}
+
+/* A categoria é um botão com cara de etiqueta: toque abre a folha para trocar. */
+.categoriaDaLinha {
+  display: inline-flex;
+  grid-area: categoria;
+  justify-self: start;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  max-width: 100%;
+  padding: 0 var(--espaco-3) 0 var(--espaco-1);
+  border: var(--espessura-borda-campo) solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.categoriaDaLinha span:not([aria-hidden]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoriaDaLinha svg:last-child {
+  flex-shrink: 0;
+  color: var(--cor-texto-secundario);
+}
+
+.motivo {
+  display: flex;
+  grid-area: motivo;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  line-height: 1.4;
+}
+
+.motivo svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--cor-destaque);
+}
+
+.semItens {
+  margin: 0;
+  padding: var(--espaco-5) var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-medio);
+  text-align: center;
+}
+
+/* O botão de salvar fica no pé da tela (acima da navegação do celular) enquanto a lista rola. */
+.barraDeSalvar {
+  position: sticky;
+  bottom: calc(var(--altura-navegacao, 0px) + var(--espaco-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.dicaDeSalvar {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  text-align: center;
+}
+
+/* Folha de categoria da importação. */
+.usarNosIguais {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.usarNosIguais input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--cor-destaque);
+}
+
+.listaDeCategorias {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opcaoDeCategoria {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: var(--espaco-2);
+  border: var(--espessura-borda-campo) solid var(--cor-borda);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A escolhida: borda forte, além da cor (quem não distingue cores também vê). */
+.opcaoDeCategoria[aria-pressed='true'] {
+  border-width: 2px;
+  border-color: var(--cor-texto);
+}
+
+/* Conclusão. */
+.conclusao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-5) var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+  text-align: center;
+}
+
+.iconeDaConclusao {
+  display: inline-flex;
+  color: var(--cor-receita);
+}
+
+.tituloDaConclusao {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.legendaDaConclusao {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.somas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.somas div {
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.somas dt {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+.somas dd {
+  margin: 0;
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.acoesDaConclusao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+/* "Ver no Mês" é um link com a cara do botão principal. */
+.linkComoBotao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.conclusao:focus {
+  outline: none;
+}
+
+.conclusao:focus-visible {
+  outline: 3px solid var(--cor-foco);
+  outline-offset: 2px;
+}
