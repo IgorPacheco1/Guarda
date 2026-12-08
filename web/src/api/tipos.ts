@@ -73,6 +73,8 @@ export type Vencimento = Omit<Esquemas['VencimentoResponse'], 'pagamento'> & {
   pagamento: PagamentoDoVencimento | null
 }
 export type SituacaoDoVencimento = Vencimento['situacao']
+/** O que se manda para pagar ou receber um vencimento (#303): valor e data de verdade. */
+export type PagamentoEnviado = Esquemas['PagarContaRequest']
 
 export type Problema = Esquemas['Problema']
 export type ErroDeCampo = Esquemas['ErroDeCampo']

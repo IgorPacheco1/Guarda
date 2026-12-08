@@ -1,5 +1,12 @@
 import { requisicao } from './cliente.ts'
-import type { Conta, ContaEnviada, Periodo, Vencimento } from './tipos.ts'
+import type {
+  Conta,
+  ContaEnviada,
+  PagamentoEnviado,
+  Periodo,
+  Transacao,
+  Vencimento,
+} from './tipos.ts'
 
 /**
  * Contas a pagar e a receber (#305, ADR-0039). Tudo aqui fala direto com o servidor: sem
@@ -38,4 +45,32 @@ export function excluirConta(id: string): Promise<void> {
  */
 export function listarVencimentos({ de, ate }: Periodo): Promise<Vencimento[]> {
   return requisicao('GET', '/contas/vencimentos', { parametros: { de, ate } })
+}
+
+/**
+ * Paga ou recebe um vencimento (#303): cria o lançamento no Mês e devolve ele. Vencimento já pago
+ * dá 409; data que não é vencimento da conta, 400.
+ */
+export function pagarConta(
+  contaId: string,
+  pagamento: PagamentoEnviado,
+): Promise<Transacao> {
+  return requisicao(
+    'POST',
+    `/contas/${encodeURIComponent(contaId)}/pagamentos`,
+    {
+      corpo: pagamento,
+    },
+  )
+}
+
+/** Desfaz o pagamento: apaga o lançamento, e o vencimento volta a ficar em aberto. */
+export function desfazerPagamento(
+  contaId: string,
+  vencimento: string,
+): Promise<void> {
+  return requisicao(
+    'DELETE',
+    `/contas/${encodeURIComponent(contaId)}/pagamentos/${encodeURIComponent(vencimento)}`,
+  )
 }
