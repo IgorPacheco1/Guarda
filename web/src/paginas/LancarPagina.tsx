@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
 import type { TipoCategoria } from '../api/tipos.ts'
 import { excluirTransacao } from '../api/transacoes.ts'
@@ -22,6 +23,7 @@ import { DetalhesDoLancamento } from '../lancamento/DetalhesDoLancamento.tsx'
 import { GradeDeCategorias } from '../lancamento/GradeDeCategorias.tsx'
 import { gerarId } from '../lancamento/id.ts'
 import styles from '../lancamento/Lancamento.module.css'
+import { tipoPedido } from '../lancamento/tipoPedido.ts'
 import { useTecladoFisico } from '../lancamento/useTecladoFisico.ts'
 import { VisorDoValor } from '../lancamento/VisorDoValor.tsx'
 import {
@@ -36,7 +38,8 @@ import {
 
 /**
  * Tela de lançamento rápido (#28), no jeito de uma calculadora (#187): digita o valor com o
- * teclado do celular (#216), toca na categoria e no botão. O tipo começa em Despesa e a data em Hoje. Depois de
+ * teclado do celular (#216), toca na categoria e no botão. O tipo começa em Despesa (ou no que o
+ * endereço pedir, `?tipo=receita`, #311) e a data em Hoje. Depois de
  * lançar, uma confirmação mostra o que foi feito, com "Lançar outra" e "Desfazer".
  */
 export function LancarPagina() {
@@ -49,9 +52,20 @@ export function LancarPagina() {
   const formulario = useRef<HTMLFormElement>(null)
   const visor = useRef<HTMLInputElement>(null)
 
-  const [tipo, setTipo] = useState<TipoCategoria>('DESPESA')
+  // Os atalhos do ícone do app abrem o Lançar já no tipo (#311): /?tipo=receita.
+  const pedido = tipoPedido(useSearchParams()[0].get('tipo'))
+  const [tipo, setTipo] = useState<TipoCategoria>(pedido ?? 'DESPESA')
   const [digitos, setDigitos] = useState('')
   const [categoriaId, setCategoriaId] = useState<string | null>(null)
+  // Atalho tocado com o app já aberto no Lançar: o endereço muda, e o tipo acompanha.
+  const [pedidoAtendido, setPedidoAtendido] = useState(pedido)
+  if (pedido !== pedidoAtendido) {
+    setPedidoAtendido(pedido)
+    if (pedido) {
+      setTipo(pedido)
+      setCategoriaId(null)
+    }
+  }
   const [data, setData] = useState(() => calcularHoje())
   const [descricao, setDescricao] = useState('')
   /**
