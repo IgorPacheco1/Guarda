@@ -6,6 +6,20 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/** Um atalho do ícone do app (#311), com os ícones de `public/atalho-<nome>-<tamanho>.png`. */
+function atalho(name: string, short_name: string, url: string, icone: string) {
+  return {
+    name,
+    short_name,
+    url,
+    icons: [96, 192].map((tamanho) => ({
+      src: `atalho-${icone}-${tamanho}x${tamanho}.png`,
+      sizes: `${tamanho}x${tamanho}`,
+      type: 'image/png',
+    })),
+  }
+}
+
 /**
  * Só no build da demonstração (#162): coloca no resultado o service worker do MSW (direto do
  * pacote, sempre na versão instalada) e um 404.html igual ao index.html. O GitHub Pages não
@@ -120,6 +134,13 @@ export default defineConfig(({ mode }) => {
               type: 'image/png',
               purpose: 'maskable',
             },
+          ],
+          // Tocar e segurar o ícone do app instalado (#311): os três atalhos pedidos no M9. Os
+          // ícones têm 96x96 (o tamanho que o Android pede) e 192x192 (telas de alta densidade).
+          shortcuts: [
+            atalho('Lançar despesa', 'Despesa', '/?tipo=despesa', 'despesa'),
+            atalho('Lançar receita', 'Receita', '/?tipo=receita', 'receita'),
+            atalho('Contas', 'Contas', '/contas', 'contas'),
           ],
         },
         injectManifest: {
