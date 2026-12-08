@@ -480,6 +480,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contas/calendario.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendário das contas (.ics)
+         * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as parceladas, só com as parcelas que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na hora e não guardado no servidor.
+         */
+        get: operations["calendario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -2953,6 +2973,56 @@ export interface operations {
                 };
             };
             /** @description Período inválido: faltando uma das datas, `de` depois de `ate`, mais de 2 anos ou data em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    calendario: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Quais contas entram. Sem o parâmetro, as duas.
+                 * @example PAGAR,RECEBER
+                 */
+                tipos?: ("PAGAR" | "RECEBER")[];
+                /** @description Valor no título ("Pagar Internet · R$ 99,90"). `false` tira o valor, porque a agenda costuma aparecer na tela bloqueada. */
+                valorNoTitulo?: boolean;
+                /** @description Categoria e parcelas na descrição do evento. */
+                detalhes?: boolean;
+                /** @description Nome do calendário, até 60 caracteres. Sem ele (ou em branco): "Guardá — Contas". */
+                nome?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O arquivo `.ics`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description Opção inválida: tipo desconhecido ou nome com mais de 60 caracteres (`nome`). */
             400: {
                 headers: {
                     [name: string]: unknown;

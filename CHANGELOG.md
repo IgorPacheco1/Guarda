@@ -27,6 +27,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   exportação como qualquer outro. Data que não é vencimento da conta dá `400`; vencimento já pago, `409`.
 - Desfazer o pagamento (#303): `DELETE /api/v1/contas/{id}/pagamentos/{vencimento}` apaga o pagamento e o
   lançamento juntos, e o vencimento volta a ficar em aberto.
+- Calendário das contas em `.ics` (#304, ADR-0040): `GET /api/v1/contas/calendario.ics` gera, na hora, um
+  evento de dia inteiro por conta em aberto, a partir do próximo vencimento, com a repetição (as parceladas
+  só com as parcelas que faltam; dia 31 cai no último dia dos meses curtos, como no app), os vencimentos já
+  pagos adiantado de fora e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta, para adicionar de novo
+  atualizar em vez de duplicar. Opções: quais contas (`tipos=PAGAR,RECEBER`), valor no título
+  (`valorNoTitulo`), categoria e parcelas na descrição (`detalhes`) e o nome do calendário (`nome`, até 60
+  caracteres; padrão "Guardá — Contas"). Sem dependência nova.
 
 ### Alterado
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem
