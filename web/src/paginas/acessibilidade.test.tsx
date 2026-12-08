@@ -392,9 +392,13 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
-  it('Nova conta, parcelada e com os erros dos campos (#305)', async () => {
+  it('Nova conta, parcelada e com os erros dos campos e do boleto (#305, #306)', async () => {
     const { usuario } = renderizarApp('/contas/nova')
     await screen.findByRole('button', { name: 'Mercado' })
+    await usuario.type(
+      screen.getByLabelText('Tem o boleto? Cole o código (opcional)'),
+      '123',
+    )
     await usuario.click(screen.getByRole('radio', { name: 'Parcelada' }))
     await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
 

@@ -130,3 +130,41 @@
   font-size: var(--texto-pequeno);
   font-weight: var(--peso-forte);
 }
+
+/* ---- Código do boleto (#306) ---- */
+
+/* Tracejado: é um atalho opcional, e não mais um campo obrigatório do formulário. */
+.boleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  border: var(--espessura-borda-campo) dashed var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+}
+
+.linhaDoBoleto {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
+.campoDoBoleto {
+  flex: 1;
+  min-width: 0;
+}
+
+.dicaDoBoleto {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+/* "Colar": da mesma altura do campo, com o ícone ao lado do texto. */
+.botaoColar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--espaco-2);
+}
