@@ -2,26 +2,39 @@ import '@testing-library/jest-dom/vitest'
 // IndexedDB falso (o jsdom não tem um): a fila do lançamento offline usa o IndexedDB (#100).
 import 'fake-indexeddb/auto'
 import { cleanup } from '@testing-library/react'
-import { enviarFormularioComoNoNavegador } from './formulario.ts'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { apagarBancoDosTestes } from '../fila/banco.ts'
 import { sessaoPadrao } from './dados.ts'
+import { enviarFormularioComoNoNavegador } from './formulario.ts'
+import {
+  contarPedidos,
+  esperarPedidosTerminarem,
+} from './pedidosEmAndamento.ts'
 import { servidor } from './servidor.ts'
 
 // Liga o servidor falso antes dos testes. Pedido sem resposta combinada vira erro: assim um
 // teste nunca chama uma API de verdade sem querer.
-let desfazerFetch: () => void
+let desfazerFormulario: () => void
+let desfazerContagem: () => void
 beforeAll(() => {
   servidor.listen({ onUnhandledFrame: 'error' })
   // Depois do servidor falso, para o formulário chegar nele já montado (ver formulario.ts).
-  desfazerFetch = enviarFormularioComoNoNavegador()
+  desfazerFormulario = enviarFormularioComoNoNavegador()
+  // Por fora de tudo: conta cada pedido que a tela faz (ver pedidosEmAndamento.ts).
+  desfazerContagem = contarPedidos()
 })
 // Quem está logado e o token CSRF respondem em todo teste; o teste pode combinar outra resposta por cima.
 beforeEach(() => servidor.use(...sessaoPadrao()))
-// Desfaz as respostas combinadas em cada teste, para um não interferir no outro.
-afterEach(() => servidor.resetHandlers())
+// Desfaz as respostas combinadas em cada teste, para um não interferir no outro. Antes, espera os
+// pedidos que o teste deixou a caminho, para nenhum cair nas respostas do teste seguinte.
+// (Os afterEach rodam do último para o primeiro: este roda depois do cleanup().)
+afterEach(async () => {
+  await esperarPedidosTerminarem()
+  servidor.resetHandlers()
+})
 afterAll(() => {
-  desfazerFetch()
+  desfazerContagem()
+  desfazerFormulario()
   servidor.close()
 })
 // Apaga da tela falsa o que o teste anterior desenhou, para cada teste começar do zero.
