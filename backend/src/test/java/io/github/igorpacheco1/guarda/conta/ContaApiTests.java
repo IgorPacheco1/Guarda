@@ -224,7 +224,7 @@ class ContaApiTests {
 
     // ---------------------------------------------------------------- apoio
 
-    /** Grava um pagamento direto no banco (a API de pagar chega na #303). Devolve o lançamento. */
+    /** Grava um pagamento direto no banco (a API de pagar tem os testes dela, #303). Devolve o lançamento. */
     private UUID pagar(UUID conta, String vencimento) {
         entityManager.flush();
         PessoaNoBanco.definir(jdbc, UsuarioDeTeste.ID);

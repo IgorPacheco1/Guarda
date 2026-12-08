@@ -21,6 +21,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   vencimentos de todas as contas, com a situação (`ATRASADA`, `EM_ABERTO` ou `PAGA`, com o lançamento
   gerado) e a parcela ("3 de 10"). As atrasadas de antes do período, até 1 ano atrás, também vêm. Dia 31
   cai no último dia dos meses curtos; 29/02 cai em 28/02 nos anos que não são bissextos.
+- Pagar ou receber uma conta (#303): `POST /api/v1/contas/{id}/pagamentos` com o vencimento, o valor e a
+  data (os dois podem ser diferentes do previsto) cria, numa transação só, o lançamento (com a categoria e a
+  descrição da conta) e o pagamento, e devolve o lançamento. Ele aparece no Mês, na Busca, no PDF e na
+  exportação como qualquer outro. Data que não é vencimento da conta dá `400`; vencimento já pago, `409`.
+- Desfazer o pagamento (#303): `DELETE /api/v1/contas/{id}/pagamentos/{vencimento}` apaga o pagamento e o
+  lançamento juntos, e o vencimento volta a ficar em aberto.
 
 ### Alterado
 - Uma categoria com contas também não pode ser excluída (#302): o `409` agora diz "A categoria tem

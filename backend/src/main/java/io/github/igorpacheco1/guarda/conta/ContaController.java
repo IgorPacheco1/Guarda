@@ -2,7 +2,9 @@ package io.github.igorpacheco1.guarda.conta;
 
 import io.github.igorpacheco1.guarda.conta.dto.ContaRequest;
 import io.github.igorpacheco1.guarda.conta.dto.ContaResponse;
+import io.github.igorpacheco1.guarda.conta.dto.PagarContaRequest;
 import io.github.igorpacheco1.guarda.conta.dto.VencimentoResponse;
+import io.github.igorpacheco1.guarda.transacao.dto.TransacaoResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -29,7 +31,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Endpoints HTTP das contas a pagar e a receber (#302, ADR-0039). As regras ficam no {@link ContaService}. */
+/**
+ * Endpoints HTTP das contas a pagar e a receber (#302, ADR-0039). As regras ficam no
+ * {@link ContaService} (cadastro e vencimentos) e no {@link PagamentoDeContaService} (pagar e desfazer, #303).
+ */
 @Tag(name = "Contas", description = "Contas a pagar e a receber, com ou sem repetição. Pagar ou receber "
         + "vem do tipo da categoria. Os vencimentos são calculados pela regra.")
 // Nome explícito: auth.ContaController (a conta do usuário) já ocupa o nome padrão "contaController".
@@ -39,6 +44,7 @@ import java.util.UUID;
 public class ContaController {
 
     private final ContaService service;
+    private final PagamentoDeContaService pagamentos;
 
     @Operation(summary = "Lista as contas", description = "Da que vence primeiro para a última.")
     @ApiResponse(responseCode = "200", description = "As contas da pessoa.")
@@ -109,5 +115,40 @@ public class ContaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable UUID id) {
         service.excluir(id);
+    }
+
+    @Operation(summary = "Paga ou recebe um vencimento",
+            description = "Cria, numa transação só, o lançamento (com a categoria e a descrição da conta, e o valor "
+                    + "e a data enviados, que podem ser diferentes do previsto) e o pagamento do vencimento. O "
+                    + "lançamento aparece no Mês, na Busca, no PDF e na exportação como qualquer outro.")
+    @ApiResponse(responseCode = "201", description = "Pago. Devolve o lançamento criado; o cabeçalho `Location` "
+            + "aponta para ele.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`): data que não é vencimento da "
+            + "conta (`vencimento`), valor ou data do lançamento (`valor`, `data`), ou id em formato inválido.")
+    @ApiResponse(responseCode = "404", description = "Conta não encontrada.")
+    @ApiResponse(responseCode = "409", description = "O vencimento já foi pago.")
+    @PostMapping("/{id}/pagamentos")
+    public ResponseEntity<TransacaoResponse> pagar(@PathVariable UUID id, @Valid @RequestBody PagarContaRequest request) {
+        TransacaoResponse lancamento = pagamentos.pagar(id, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/transacoes/{id}")
+                .buildAndExpand(lancamento.id())
+                .toUri();
+        return ResponseEntity.created(location).body(lancamento);
+    }
+
+    @Operation(summary = "Desfaz o pagamento de um vencimento",
+            description = "Apaga o pagamento e o lançamento que ele gerou, numa transação só. O vencimento volta a "
+                    + "ficar em aberto (ou atrasado).")
+    @ApiResponse(responseCode = "204", description = "Desfeito.")
+    @ApiResponse(responseCode = "400", description = "Id ou data em formato inválido.")
+    @ApiResponse(responseCode = "404", description = "Conta não encontrada, ou o vencimento não está pago.")
+    @DeleteMapping("/{id}/pagamentos/{vencimento}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void desfazerPagamento(
+            @PathVariable UUID id,
+            @Parameter(description = "O vencimento pago (AAAA-MM-DD).", example = "2026-12-10")
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate vencimento) {
+        pagamentos.desfazer(id, vencimento);
     }
 }

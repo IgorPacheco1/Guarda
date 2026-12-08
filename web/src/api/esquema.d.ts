@@ -192,6 +192,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contas/{id}/pagamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paga ou recebe um vencimento
+         * @description Cria, numa transação só, o lançamento (com a categoria e a descrição da conta, e o valor e a data enviados, que podem ser diferentes do previsto) e o pagamento do vencimento. O lançamento aparece no Mês, na Busca, no PDF e na exportação como qualquer outro.
+         */
+        post: operations["pagar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categorias": {
         parameters: {
             query?: never;
@@ -475,6 +495,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contas/{id}/pagamentos/{vencimento}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Desfaz o pagamento de um vencimento
+         * @description Apaga o pagamento e o lançamento que ele gerou, numa transação só. O vencimento volta a ficar em aberto (ou atrasado).
+         */
+        delete: operations["desfazerPagamento"];
         options?: never;
         head?: never;
         patch?: never;
@@ -844,6 +884,25 @@ export interface components {
             ate: string;
             /** @description Os lançamentos, na ordem do extrato. */
             lancamentos: components["schemas"]["LinhaDaPreviaResponse"][];
+        };
+        PagarContaRequest: {
+            /**
+             * Format: date
+             * @description O vencimento que está sendo pago (AAAA-MM-DD), como `GET /contas/vencimentos` devolve.
+             * @example 2026-12-10
+             */
+            vencimento: string;
+            /**
+             * @description O valor pago ou recebido, sempre positivo, com até 2 casas decimais.
+             * @example 99.9
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description O dia em que foi pago ou recebido (AAAA-MM-DD). É a data do lançamento.
+             * @example 2026-12-08
+             */
+            data: string;
         };
         CriarCategoriaRequest: {
             /**
@@ -2081,6 +2140,68 @@ export interface operations {
             };
         };
     };
+    pagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagarContaRequest"];
+            };
+        };
+        responses: {
+            /** @description Pago. Devolve o lançamento criado; o cabeçalho `Location` aponta para ele. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransacaoResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`): data que não é vencimento da conta (`vencimento`), valor ou data do lançamento (`valor`, `data`), ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O vencimento já foi pago. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listar_2: {
         parameters: {
             query?: {
@@ -2867,6 +2988,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CsrfResponse"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desfazerPagamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /**
+                 * @description O vencimento pago (AAAA-MM-DD).
+                 * @example 2026-12-10
+                 */
+                vencimento: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desfeito. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id ou data em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Conta não encontrada, ou o vencimento não está pago. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
