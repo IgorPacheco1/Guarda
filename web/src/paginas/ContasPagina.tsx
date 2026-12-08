@@ -1,11 +1,15 @@
 import { ChevronLeft, CircleCheck, Plus, ReceiptText } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { desfazerPagamento } from '../api/contas.ts'
 import type { Vencimento } from '../api/tipos.ts'
+import { Aviso, type DadosDoAviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { TelaVazia } from '../componentes/TelaVazia.tsx'
+import { mensagemDoErro } from '../contas/conexao.ts'
 import styles from '../contas/Contas.module.css'
+import { FolhaDoVencimento } from '../contas/FolhaDoVencimento.tsx'
 import { useVencimentos } from '../contas/useVencimentos.ts'
 import {
   contasConcluidas,
@@ -34,15 +38,49 @@ type EstadoRecebido = { voltarPara?: string } | null
  * Contas a pagar e a receber (#305, ADR-0039), no modo Lista dos protótipos: quanto falta pagar e
  * receber até o fim do mês, e as contas em aberto agrupadas em Atrasadas, Esta semana e Mais
  * adiante (cada conta no seu próximo vencimento). "Concluídas" mostra o que foi pago desde o mês
- * passado. Tocar numa conta abre a edição.
+ * passado. Tocar numa conta abre a folha de pagar ou receber, com "Editar conta" (#307).
  */
 export function ContasPagina() {
   const voltarPara =
     (useLocation().state as EstadoRecebido)?.voltarPara ?? '/conta'
   const hoje = calcularHoje()
   const periodo = useMemo(() => periodoDaTela(hoje), [hoje])
-  const { estado, tentarDeNovo } = useVencimentos(periodo)
+  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
   const [filtro, setFiltro] = useState<Filtro>('emAberto')
+  const [aberto, setAberto] = useState<Vencimento | null>(null)
+  const [aviso, setAviso] = useState<DadosDoAviso | null>(null)
+  const fecharAviso = useCallback(() => setAviso(null), [])
+
+  /** "Desfazer" do aviso, logo depois de pagar: apaga o lançamento que acabou de ser criado. */
+  async function desfazerLogoDepois(vencimento: Vencimento) {
+    setAviso(null)
+    try {
+      await desfazerPagamento(vencimento.contaId, vencimento.vencimento)
+      setAviso({ mensagem: 'Pagamento desfeito.' })
+    } catch (erro) {
+      setAviso({ mensagem: mensagemDoErro(erro) })
+    }
+    recarregar()
+  }
+
+  function pagou(vencimento: Vencimento) {
+    setAberto(null)
+    const receita = vencimento.categoria.tipo === 'RECEITA'
+    setAviso({
+      mensagem: `${receita ? 'Recebido' : 'Pago'}: ${vencimento.descricao}.`,
+      acao: {
+        rotulo: 'Desfazer',
+        aoClicar: () => void desfazerLogoDepois(vencimento),
+      },
+    })
+    recarregar()
+  }
+
+  function desfez() {
+    setAberto(null)
+    setAviso({ mensagem: 'Pagamento desfeito.' })
+    recarregar()
+  }
 
   return (
     <>
@@ -81,8 +119,22 @@ export function ContasPagina() {
           hoje={hoje}
           filtro={filtro}
           aoFiltrar={setFiltro}
+          aoAbrir={setAberto}
         />
       )}
+
+      {aberto && estado.situacao === 'pronto' && (
+        <FolhaDoVencimento
+          vencimento={aberto}
+          proximo={proximoEmAberto(estado.vencimentos, aberto)}
+          hoje={hoje}
+          aoPagar={() => pagou(aberto)}
+          aoDesfazer={desfez}
+          aoDesatualizar={recarregar}
+          aoFechar={() => setAberto(null)}
+        />
+      )}
+      {aviso && <Aviso {...aviso} aoFechar={fecharAviso} />}
     </>
   )
 }
@@ -92,11 +144,13 @@ function ListaDasContas({
   hoje,
   filtro,
   aoFiltrar,
+  aoAbrir,
 }: {
   vencimentos: Vencimento[]
   hoje: string
   filtro: Filtro
   aoFiltrar: (filtro: Filtro) => void
+  aoAbrir: (vencimento: Vencimento) => void
 }) {
   const fimDoMes = periodoDoMes(hoje.slice(0, 7)).ate
   const { aPagar, aReceber } = totaisAte(vencimentos, fimDoMes)
@@ -169,16 +223,19 @@ function ListaDasContas({
               classeDoTitulo={styles.atrasadas}
               vencimentos={emAberto.atrasadas}
               hoje={hoje}
+              aoAbrir={aoAbrir}
             />
             <Grupo
               titulo="Esta semana"
               vencimentos={emAberto.estaSemana}
               hoje={hoje}
+              aoAbrir={aoAbrir}
             />
             <Grupo
               titulo="Mais adiante"
               vencimentos={emAberto.maisAdiante}
               hoje={hoje}
+              aoAbrir={aoAbrir}
             />
           </div>
         ))}
@@ -205,6 +262,7 @@ function ListaDasContas({
               titulo="Pagas e recebidas"
               vencimentos={concluidas}
               hoje={hoje}
+              aoAbrir={aoAbrir}
               concluidas
             />
           </div>
@@ -218,12 +276,14 @@ function Grupo({
   classeDoTitulo,
   vencimentos,
   hoje,
+  aoAbrir,
   concluidas = false,
 }: {
   titulo: string
   classeDoTitulo?: string
   vencimentos: Vencimento[]
   hoje: string
+  aoAbrir: (vencimento: Vencimento) => void
   concluidas?: boolean
 }) {
   if (vencimentos.length === 0) return null
@@ -245,6 +305,7 @@ function Grupo({
               vencimento={vencimento}
               hoje={hoje}
               concluida={concluidas}
+              aoAbrir={() => aoAbrir(vencimento)}
             />
           </li>
         ))}
@@ -253,15 +314,20 @@ function Grupo({
   )
 }
 
-/** Uma conta na lista: ícone da categoria, descrição, quando vence e a repetição, e o valor. */
+/**
+ * Uma conta na lista: ícone da categoria, descrição, quando vence e a repetição, e o valor. Tocar
+ * abre a folha de pagar ou receber (ou, se já foi pago, a do pagamento) (#307).
+ */
 function LinhaDoVencimento({
   vencimento,
   hoje,
   concluida,
+  aoAbrir,
 }: {
   vencimento: Vencimento
   hoje: string
   concluida: boolean
+  aoAbrir: () => void
 }) {
   const { categoria, pagamento } = vencimento
   const repeticao = textoDaRepeticao(vencimento)
@@ -273,7 +339,11 @@ function LinhaDoVencimento({
   const venceHoje = !concluida && vencimento.vencimento === hoje
 
   return (
-    <Link to={`/contas/${vencimento.contaId}`} className={mes.item}>
+    <button
+      type="button"
+      className={`${mes.item} ${styles.botaoDoItem}`}
+      onClick={aoAbrir}
+    >
       <div className={mes.inicioDoItem}>
         <IconeDaCategoria icone={categoria.icone} cor={categoria.cor} />
         <div className={mes.textos}>
@@ -292,6 +362,24 @@ function LinhaDoVencimento({
           tipo={categoria.tipo}
         />
       </span>
-    </Link>
+    </button>
+  )
+}
+
+/** O próximo vencimento em aberto da mesma conta, depois deste (para a folha dizer quando fica). */
+function proximoEmAberto(
+  vencimentos: Vencimento[],
+  atual: Vencimento,
+): string | null {
+  return (
+    vencimentos
+      .filter(
+        (v) =>
+          v.contaId === atual.contaId &&
+          v.vencimento > atual.vencimento &&
+          v.situacao !== 'PAGA',
+      )
+      .map((v) => v.vencimento)
+      .sort()[0] ?? null
   )
 }

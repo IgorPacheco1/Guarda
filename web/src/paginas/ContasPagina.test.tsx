@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ContaEnviada } from '../api/tipos.ts'
@@ -9,6 +9,7 @@ import {
   respostasPadrao,
   SALARIO,
   TRANSPORTE,
+  transacao,
   vencimento,
 } from '../testes/dados.ts'
 import { esperarFoco } from '../testes/foco.ts'
@@ -123,8 +124,8 @@ describe('tela Contas (#305)', () => {
     // O R$ do Intl vem com espaço não separável: o texto é normalizado para comparar.
     const grupo = (titulo: HTMLElement) =>
       within(titulo.closest('section')!)
-        .getAllByRole('link')
-        .map((link) => link.textContent.replace(/\s/g, ' '))
+        .getAllByRole('button')
+        .map((botao) => botao.textContent.replace(/\s/g, ' '))
     expect(grupo(atrasadas)).toEqual(['Aluguel05/12 · Todo mês− R$ 1.200,00'])
     expect(grupo(screen.getByRole('heading', { name: 'Esta semana' }))).toEqual(
       [
@@ -139,10 +140,6 @@ describe('tela Contas (#305)', () => {
       'Financiamento do carro20/12 · Parcela 3 de 10− R$ 310,00',
       'IPVA15/01/2027 · Todo ano− R$ 40,90',
     ])
-    expect(screen.getByRole('link', { name: /^Aluguel/ })).toHaveAttribute(
-      'href',
-      '/contas/aluguel',
-    )
   })
 
   it('"Concluídas" mostra o que foi pago, com o valor e o dia de verdade', async () => {
@@ -153,7 +150,7 @@ describe('tela Contas (#305)', () => {
       await screen.findByRole('button', { name: 'Concluídas' }),
     )
 
-    expect(screen.getByRole('link', { name: /^Internet/ })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: /^Internet/ })).toHaveTextContent(
       'InternetPaga em 08/11 · Todo mês− R$ 104,50',
     )
     expect(screen.queryByRole('heading', { name: 'Esta semana' })).toBeNull()
@@ -545,5 +542,226 @@ describe('código do boleto em Nova conta (#306)', () => {
     expect(
       screen.queryByLabelText('Tem o boleto? Cole o código (opcional)'),
     ).toBeNull()
+  })
+})
+
+describe('pagar ou receber e desfazer (#307)', () => {
+  const INTERNET_PAGA_HOJE = vencimento({
+    vencimento: '2026-12-07',
+    situacao: 'PAGA',
+    pagamento: { transacaoId: 't2', valor: 104.5, data: '2026-12-07' },
+  })
+
+  it('paga com o valor de verdade, avisa e o "Desfazer" do aviso apaga o lançamento', async () => {
+    let lista = [INTERNET_HOJE, INTERNET_DE_JANEIRO]
+    let pagamento: unknown
+    const desfazer = vi.fn(() => new HttpResponse(null, { status: 204 }))
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () => HttpResponse.json(lista)),
+      http.post(`${API}/contas/${ID}/pagamentos`, async ({ request }) => {
+        pagamento = await request.json()
+        lista = [INTERNET_PAGA_HOJE, INTERNET_DE_JANEIRO]
+        return HttpResponse.json(transacao({ id: 't2' }), { status: 201 })
+      }),
+      http.delete(`${API}/contas/${ID}/pagamentos/2026-12-07`, () => {
+        lista = [INTERNET_HOJE, INTERNET_DE_JANEIRO]
+        return desfazer()
+      }),
+    )
+    const { usuario } = renderizarApp('/contas')
+
+    await usuario.click(
+      await screen.findByRole('button', { name: /^Internet/ }),
+    )
+
+    const folha = screen.getByRole('dialog', { name: 'Pagar Internet' })
+    expect(folha).toHaveTextContent('Transporte · vence hoje · todo mês')
+    const valor = within(folha).getByRole('textbox', { name: 'Valor pago' })
+    await esperarFoco(valor)
+    expect(valor).toHaveValue('99,90')
+    // O R$ do Intl vem com espaço não separável; a expressão aceita qualquer espaço.
+    expect(valor).toHaveAccessibleDescription(
+      /^Previsto: R\$\s99,90\. Mudou\? Ajuste aqui\.$/,
+    )
+    expect(within(folha).getByLabelText('Data do pagamento')).toHaveValue(
+      '2026-12-07',
+    )
+    expect(folha).toHaveTextContent(
+      'Vira um lançamento de despesa no Mês, em Transporte. O próximo vencimento fica para 07/01/2027.',
+    )
+
+    await usuario.clear(valor)
+    await usuario.type(valor, '10450')
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Confirmar pagamento' }),
+    )
+
+    expect(await screen.findByText('Pago: Internet.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(pagamento).toEqual({
+      vencimento: '2026-12-07',
+      valor: 104.5,
+      data: '2026-12-07',
+    })
+    // A lista foi atualizada: a internet de hoje saiu das em aberto.
+    expect(
+      await screen.findByRole('button', { name: /^Internet07\/01\/2027/ }),
+    ).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }))
+
+    expect(await screen.findByText('Pagamento desfeito.')).toBeInTheDocument()
+    expect(desfazer).toHaveBeenCalledOnce()
+    expect(
+      await screen.findByRole('button', { name: /^InternetHoje/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('conta a receber: "Receber", "Valor recebido" e "Confirmar recebimento"', async () => {
+    responderVencimentos(SALARIO_DIA_10)
+    const { usuario } = renderizarApp('/contas')
+
+    await usuario.click(await screen.findByRole('button', { name: /^Salário/ }))
+
+    const folha = screen.getByRole('dialog', { name: 'Receber Salário' })
+    expect(
+      within(folha).getByRole('textbox', { name: 'Valor recebido' }),
+    ).toHaveValue('4.800,00')
+    expect(
+      within(folha).getByLabelText('Data do recebimento'),
+    ).toBeInTheDocument()
+    expect(
+      within(folha).getByRole('button', { name: 'Confirmar recebimento' }),
+    ).toBeInTheDocument()
+    expect(folha).toHaveTextContent('Vira um lançamento de receita no Mês')
+  })
+
+  it('a atrasada diz quando venceu; "Editar conta" leva à edição', async () => {
+    responderVencimentos(ALUGUEL_ATRASADO)
+    servidor.use(
+      http.get(`${API}/contas/aluguel`, () =>
+        HttpResponse.json(conta({ id: 'aluguel', descricao: 'Aluguel' })),
+      ),
+    )
+    const { usuario, roteador } = renderizarApp('/contas')
+
+    await usuario.click(await screen.findByRole('button', { name: /^Aluguel/ }))
+    const folha = screen.getByRole('dialog', { name: 'Pagar Aluguel' })
+    expect(folha).toHaveTextContent('venceu em 05/12')
+
+    await usuario.click(
+      within(folha).getByRole('link', { name: 'Editar conta' }),
+    )
+
+    expect(roteador.state.location.pathname).toBe('/contas/aluguel')
+  })
+
+  it('cancelar fecha a folha e devolve o foco para a conta', async () => {
+    responderVencimentos(INTERNET_HOJE)
+    const { usuario } = renderizarApp('/contas')
+    const linha = await screen.findByRole('button', { name: /^Internet/ })
+
+    await usuario.click(linha)
+    await usuario.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancelar',
+      }),
+    )
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await esperarFoco(() => screen.getByRole('button', { name: /^Internet/ }))
+  })
+
+  it('pago em outro aparelho: mostra o motivo e atualiza a lista', async () => {
+    let pedidos = 0
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () => {
+        pedidos++
+        return HttpResponse.json([INTERNET_HOJE])
+      }),
+      http.post(`${API}/contas/${ID}/pagamentos`, () =>
+        HttpResponse.json(
+          {
+            status: 409,
+            title: 'Vencimento já pago',
+            detail:
+              'Este vencimento já foi pago ou recebido. Desfaça o pagamento para lançar de novo.',
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/contas', undefined, { estrito: false })
+
+    await usuario.click(
+      await screen.findByRole('button', { name: /^Internet/ }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: 'Confirmar pagamento' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Este vencimento já foi pago ou recebido.',
+    )
+    await waitFor(() => expect(pedidos).toBe(2))
+  })
+
+  it('sem internet, avisa na folha e não fecha', async () => {
+    responderVencimentos(INTERNET_HOJE)
+    servidor.use(
+      http.post(`${API}/contas/${ID}/pagamentos`, () => HttpResponse.error()),
+    )
+    const { usuario } = renderizarApp('/contas')
+
+    await usuario.click(
+      await screen.findByRole('button', { name: /^Internet/ }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: 'Confirmar pagamento' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      MENSAGEM_SEM_CONEXAO,
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('nas Concluídas, mostra o pagamento, o lançamento gerado e desfaz', async () => {
+    let lista = [INTERNET_PAGA]
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () => HttpResponse.json(lista)),
+      http.delete(`${API}/contas/${ID}/pagamentos/2026-11-07`, () => {
+        lista = []
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { usuario } = renderizarApp('/contas')
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Concluídas' }),
+    )
+
+    await usuario.click(screen.getByRole('button', { name: /^Internet/ }))
+
+    const folha = screen.getByRole('dialog', { name: 'Internet' })
+    expect(folha).toHaveTextContent('Transporte · vencimento 07/11 · todo mês')
+    expect(within(folha).getByText('Valor pago').nextSibling).toHaveTextContent(
+      'R$ 104,50',
+    )
+    expect(within(folha).getByText('Pago em').nextSibling).toHaveTextContent(
+      '08/11/2026',
+    )
+    expect(
+      within(folha).getByRole('link', { name: 'Ver lançamento' }),
+    ).toHaveAttribute('href', '/lancamentos/t1')
+
+    await usuario.click(
+      within(folha).getByRole('button', { name: 'Desfazer pagamento' }),
+    )
+
+    expect(await screen.findByText('Pagamento desfeito.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(
+      await screen.findByText('Nada pago por aqui ainda'),
+    ).toBeInTheDocument()
   })
 })

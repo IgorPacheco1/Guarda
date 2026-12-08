@@ -8,12 +8,12 @@ export type EstadoDosVencimentos =
   | { situacao: 'pronto'; vencimentos: Vencimento[] }
   | { situacao: 'erro'; mensagem: string }
 
-/** Os vencimentos do período, com "tentar de novo" (#305). */
+/** Os vencimentos do período, com "tentar de novo" (#305) e "recarregar" depois de pagar (#307). */
 export function useVencimentos({ de, ate }: Periodo) {
   const [estado, setEstado] = useState<EstadoDosVencimentos>({
     situacao: 'carregando',
   })
-  const [tentativa, setTentativa] = useState(0)
+  const [busca, setBusca] = useState(0)
 
   useEffect(() => {
     let ativo = true
@@ -28,12 +28,15 @@ export function useVencimentos({ de, ate }: Periodo) {
     return () => {
       ativo = false
     }
-  }, [de, ate, tentativa])
+  }, [de, ate, busca])
 
   const tentarDeNovo = useCallback(() => {
     setEstado({ situacao: 'carregando' })
-    setTentativa((n) => n + 1)
+    setBusca((n) => n + 1)
   }, [])
 
-  return { estado, tentarDeNovo }
+  /** Busca de novo sem voltar a "carregando": a lista fica na tela até chegar a nova (#307). */
+  const recarregar = useCallback(() => setBusca((n) => n + 1), [])
+
+  return { estado, tentarDeNovo, recarregar }
 }

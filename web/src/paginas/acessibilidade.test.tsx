@@ -392,6 +392,46 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Contas, com a folha de pagar aberta e com erro (#307)', async () => {
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () =>
+        HttpResponse.json([vencimento({ vencimento: '2099-01-10' })]),
+      ),
+    )
+    const { usuario } = renderizarApp('/contas')
+    await usuario.click(
+      await screen.findByRole('button', { name: /^Internet/ }),
+    )
+    await usuario.clear(screen.getByRole('textbox', { name: 'Valor pago' }))
+    await usuario.click(
+      screen.getByRole('button', { name: 'Confirmar pagamento' }),
+    )
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Contas, com a folha de um pagamento feito (#307)', async () => {
+    servidor.use(
+      http.get(`${API}/contas/vencimentos`, () =>
+        HttpResponse.json([
+          vencimento({
+            vencimento: '2020-01-10',
+            situacao: 'PAGA',
+            pagamento: { transacaoId: 't1', valor: 99.9, data: '2020-01-10' },
+          }),
+        ]),
+      ),
+    )
+    const { usuario } = renderizarApp('/contas')
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Concluídas' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: /^Internet/ }))
+    await screen.findByRole('dialog', { name: 'Internet' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Nova conta, parcelada e com os erros dos campos e do boleto (#305, #306)', async () => {
     const { usuario } = renderizarApp('/contas/nova')
     await screen.findByRole('button', { name: 'Mercado' })
