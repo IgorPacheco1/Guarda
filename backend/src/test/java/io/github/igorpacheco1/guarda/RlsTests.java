@@ -140,6 +140,39 @@ class RlsTests {
                 .hasMessageContaining("row-level security");
     }
 
+    @Test
+    void contasEPagamentosSoAparecemParaADona() {
+        // V12 (#301): as contas e os pagamentos seguem as mesmas políticas da transacao.
+        PessoaNoBanco.definir(jdbc, ana);
+        UUID conta = jdbc.queryForObject("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES (?, ?, 'Aluguel', 1200.00, CURRENT_DATE, 'MENSAL') RETURNING id
+                """, UUID.class, ana, mercado);
+        UUID lancamento = jdbc.queryForObject("SELECT id FROM transacao", UUID.class);
+        jdbc.update("INSERT INTO conta_pagamento (usuario_id, conta_id, vencimento, transacao_id) VALUES (?, ?, CURRENT_DATE, ?)",
+                ana, conta, lancamento);
+
+        assertThat(contar("SELECT count(*) FROM conta")).isEqualTo(1);
+        assertThat(contar("SELECT count(*) FROM conta_pagamento")).isEqualTo(1);
+        PessoaNoBanco.definir(jdbc, bia);
+        assertThat(contar("SELECT count(*) FROM conta")).isZero();
+        assertThat(contar("SELECT count(*) FROM conta_pagamento")).isZero();
+        assertThat(jdbc.update("DELETE FROM conta")).isZero();
+    }
+
+    @Test
+    void naoGravaContaEmNomeDeOutraPessoa() {
+        PessoaNoBanco.definir(jdbc, ana);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES (?, ?, 'Aluguel', 1200.00, CURRENT_DATE, 'MENSAL')
+                """, bia, mercado))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
     /**
      * Guarda para as tabelas novas (revisão do M7, #253): toda tabela com {@code usuario_id} guarda
      * dados de uma pessoa e precisa do RLS ligado e de políticas. Se uma migration futura criar uma
@@ -165,7 +198,7 @@ class RlsTests {
                 .isEmpty();
         // E a consulta acha as tabelas que conhecemos (não está passando por estar vazia).
         assertThat(jdbc.queryForList(tabelasDeUsuario, String.class))
-                .contains("categoria", "transacao", "transacao_excluida");
+                .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento");
     }
 
     private UUID criarUsuario(String email) {
