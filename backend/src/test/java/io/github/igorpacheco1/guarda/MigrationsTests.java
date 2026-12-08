@@ -389,4 +389,170 @@ class MigrationsTests {
                 "INSERT INTO tentativa_login (tipo, chave_hash, criada_em) VALUES ('OUTRO', ?, now())", hash))
                 .hasMessageContaining("ck_tentativa_login_tipo");
     }
+
+    // ---------------------------------------------------------------- contas e pagamentos (V12, #301)
+
+    private UUID criarConta(UUID dono, String repeticao, Integer parcelas) {
+        return jdbc.queryForObject("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao, parcelas)
+                VALUES (?, ?, 'Aluguel', 1200.00, DATE '2026-12-05', ?, ?) RETURNING id
+                """, UUID.class, dono, idDaCategoria("Moradia"), repeticao, parcelas);
+    }
+
+    private UUID lancar(UUID dono) {
+        return jdbc.queryForObject("""
+                INSERT INTO transacao (usuario_id, categoria_id, valor, data) VALUES (?, ?, 1200.00, DATE '2026-12-06')
+                RETURNING id
+                """, UUID.class, dono, idDaCategoria("Moradia"));
+    }
+
+    private void pagar(UUID dono, UUID conta, LocalDate vencimento, UUID lancamento) {
+        jdbc.update("INSERT INTO conta_pagamento (usuario_id, conta_id, vencimento, transacao_id) VALUES (?, ?, ?, ?)",
+                dono, conta, vencimento, lancamento);
+    }
+
+    @Test
+    void aceitaAsQuatroRepeticoes() {
+        criarConta(DONO, "NAO_REPETE", null);
+        criarConta(DONO, "MENSAL", null);
+        criarConta(DONO, "ANUAL", null);
+        criarConta(DONO, "PARCELADA", 10);
+
+        assertThat(contar("conta", DONO)).isEqualTo(4);
+    }
+
+    @Test
+    void recusaRepeticaoDesconhecida() {
+        assertThatThrownBy(() -> criarConta(DONO, "SEMANAL", null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_repeticao");
+    }
+
+    @Test
+    void recusaParceladaSemParcelas() {
+        // O CHECK confere o nulo de propósito: sem isso, "nulo entre 2 e 120" daria "desconhecido" e passaria.
+        assertThatThrownBy(() -> criarConta(DONO, "PARCELADA", null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_parcelas");
+    }
+
+    @Test
+    void recusaParceladaEmMaisDe120Vezes() {
+        assertThatThrownBy(() -> criarConta(DONO, "PARCELADA", 121))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_parcelas");
+    }
+
+    @Test
+    void recusaParcelasEmContaQueNaoEParcelada() {
+        assertThatThrownBy(() -> criarConta(DONO, "MENSAL", 3))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_parcelas");
+    }
+
+    @Test
+    void recusaContaComValorZero() {
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES (?, ?, 'Aluguel', 0, DATE '2026-12-05', 'MENSAL')
+                """, DONO, idDaCategoria("Moradia")))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_valor_positivo");
+    }
+
+    @Test
+    void recusaContaComDescricaoSoDeEspacos() {
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES (?, ?, '   ', 10.00, DATE '2026-12-05', 'MENSAL')
+                """, DONO, idDaCategoria("Moradia")))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_descricao_nao_vazia");
+    }
+
+    @Test
+    void recusaPagarOMesmoVencimentoDuasVezes() {
+        UUID conta = criarConta(DONO, "MENSAL", null);
+        pagar(DONO, conta, LocalDate.of(2026, 12, 5), lancar(DONO));
+        UUID outroLancamento = lancar(DONO);
+
+        assertThatThrownBy(() -> pagar(DONO, conta, LocalDate.of(2026, 12, 5), outroLancamento))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_conta_pagamento_vencimento");
+    }
+
+    @Test
+    void recusaOMesmoLancamentoPagandoDoisVencimentos() {
+        UUID conta = criarConta(DONO, "MENSAL", null);
+        UUID lancamento = lancar(DONO);
+        pagar(DONO, conta, LocalDate.of(2026, 12, 5), lancamento);
+
+        assertThatThrownBy(() -> pagar(DONO, conta, LocalDate.of(2027, 1, 5), lancamento))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_conta_pagamento_transacao");
+    }
+
+    @Test
+    void recusaPagamentoQueApontaParaAContaDeOutraPessoa() {
+        // A verificação da FK não passa pelo RLS: quem barra é a FK composta (conta e dona).
+        UUID contaDaDona = criarConta(DONO, "MENSAL", null);
+        UUID intrusa = criarUsuario("intrusa.conta@email.com");
+        PessoaNoBanco.definir(jdbc, intrusa);
+        UUID lancamentoDaIntrusa = lancar(intrusa);
+
+        assertThatThrownBy(() -> pagar(intrusa, contaDaDona, LocalDate.of(2026, 12, 5), lancamentoDaIntrusa))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_conta_pagamento_conta");
+    }
+
+    @Test
+    void excluirOLancamentoLiberaOVencimento() {
+        UUID conta = criarConta(DONO, "MENSAL", null);
+        UUID lancamento = lancar(DONO);
+        pagar(DONO, conta, LocalDate.of(2026, 12, 5), lancamento);
+
+        jdbc.update("DELETE FROM transacao WHERE id = ?", lancamento);
+
+        assertThat(contar("conta_pagamento", DONO)).isZero();
+        assertThat(contar("conta", DONO)).isEqualTo(1);
+    }
+
+    @Test
+    void excluirAContaApagaOsPagamentosMasNaoOsLancamentos() {
+        UUID conta = criarConta(DONO, "MENSAL", null);
+        pagar(DONO, conta, LocalDate.of(2026, 12, 5), lancar(DONO));
+        int lancamentosAntes = contar("transacao", DONO);
+
+        jdbc.update("DELETE FROM conta WHERE id = ?", conta);
+
+        assertThat(contar("conta_pagamento", DONO)).isZero();
+        assertThat(contar("transacao", DONO)).isEqualTo(lancamentosAntes);
+    }
+
+    @Test
+    void naoApagaCategoriaQueTemContas() {
+        UUID pets = jdbc.queryForObject(
+                "INSERT INTO categoria (nome, tipo, usuario_id) VALUES ('Pets', 'DESPESA', ?) RETURNING id", UUID.class, DONO);
+        jdbc.update("""
+                INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
+                VALUES (?, ?, 'Ração', 150.00, DATE '2026-12-10', 'MENSAL')
+                """, DONO, pets);
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM categoria WHERE id = ?", pets))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_conta_categoria");
+    }
+
+    @Test
+    void excluirOUsuarioApagaAsContasEOsPagamentosDele() {
+        UUID saindo = criarUsuario("vai.sair.contas@email.com");
+        PessoaNoBanco.definir(jdbc, saindo);
+        UUID conta = criarConta(saindo, "MENSAL", null);
+        pagar(saindo, conta, LocalDate.of(2026, 12, 5), lancar(saindo));
+
+        jdbc.update("DELETE FROM usuario WHERE id = ?", saindo);
+
+        assertThat(contar("conta", saindo)).isZero();
+        assertThat(contar("conta_pagamento", saindo)).isZero();
+    }
 }
