@@ -19,6 +19,9 @@ coluna e cada restrição existe. As decisões maiores estão registradas em ADR
   **personalizadas** de cada usuário.
 - **Transação:** um lançamento de dinheiro que entrou ou saiu, numa data, com valor e descrição
   opcional. Pertence a **exatamente uma** categoria.
+- **Conta** (M9, V12 / #301): uma conta a pagar ou a receber, com ou sem repetição. Não mexe no
+  saldo: vira lançamento quando é paga ou recebida (ADR-0039).
+- **Pagamento de conta** (M9, V12 / #301): um vencimento pago e o lançamento que ele gerou.
 - **Transação excluída** (M4, #98): só o `id` de uma transação que foi apagada e o instante da
   exclusão. Existe para um reenvio atrasado não "ressuscitar" o lançamento (ver abaixo).
 
@@ -33,6 +36,9 @@ documentação visual delas.
 ```mermaid
 erDiagram
     CATEGORIA ||--o{ TRANSACAO : "classifica"
+    CATEGORIA ||--o{ CONTA : "classifica"
+    CONTA ||--o{ CONTA_PAGAMENTO : "tem os vencimentos pagos"
+    TRANSACAO ||--o| CONTA_PAGAMENTO : "nasceu do pagamento"
 
     CATEGORIA {
         uuid id PK
@@ -52,6 +58,23 @@ erDiagram
         varchar(255) descricao "NULL"
         timestamptz criado_em "NOT NULL"
         timestamptz atualizado_em "NOT NULL"
+    }
+
+    CONTA {
+        uuid id PK
+        uuid categoria_id FK "NOT NULL"
+        varchar(255) descricao "NOT NULL"
+        numeric valor "NOT NULL, (19,2), maior que 0"
+        date primeiro_vencimento "NOT NULL"
+        varchar(10) repeticao "NOT NULL"
+        integer parcelas "NULL, só na parcelada"
+    }
+
+    CONTA_PAGAMENTO {
+        uuid id PK
+        uuid conta_id FK "NOT NULL"
+        date vencimento "NOT NULL"
+        uuid transacao_id FK "NOT NULL, único"
     }
 
     TRANSACAO_EXCLUIDA {
@@ -165,6 +188,35 @@ offline do celular) seria aceito como novo. Esta tabela guarda os ids excluídos
 - Os ids ficam para sempre por enquanto (poucos bytes cada). Desde a V4 (M5) a tabela tem
   `usuario_id` (obrigatório, `ON DELETE CASCADE`) e pode ganhar uma regra de limpeza.
 
+## Tabelas `conta` e `conta_pagamento` (M9, V12 / #301)
+
+Contas a pagar e a receber (ADR-0039). A conta guarda a **regra**; os vencimentos são calculados pelo
+backend e não ficam gravados. Só o pagamento de um vencimento é gravado, ligado ao lançamento que ele
+gerou.
+
+| Coluna (`conta`) | Tipo | Regra |
+|---|---|---|
+| `categoria_id` | `UUID` | `NOT NULL`, FK `ON DELETE RESTRICT`. Pagar ou receber vem do tipo da categoria. |
+| `descricao` | `VARCHAR(255)` | `NOT NULL`, não vazia. Ao contrário do lançamento, é obrigatória: identifica a conta. |
+| `valor` | `NUMERIC(19,2)` | `NOT NULL`, maior que zero. O valor previsto; o pago fica no lançamento. |
+| `primeiro_vencimento` | `DATE` | `NOT NULL`. |
+| `repeticao` | `VARCHAR(10)` | `NAO_REPETE`, `MENSAL`, `ANUAL` ou `PARCELADA`. |
+| `parcelas` | `INTEGER` | Só na parcelada, de 2 a 120; nula nas outras. |
+
+| Coluna (`conta_pagamento`) | Tipo | Regra |
+|---|---|---|
+| `conta_id` | `UUID` | FK composta `(conta_id, usuario_id)` → `conta (id, usuario_id)`, `ON DELETE CASCADE`. |
+| `vencimento` | `DATE` | O vencimento pago, como a regra calcula. Único por conta. |
+| `transacao_id` | `UUID` | Único. FK `ON DELETE CASCADE`. |
+
+- **A FK composta** garante que o pagamento aponta para uma conta da **mesma** pessoa. A verificação de
+  uma chave estrangeira não passa pelo RLS, então só o RLS não bastaria.
+- **Excluir a conta** apaga os pagamentos, mas **não** os lançamentos: o que aconteceu continua no Mês.
+- **Excluir o lançamento** pela tela dele libera o vencimento: o pagamento some junto.
+- No `CHECK` das parcelas, o `parcelas IS NOT NULL` é necessário: uma comparação com nulo não reprova a
+  linha (dá "desconhecido"), e uma parcelada sem parcelas passaria.
+- As duas tabelas têm `usuario_id` (`ON DELETE CASCADE`) e RLS, como a `transacao` (ADR-0034).
+
 ## Tabela `tentativa_login` (M5, V6 / #126)
 
 Contador de falhas de login, fora do modelo de negócio (ADR-0022). Cada login errado grava duas
@@ -185,6 +237,8 @@ Spring Session e não fazem parte do domínio.
 | `categoria (lower(nome))` único, só do sistema; `categoria (usuario_id, lower(nome))` único, só dos usuários | Garantem a unicidade do nome por dono (ver acima). |
 | `transacao_excluida (usuario_id)` | O PostgreSQL não indexa FK sozinho; sem ele, excluir uma conta leria a tabela inteira. |
 | `transacao (usuario_id, id_externo)` único, só onde `id_externo` não é nulo | A mesma pessoa não importa o mesmo lançamento duas vezes (V11). Índice parcial: os lançamentos feitos à mão nem entram nele. |
+| `conta (usuario_id)`, `conta (categoria_id)`, `conta_pagamento (usuario_id)` | As listas são por pessoa, e o PostgreSQL não indexa FK sozinho (V12). |
+| `conta_pagamento (conta_id, vencimento)` e `(transacao_id)` únicos | Um vencimento é pago uma vez, e um lançamento paga um vencimento só. Também servem de índice para as FKs (V12). |
 
 Índices têm custo (espaço e escrita mais lenta), por isso só entram os que têm uma consulta
 prevista.
