@@ -430,6 +430,48 @@ Planejamento na #299, com os protótipos das telas aprovados pelo autor.
 - Assinatura do calendário por link (`webcal://`): depois da Produção.
 - Notificações do próprio app: dependem do servidor no ar.
 
+## M10: Offline seguro (v0.12.0, em andamento)
+
+**Objetivo:** ver o Mês, a Busca e as Contas sem internet, com os dados criptografados no aparelho.
+Planejamento na #331, com os protótipos das telas aprovados pelo autor.
+
+### Decisões do planejamento
+
+- **O que funciona sem internet:** ver o Mês, a Busca e as Contas (lista e calendário). Pagar ou
+  criar conta, editar e excluir lançamento continuam pedindo internet.
+- **Cópia no aparelho** (ADR-0041): os últimos 12 meses de lançamentos, as categorias e as contas com
+  os vencimentos já calculados, vindos de uma rota só (`GET /api/v1/eu/copia-offline`).
+- **Criptografia** (ADR-0041): AES-GCM pelo WebCrypto, com uma chave criada no aparelho e não
+  exportável. Sem PIN por enquanto.
+- **Quando apaga:** ao sair, excluir a conta, entrar com outra conta, quando o servidor encerra a
+  sessão (`401`), ao desligar "Ver sem internet" e pelo botão "Apagar dados deste aparelho". A fila de
+  não enviados continua como no ADR-0027.
+- **Aguardando envio:** os lançamentos da fila aparecem na lista do Mês, marcados, fora do saldo.
+- **Telas:** faixa "Sem internet · dados de…" no Mês, na Busca e nas Contas; "Este mês não está no
+  aparelho" fora do período; tela nova Conta › Dados neste aparelho.
+
+### Escopo, na ordem
+
+| # | Issue | O que entrega |
+|---|---|---|
+| 1 | Detalhar o M10 (#331) | Este planejamento, protótipos e ADR-0041 |
+| 2 | Versão 0.12.0-snapshot (#332) | Abre a próxima versão no backend e no app |
+| 3 | Cópia no backend (#333) | `GET /api/v1/eu/copia-offline` com os últimos 12 meses |
+| 4 | Cópia criptografada (#334) | Chave não exportável, cifra por partes e banco do aparelho na versão 3 |
+| 5 | Atualizar e apagar (#335) | Quando a cópia é baixada e cada caso de apagar, com o aviso no login |
+| 6 | Mês sem internet (#336) | Saldo, resumo, lista e próximas contas pela cópia |
+| 7 | Aguardando envio (#337) | Lançamentos da fila na lista do Mês, fora do saldo |
+| 8 | Busca sem internet (#338) | Os mesmos filtros sobre a cópia |
+| 9 | Contas sem internet (#339) | Lista e calendário pela cópia, sem criar nem pagar |
+| 10 | Dados neste aparelho (#340) | "Ver sem internet", última atualização e "Apagar dados deste aparelho" |
+| 11 | Revisão e v0.12.0 (#341) | Revisão de segurança, roteiro em modo avião e release |
+
+### Fora do M10
+
+- Bloqueio do app com PIN ou biometria.
+- Pagar conta, editar e excluir lançamento sem internet.
+- Sincronização incremental (só o que mudou).
+
 ## Depois do M7
 
 A hospedagem foi adiada por custo. O spike #224 mediu a imagem Docker do backend: com 0,1 de CPU (como no
@@ -444,7 +486,7 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | **M11: Produção** | **v1.0.0** | Hospedagem, o resto do bloco de segurança, domínio e política de privacidade |
 | M12: Telegram | v1.1.0 | Lançar pelo Telegram (depende do servidor no ar) |
 
-Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9 está acima). Os limites aceitos que a
+Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9 e o M10 estão acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.
 
 ## Ordem e dependências

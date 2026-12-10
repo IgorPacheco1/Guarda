@@ -107,3 +107,12 @@ Restrições combinadas no planejamento do M4 (#91):
 - Roteiro manual no iPhone e no Android, registrado no PR da #100: modo avião, lançar, fechar o
   app, abrir de novo (o pendente continua lá), tirar do modo avião (o lançamento é enviado; no
   Android, também com o app fechado).
+
+## Atualização (2026-12-10, #331)
+
+O M10 leva a **consulta** para quando não há internet (ADR-0041). Com isso:
+
+- O item 2 deixa de valer como "nada mais": além da fila e das categorias, o aparelho guarda uma cópia
+  **criptografada** dos últimos 12 meses (lançamentos, categorias e contas).
+- O item 7 muda: os pendentes passam a aparecer na lista do Mês como "Aguardando envio", ainda **fora**
+  do saldo.
