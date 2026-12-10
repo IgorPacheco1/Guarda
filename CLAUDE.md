@@ -14,8 +14,11 @@ produção.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** M9 (Contas a pagar e a receber) concluído (v0.11.0). Próximo: planejar o **M10
-(Offline seguro, v0.12.0)** com o autor, numa issue `docs: detalhar o M10`. A hospedagem foi adiada por
+**Foco atual:** **M10 (Offline seguro, v0.12.0)**, planejado na #331 (protótipos aprovados,
+ADR-0041): ver o Mês, a Busca e as Contas sem internet a partir de uma cópia dos últimos 12 meses,
+criptografada no aparelho (AES-GCM, chave não exportável), apagada ao sair, no `401` e pela tela
+Conta › Dados neste aparelho; lançamentos aguardando envio na lista do Mês, fora do saldo. Issues #332
+a #341, na ordem do `docs/roadmap.md`. As telas novas seguem o design system, nos dois temas. A hospedagem foi adiada por
 custo (spike #224): até lá, o app fica na demonstração do GitHub Pages, e os milestones seguintes
 melhoram o app, um por release: M8 (Seus dados, v0.10.0), M9 (Contas a pagar, v0.11.0), M10
 (Offline seguro, v0.12.0), **M11 (Produção, v1.0.0)** e M12 (Telegram, v1.1.0). Os ADRs antigos
@@ -219,10 +222,14 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   importação sugere a categoria por histórico exato, histórico tolerante e palavras-chave (#327,
   ADR-0038). Lição do CSS: não juntar classes de dois módulos que mexem na mesma propriedade; no build
   a ordem dos arquivos muda (o subtítulo das contas era cortado).
-- **Depois:** M10 (melhorias), **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
+- **M10 (Offline seguro, v0.12.0) em andamento:** planejamento na #331. Cópia dos últimos 12 meses
+  por uma rota só (`GET /api/v1/eu/copia-offline`), guardada no IndexedDB (banco `guarda` v3) cifrada
+  por partes com AES-GCM e chave não exportável (ADR-0041); a API continua primeiro e a cópia só entra
+  quando falta rede. Escopo e decisões em `docs/roadmap.md`.
+- **Depois:** **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
   com o autor antes de implementar; o spike de hospedagem (#224) e a imagem Docker já estão prontos.
 - **Pendências registradas:** override do `glob` no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)
-  registrados na #163, a revisar quando sair a correção. Testar o app com pessoas e consultar os dados offline: depois da Produção.
+  registrados na #163, a revisar quando sair a correção. Testar o app com pessoas: depois da Produção.
   "Comunidade e sugestões" na Conta fica de fora até existir o canal (Discord).
