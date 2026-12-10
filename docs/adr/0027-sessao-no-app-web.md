@@ -74,3 +74,10 @@ podem ficar no aparelho para a próxima.
   estado (item 3). O que aparece antes da resposta é só o que o aparelho já guardava.
 - **Alternativa descartada:** baixar o tempo limite de 8 s. Encurta a espera, mas não a elimina, e
   derrubaria a conferência em redes lentas que respondem.
+
+## Atualização (2026-12-10, #331)
+
+- Com a cópia offline do M10 (ADR-0041), o item 7 ganha casos: a cópia e a chave dela também são
+  apagadas quando o servidor responde `401` (a tela de entrar avisa), ao desligar "Ver sem internet" e
+  pelo botão "Apagar dados deste aparelho". A fila de não enviados continua apagada só ao sair, excluir
+  a conta ou entrar com outra conta.
