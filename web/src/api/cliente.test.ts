@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API, servidor } from '../testes/servidor.ts'
 import {
   baixarArquivo,
+  definirAoAlterarDados,
   definirAoPerderASessao,
   descartarTokenCsrf,
   ErroDaApi,
@@ -386,5 +387,46 @@ describe('nomeDoArquivo (#269)', () => {
   it('sem nome, devolve undefined', () => {
     expect(nomeDoArquivo(null)).toBeUndefined()
     expect(nomeDoArquivo('attachment')).toBeUndefined()
+  })
+})
+
+describe('depois de mudar dados (#335)', () => {
+  beforeEach(() => descartarTokenCsrf())
+  afterEach(() => definirAoAlterarDados(undefined))
+
+  it('avisa depois de um pedido que mudou dados e deu certo', async () => {
+    servidor.use(http.post(`${API}/exemplo`, () => HttpResponse.json({})))
+    let avisos = 0
+    definirAoAlterarDados(() => (avisos += 1))
+
+    await requisicao('POST', '/exemplo', { corpo: {} })
+
+    expect(avisos).toBe(1)
+  })
+
+  it('não avisa em leituras, em pedidos que falharam nem em /auth', async () => {
+    servidor.use(
+      http.get(`${API}/exemplo`, () => HttpResponse.json({})),
+      http.post(`${API}/exemplo`, () =>
+        HttpResponse.json(
+          { title: 'Dados inválidos', status: 400, detail: 'Não.' },
+          { status: 400 },
+        ),
+      ),
+      http.post(
+        `${API}/auth/sair`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+    let avisos = 0
+    definirAoAlterarDados(() => (avisos += 1))
+
+    await requisicao('GET', '/exemplo')
+    await expect(
+      requisicao('POST', '/exemplo', { corpo: {} }),
+    ).rejects.toBeInstanceOf(ErroDaApi)
+    await requisicao('POST', '/auth/sair')
+
+    expect(avisos).toBe(0)
   })
 })

@@ -207,11 +207,25 @@ export const ESTATISTICAS = {
   totalDeCategorias: 1,
 }
 
+/** Uma cópia para usar sem internet sem nada dentro (#335). */
+export const COPIA_VAZIA = {
+  geradaEm: '2026-12-10T16:50:00Z',
+  de: '2026-01-01',
+  ate: '2026-12-31',
+  vencimentosAte: '2027-03-31',
+  transacoes: [],
+  categorias: [],
+  contas: [],
+  vencimentos: [],
+}
+
 export function sessaoPadrao() {
   return [
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
+    // A cópia para usar sem internet (#335), baixada quando a sessão é confirmada: vazia.
+    http.get(`${API}/eu/copia-offline`, () => HttpResponse.json(COPIA_VAZIA)),
     http.get(`${API}/auth/csrf`, () =>
       HttpResponse.json({ token: 'token-de-teste', cabecalho: 'X-XSRF-TOKEN' }),
     ),
