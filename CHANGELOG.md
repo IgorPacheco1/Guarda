@@ -8,6 +8,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Cópia dos dados para usar sem internet (#333, ADR-0041): `GET /api/v1/eu/copia-offline` entrega de uma
+  vez os lançamentos dos últimos 12 meses (do 1º dia do mês, 11 meses atrás, até o fim do mês atual, no
+  dia de Brasília), as categorias, as contas e os vencimentos até 3 meses à frente, já com a situação.
+  Limitada a 30 por hora por pessoa (`guarda.limites.max-copias`); a 31ª responde `429` com
+  `Retry-After`.
+
 ## [0.11.0] - 2026-12-08
 
 Contas a pagar e a receber (M9): o app lembra o que vai vencer e o que vai entrar, e pagar ou receber
