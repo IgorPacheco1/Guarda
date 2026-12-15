@@ -14,6 +14,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   dia de Brasília), as categorias, as contas e os vencimentos até 3 meses à frente, já com a situação.
   Limitada a 30 por hora por pessoa (`guarda.limites.max-copias`); a 31ª responde `429` com
   `Retry-After`.
+- Cópia criptografada no aparelho (#334, ADR-0041): o banco do app no navegador vai para a versão 3
+  (sem perder a fila de lançamentos) e guarda a cópia em partes, uma por mês e uma com as contas,
+  cifradas com AES-GCM e uma chave criada no aparelho que não pode ser lida nem exportada. Sair da
+  conta apaga a cópia e a chave junto com o resto.
 
 ## [0.11.0] - 2026-12-08
 
