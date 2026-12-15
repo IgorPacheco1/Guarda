@@ -18,6 +18,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   (sem perder a fila de lançamentos) e guarda a cópia em partes, uma por mês e uma com as contas,
   cifradas com AES-GCM e uma chave criada no aparelho que não pode ser lida nem exportada. Sair da
   conta apaga a cópia e a chave junto com o resto.
+- Atualizar e apagar a cópia (#335, ADR-0041): o app baixa a cópia quando o servidor confirma a sessão
+  (ao abrir, ao voltar a conexão e ao entrar) e pouco depois de lançar, editar, excluir, importar ou
+  pagar, nunca duas vezes em menos de 2 minutos. Quando o servidor encerra a sessão, a cópia é apagada
+  e a tela de entrar avisa; a fila de não enviados continua. Nada é guardado com "Ver sem internet"
+  desligado (preferência do aparelho, que continua valendo depois de sair) nem na demonstração.
 
 ## [0.11.0] - 2026-12-08
 

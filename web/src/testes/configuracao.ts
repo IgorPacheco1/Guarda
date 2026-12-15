@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { apagarBancoDosTestes } from '../fila/banco.ts'
+import { reiniciarAtualizacaoDosTestes } from '../offline/atualizacao.ts'
 import { sessaoPadrao } from './dados.ts'
 import { enviarFormularioComoNoNavegador } from './formulario.ts'
 import {
@@ -41,6 +42,8 @@ afterAll(() => {
 afterEach(() => cleanup())
 // Apaga o banco do aparelho (fila e categorias guardadas), para um teste não herdar a fila do outro.
 afterEach(() => apagarBancoDosTestes())
+// Esquece as buscas da cópia agendadas (#335): uma não cai no teste seguinte.
+afterEach(() => reiniciarAtualizacaoDosTestes())
 // As preferências do aparelho ficam no localStorage (#195): cada teste começa sem nenhuma.
 afterEach(() => {
   localStorage.clear()
