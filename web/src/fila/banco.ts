@@ -2,16 +2,20 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Categoria, NovaTransacao, Usuario } from '../api/tipos.ts'
 
 /**
- * O banco do app no aparelho (IndexedDB), para lançar sem internet (#100, ADR-0019).
+ * O banco do app no aparelho (IndexedDB), para lançar sem internet (#100, ADR-0019) e, desde o
+ * M10, para ver os dados sem internet (ADR-0041).
  *
- * Guarda só três coisas, e nada mais:
+ * Guarda só isto, e nada mais:
  * - `fila`: os lançamentos que ainda não foram confirmados pelo servidor. Cada um sai daqui
  *   assim que o servidor confirma.
  * - `categorias`: a última lista recebida da API, para escolher a categoria sem internet.
  * - `sessao`: quem entrou por último neste aparelho (id e e-mail), para o app abrir sem internet e
  *   para saber de quem é cada lançamento da fila (M5, ADR-0027). Nunca guarda senha nem token.
+ * - `chave` e `copia`: a cópia dos últimos 12 meses, **criptografada**, e a chave dela, que o
+ *   navegador guarda sem deixar ler (#334, ADR-0041). Quem cifra e decifra é `src/offline/`.
  *
- * Tudo isto é apagado quando a pessoa sai da conta, exclui a conta ou outra conta entra.
+ * Tudo isto é apagado quando a pessoa sai da conta, exclui a conta ou outra conta entra. A cópia
+ * e a chave também são apagadas sozinhas, sem mexer na fila (`apagarCopiaDoAparelho`).
  *
  * Este módulo é usado pelo app e também pelo service worker (src/sw.ts), por isso não usa nada
  * que só existe na página (window, document).
@@ -39,16 +43,43 @@ export type LancamentoNaFila = {
   mensagem?: string
 }
 
+/** O que a cópia cobre. Fica sem criptografia: são só datas, nenhum dado financeiro. */
+export type InfoDaCopia = {
+  /** Quando o servidor montou a cópia (ISO, UTC). */
+  geradaEm: string
+  /** Primeiro dia coberto ("2026-01-01"). */
+  de: string
+  /** Último dia dos lançamentos ("2026-12-31"). */
+  ate: string
+  /** Último dia dos vencimentos ("2027-03-31"). */
+  vencimentosAte: string
+  /** Os meses guardados ("2026-01" … "2026-12"), cada um numa parte cifrada. */
+  meses: string[]
+}
+
+/** Uma parte da cópia, cifrada com AES-GCM: o `iv` (novo a cada parte) e os bytes cifrados. */
+export type ParteCifrada = {
+  id: string
+  iv: Uint8Array<ArrayBuffer>
+  dados: ArrayBuffer
+}
+
+type RegistroDaCopia = ParteCifrada | ({ id: 'info' } & InfoDaCopia)
+
 interface EsquemaDoBanco extends DBSchema {
   fila: { key: string; value: LancamentoNaFila }
   /** Um registro só ("lista"), com as categorias na ordem em que a API mandou. */
   categorias: { key: string; value: { id: 'lista'; categorias: Categoria[] } }
   /** Um registro só ("atual"), com quem entrou por último neste aparelho. */
   sessao: { key: string; value: { id: 'atual'; usuario: Usuario } }
+  /** Um registro só ("atual"): a chave da cópia, criada no aparelho e não exportável. */
+  chave: { key: string; value: { id: 'atual'; chave: CryptoKey } }
+  /** As partes cifradas da cópia e o registro "info", sem dados financeiros. */
+  copia: { key: string; value: RegistroDaCopia }
 }
 
 const NOME_DO_BANCO = 'guarda'
-const VERSAO_DO_BANCO = 2
+const VERSAO_DO_BANCO = 3
 
 let conexao: Promise<IDBPDatabase<EsquemaDoBanco>> | null = null
 
@@ -61,12 +92,17 @@ function banco(): Promise<IDBPDatabase<EsquemaDoBanco>> {
   conexao ??= openDB<EsquemaDoBanco>(NOME_DO_BANCO, VERSAO_DO_BANCO, {
     upgrade(db, versaoAntiga) {
       // Versão 1 (M4): fila e categorias. Versão 2 (M5): quem entrou por último.
+      // Versão 3 (M10): a cópia criptografada e a chave dela.
       if (versaoAntiga < 1) {
         db.createObjectStore('fila', { keyPath: 'id' })
         db.createObjectStore('categorias', { keyPath: 'id' })
       }
       if (versaoAntiga < 2) {
         db.createObjectStore('sessao', { keyPath: 'id' })
+      }
+      if (versaoAntiga < 3) {
+        db.createObjectStore('chave', { keyPath: 'id' })
+        db.createObjectStore('copia', { keyPath: 'id' })
       }
     },
   })
@@ -151,20 +187,82 @@ export async function contarNaFila(): Promise<number> {
 }
 
 /**
- * Apaga tudo que o app guarda no aparelho: a fila, as categorias e quem entrou por último. É o
- * que acontece ao sair, ao excluir a conta e ao entrar com outra conta (ADR-0027): os dados de
- * uma pessoa nunca ficam para a próxima.
+ * Apaga tudo que o app guarda no aparelho: a fila, as categorias, quem entrou por último e a
+ * cópia com a chave dela. É o que acontece ao sair, ao excluir a conta e ao entrar com outra
+ * conta (ADR-0027): os dados de uma pessoa nunca ficam para a próxima.
  */
 export async function apagarDadosDoAparelho(): Promise<void> {
   const db = await banco()
   const transacao = db.transaction(
-    ['fila', 'categorias', 'sessao'],
+    ['fila', 'categorias', 'sessao', 'chave', 'copia'],
     'readwrite',
   )
   await Promise.all([
     transacao.objectStore('fila').clear(),
     transacao.objectStore('categorias').clear(),
     transacao.objectStore('sessao').clear(),
+    transacao.objectStore('chave').clear(),
+    transacao.objectStore('copia').clear(),
+    transacao.done,
+  ])
+}
+
+/* ----------------------------------------------------------------- cópia */
+
+/**
+ * Troca a cópia inteira de uma vez, numa transação só: a chave nova, o "info" e as partes já
+ * cifradas. Quem chama cifra antes (o IndexedDB fecha a transação se ela esperar a criptografia).
+ */
+export async function trocarCopia(
+  chave: CryptoKey,
+  info: InfoDaCopia,
+  partes: ParteCifrada[],
+): Promise<void> {
+  const db = await banco()
+  const transacao = db.transaction(['chave', 'copia'], 'readwrite')
+  const copia = transacao.objectStore('copia')
+  // Os pedidos de uma transação rodam na ordem em que foram feitos: o clear vem antes dos puts.
+  await Promise.all([
+    transacao.objectStore('chave').put({ id: 'atual', chave }),
+    copia.clear(),
+    copia.put({ id: 'info', ...info }),
+    ...partes.map((parte) => copia.put(parte)),
+    transacao.done,
+  ])
+}
+
+/** A chave da cópia, ou `undefined` se não há cópia no aparelho. */
+export async function lerChaveDaCopia(): Promise<CryptoKey | undefined> {
+  return (await (await banco()).get('chave', 'atual'))?.chave
+}
+
+/** O que a cópia cobre, ou `undefined` se não há cópia no aparelho. */
+export async function lerInfoDaCopia(): Promise<InfoDaCopia | undefined> {
+  const registro = await (await banco()).get('copia', 'info')
+  if (!registro || !('meses' in registro)) return undefined
+  const { de, ate, vencimentosAte, geradaEm, meses } = registro
+  return { de, ate, vencimentosAte, geradaEm, meses }
+}
+
+/** Uma parte cifrada da cópia, pelo id. */
+export async function lerParteDaCopia(
+  id: string,
+): Promise<ParteCifrada | undefined> {
+  const registro = await (await banco()).get('copia', id)
+  return registro && 'dados' in registro ? registro : undefined
+}
+
+/**
+ * Apaga só a cópia e a chave dela; a fila, as categorias e quem entrou ficam. É o caso da sessão
+ * encerrada pelo servidor, de "Ver sem internet" desligado e de "Apagar dados deste aparelho"
+ * (ADR-0041).
+ */
+export async function apagarCopiaDoAparelho(): Promise<void> {
+  const db = await banco()
+  const transacao = db.transaction(['chave', 'copia'], 'readwrite')
+  await Promise.all([
+    transacao.objectStore('chave').clear(),
+    transacao.objectStore('copia').clear(),
     transacao.done,
   ])
 }
