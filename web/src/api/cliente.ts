@@ -103,6 +103,17 @@ export function definirAoPerderASessao(funcao: (() => void) | undefined): void {
   aoPerderASessao = funcao
 }
 
+let aoAlterarDados: (() => void) | undefined
+
+/**
+ * Quem cuida da cópia para usar sem internet registra aqui o que fazer depois de um pedido que
+ * mudou dados e deu certo (lançar, editar, excluir, importar, pagar): a cópia fica velha e é
+ * baixada de novo (#335, ADR-0041). Os pedidos de `/auth` não contam.
+ */
+export function definirAoAlterarDados(funcao: (() => void) | undefined): void {
+  aoAlterarDados = funcao
+}
+
 /** Parâmetros de consulta (?de=...&ate=...). Os valores `undefined` são ignorados. */
 export type Parametros = Record<string, string | undefined>
 
@@ -131,13 +142,18 @@ export async function requisicao<T>(
   opcoes: Opcoes = {},
 ): Promise<T> {
   try {
+    let resposta: T
     try {
-      return await enviar<T>(metodo, caminho, opcoes)
+      resposta = await enviar<T>(metodo, caminho, opcoes)
     } catch (erro) {
       if (!alteraDados(metodo) || !ehErroDeCsrf(erro)) throw erro
       descartarTokenCsrf()
-      return await enviar<T>(metodo, caminho, opcoes)
+      resposta = await enviar<T>(metodo, caminho, opcoes)
     }
+    if (alteraDados(metodo) && !caminho.startsWith('/auth/')) {
+      aoAlterarDados?.()
+    }
+    return resposta
   } catch (erro) {
     // /auth/entrar e /auth/cadastro respondem 401/403 por motivos próprios (senha errada...).
     if (

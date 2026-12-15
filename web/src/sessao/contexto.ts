@@ -20,7 +20,16 @@ export type EstadoDaSessao =
       confirmada: boolean
       conferindo?: boolean
     }
-  | { situacao: 'anonimo'; motivo?: MotivoDoLogin; semConexao?: boolean }
+  | {
+      situacao: 'anonimo'
+      motivo?: MotivoDoLogin
+      semConexao?: boolean
+      /**
+       * A sessão terminou do lado do servidor (401) e a cópia para usar sem internet foi apagada
+       * por isso (#335, ADR-0041): a tela de entrar avisa.
+       */
+      copiaApagada?: boolean
+    }
 
 export type Sessao = {
   estado: EstadoDaSessao

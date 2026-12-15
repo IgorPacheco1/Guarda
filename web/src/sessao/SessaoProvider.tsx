@@ -7,7 +7,11 @@ import {
   type ReactNode,
 } from 'react'
 import * as api from '../api/auth.ts'
-import { definirAoPerderASessao, ErroDaApi } from '../api/cliente.ts'
+import {
+  definirAoAlterarDados,
+  definirAoPerderASessao,
+  ErroDaApi,
+} from '../api/cliente.ts'
 import { apagarPreferencias } from '../preferencias/apagar.ts'
 import type { Credenciais, NovoCadastro, Usuario } from '../api/tipos.ts'
 import {
@@ -15,6 +19,11 @@ import {
   lerUsuarioDoAparelho,
   prepararParaOUsuario,
 } from '../fila/banco.ts'
+import {
+  apagarCopiaDaSessaoEncerrada,
+  cancelarAtualizacaoDaCopia,
+  pedirAtualizacaoDaCopia,
+} from '../offline/atualizacao.ts'
 import {
   ContextoDaSessao,
   type EstadoDaSessao,
@@ -49,6 +58,10 @@ async function prepararAparelho(usuario: Usuario): Promise<number> {
  * Sem ninguém no aparelho, espera a resposta: 200 abre o app, 401 ou sem conexão mostra o login.
  *
  * Um 401 no meio do uso (a sessão venceu) também leva ao login, pelo gancho do cliente HTTP.
+ *
+ * Também decide a vida da cópia para usar sem internet (#335, ADR-0041): é baixada quando o
+ * servidor confirma a sessão (ao abrir, ao voltar a conexão, ao entrar) e depois de cada mudança
+ * de dados; é apagada no 401, junto com o aviso na tela de entrar, e ao sair (com o resto).
  */
 export function SessaoProvider({
   children,
@@ -75,6 +88,19 @@ export function SessaoProvider({
     if (montado.current) setDescartadosNaTela(quantos)
   }, [])
 
+  /**
+   * Sessão encerrada pelo servidor (401): apaga a cópia e, se havia uma, marca para a tela de
+   * entrar avisar. O estado já foi para "anônimo" antes; aqui só ganha o aviso.
+   */
+  const avisarSeApagouACopia = useCallback(async () => {
+    if (!(await apagarCopiaDaSessaoEncerrada())) return
+    setEstado((atual) =>
+      atual.situacao === 'anonimo' && atual.motivo === 'expirou'
+        ? { ...atual, copiaApagada: true }
+        : atual,
+    )
+  }, [setEstado])
+
   const conferir = useCallback(async () => {
     try {
       const usuario = await api.buscarUsuarioAtual(
@@ -83,6 +109,7 @@ export function SessaoProvider({
       const apagados = await prepararAparelho(usuario)
       if (apagados > 0) setDescartados(apagados)
       setEstado({ situacao: 'logado', usuario, confirmada: true })
+      pedirAtualizacaoDaCopia({ imediata: true })
     } catch (erro) {
       if (erro instanceof ErroDaApi && erro.status === 401) {
         // O gancho do cliente HTTP pode ter chegado antes e já ter guardado o motivo: não apaga.
@@ -93,6 +120,7 @@ export function SessaoProvider({
               ? { situacao: 'anonimo', motivo: 'expirou' }
               : { situacao: 'anonimo' },
         )
+        await avisarSeApagouACopia()
         return
       }
       // Sem conexão, ou servidor fora do ar: não dá para saber. Usa o último usuário do aparelho.
@@ -106,18 +134,21 @@ export function SessaoProvider({
           : { situacao: 'anonimo', semConexao: true }
       })
     }
-  }, [setEstado, setDescartados])
+  }, [setEstado, setDescartados, avisarSeApagouACopia])
 
   useEffect(() => {
     montado.current = true
     // Uma sessão que o servidor derrubou no meio do uso: volta para o login, explicando.
-    definirAoPerderASessao(() =>
+    definirAoPerderASessao(() => {
       setEstado((atual) =>
         atual.situacao === 'logado'
           ? { situacao: 'anonimo', motivo: 'expirou' }
           : atual,
-      ),
-    )
+      )
+      void avisarSeApagouACopia()
+    })
+    // Dados mudaram no servidor: a cópia para usar sem internet fica velha.
+    definirAoAlterarDados(() => pedirAtualizacaoDaCopia())
     // Abrir na hora (#326): quem já entrou neste aparelho não espera o servidor, que pode
     // demorar (servidor acordando, rede lenta). As duas leituras correm juntas; se o servidor
     // responder antes, o usuário do aparelho não sobrescreve a resposta.
@@ -144,9 +175,10 @@ export function SessaoProvider({
     return () => {
       montado.current = false
       definirAoPerderASessao(undefined)
+      definirAoAlterarDados(undefined)
       window.removeEventListener('online', conferir)
     }
-  }, [conferir, setEstado])
+  }, [conferir, setEstado, avisarSeApagouACopia])
 
   const entrar = useCallback(
     async (credenciais: Credenciais) => {
@@ -154,6 +186,7 @@ export function SessaoProvider({
       const apagados = await prepararAparelho(usuario)
       if (apagados > 0) setDescartados(apagados)
       setEstado({ situacao: 'logado', usuario, confirmada: true })
+      pedirAtualizacaoDaCopia({ imediata: true })
     },
     [setEstado, setDescartados],
   )
@@ -164,18 +197,21 @@ export function SessaoProvider({
       const apagados = await prepararAparelho(usuario)
       if (apagados > 0) setDescartados(apagados)
       setEstado({ situacao: 'logado', usuario, confirmada: true })
+      pedirAtualizacaoDaCopia({ imediata: true })
     },
     [setEstado, setDescartados],
   )
 
   const sair = useCallback(async () => {
     await api.sair()
+    cancelarAtualizacaoDaCopia()
     await apagarDadosDoAparelho().catch(() => {})
     apagarPreferencias()
     setEstado({ situacao: 'anonimo', motivo: 'saiu' })
   }, [setEstado])
 
   const aoExcluirConta = useCallback(async () => {
+    cancelarAtualizacaoDaCopia()
     await apagarDadosDoAparelho().catch(() => {})
     apagarPreferencias()
     setEstado({ situacao: 'anonimo', motivo: 'excluida' })
