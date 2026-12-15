@@ -37,6 +37,11 @@ class LimiteExcedidoExceptionTests {
         assertThat(cadastros.getBody().getTitle()).isEqualTo("Muitas contas novas");
         assertThat(cadastros.getBody().getDetail())
                 .isEqualTo("Muitas contas criadas a partir desta rede. Tente de novo em 42 minutos.");
+
+        LimiteExcedidoException copias = LimiteExcedidoException.deCopias(Duration.ofMinutes(10));
+        assertThat(copias.getBody().getTitle()).isEqualTo("Muitas atualizações");
+        assertThat(copias.getBody().getDetail()).isEqualTo(
+                "Os dados para usar sem internet foram pedidos muitas vezes em pouco tempo. Tente de novo em 10 minutos.");
     }
 
     private static String retryAfter(Duration espera) {

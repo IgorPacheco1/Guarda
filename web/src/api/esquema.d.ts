@@ -460,6 +460,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/eu/copia-offline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cópia para usar sem internet
+         * @description Os lançamentos dos últimos 12 meses, as categorias, as contas e os vencimentos até 3 meses à frente, de uma vez. Limitada a 30 por hora por pessoa.
+         */
+        get: operations["copia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contas/vencimentos": {
         parameters: {
             query?: never;
@@ -1149,6 +1169,40 @@ export interface components {
              * @example 7
              */
             totalDeCategorias: number;
+        };
+        CopiaOfflineResponse: {
+            /**
+             * Format: date-time
+             * @description Quando a cópia foi montada (UTC).
+             * @example 2026-12-10T16:50:00Z
+             */
+            geradaEm: string;
+            /**
+             * Format: date
+             * @description Primeiro dia coberto (lançamentos e vencimentos).
+             * @example 2026-01-01
+             */
+            de: string;
+            /**
+             * Format: date
+             * @description Último dia dos lançamentos: o fim do mês atual.
+             * @example 2026-12-31
+             */
+            ate: string;
+            /**
+             * Format: date
+             * @description Último dia dos vencimentos: o fim do 3º mês à frente.
+             * @example 2027-03-31
+             */
+            vencimentosAte: string;
+            /** @description Lançamentos do período, do mais antigo ao mais recente. */
+            transacoes: components["schemas"]["TransacaoResponse"][];
+            /** @description As categorias que a pessoa enxerga. */
+            categorias: components["schemas"]["CategoriaResponse"][];
+            /** @description Todas as contas da pessoa. */
+            contas: components["schemas"]["ContaResponse"][];
+            /** @description Vencimentos de `de` até `vencimentosAte`, mais as atrasadas de até 1 ano, como em `/api/v1/contas/vencimentos`. */
+            vencimentos: components["schemas"]["VencimentoResponse"][];
         };
         Pagamento: {
             /** Format: uuid */
@@ -2925,6 +2979,53 @@ export interface operations {
             };
             /** @description Sem login (ou sessão expirada). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    copia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A cópia. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CopiaOfflineResponse"];
+                };
+            };
+            /** @description Sem login (ou sessão expirada). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Pedida muitas vezes em pouco tempo (com Retry-After). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
