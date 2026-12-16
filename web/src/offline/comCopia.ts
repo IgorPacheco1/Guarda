@@ -1,0 +1,153 @@
+import { ErroDaApi } from '../api/cliente.ts'
+import { listarVencimentos } from '../api/contas.ts'
+import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
+import { buscarSaldo } from '../api/saldo.ts'
+import type {
+  PaginaDeTransacoes,
+  Periodo,
+  Resumo,
+  ResumoDiario,
+  Saldo,
+  Transacao,
+  Vencimento,
+} from '../api/tipos.ts'
+import { listarTransacoes } from '../api/transacoes.ts'
+import { hoje } from '../formatacao/datas.ts'
+import * as calculos from './calculos.ts'
+import { lerContas, lerInfo, lerMes, mesesEntre } from './copia.ts'
+import { marcarComInternet, marcarSemInternet } from './estado.ts'
+
+/**
+ * Consultas que, sem internet, respondem com a cópia do aparelho (#336, ADR-0041).
+ *
+ * O app continua indo à API primeiro. Só quando o pedido fica sem resposta (status 0: sem rede
+ * ou demora, o mesmo critério da fila) é que a cópia entra, e o estado "sem internet" liga a
+ * faixa da tela. Qualquer outro erro da API (400, 500…) segue como erro, como antes. Sem cópia
+ * no aparelho, também segue o erro de sempre.
+ *
+ * Período fora da cópia: `ErroForaDaCopia`, para a tela mostrar "Este mês não está no aparelho".
+ */
+
+export class ErroForaDaCopia extends ErroDaApi {
+  constructor() {
+    super(
+      0,
+      'Fora do aparelho',
+      'Sem internet, e este período não está guardado no aparelho.',
+    )
+    this.name = 'ErroForaDaCopia'
+  }
+}
+
+function semResposta(erro: unknown): boolean {
+  return erro instanceof ErroDaApi && erro.status === 0
+}
+
+async function comCopia<T>(
+  daApi: () => Promise<T>,
+  daCopia: () => Promise<T | undefined>,
+): Promise<T> {
+  try {
+    const resposta = await daApi()
+    marcarComInternet()
+    return resposta
+  } catch (erro) {
+    if (!semResposta(erro)) throw erro
+    const info = await lerInfo().catch(() => undefined)
+    if (!info) throw erro
+    marcarSemInternet(info)
+    const daCopiaLida = await daCopia().catch(() => undefined)
+    if (daCopiaLida === undefined) throw new ErroForaDaCopia()
+    return daCopiaLida
+  }
+}
+
+/** Os lançamentos do período, se todos os meses dele estão na cópia. */
+async function transacoesDoPeriodo(
+  periodo: Periodo,
+): Promise<Transacao[] | undefined> {
+  const todas: Transacao[] = []
+  for (const mes of mesesEntre(periodo.de, periodo.ate)) {
+    const doMes = await lerMes(mes)
+    if (!doMes) return undefined
+    todas.push(...doMes)
+  }
+  return calculos.doPeriodo(todas, periodo)
+}
+
+export function buscarSaldoOuCopia(periodo: Periodo): Promise<Saldo> {
+  return comCopia(
+    () => buscarSaldo(periodo),
+    async () => {
+      const transacoes = await transacoesDoPeriodo(periodo)
+      return transacoes && calculos.saldo(transacoes, periodo)
+    },
+  )
+}
+
+export function buscarResumoOuCopia(periodo: Periodo): Promise<Resumo> {
+  return comCopia(
+    () => buscarResumo(periodo),
+    async () => {
+      const transacoes = await transacoesDoPeriodo(periodo)
+      return transacoes && calculos.resumo(transacoes, periodo)
+    },
+  )
+}
+
+export function buscarResumoDiarioOuCopia(
+  periodo: Periodo,
+): Promise<ResumoDiario> {
+  return comCopia(
+    () => buscarResumoDiario(periodo),
+    async () => {
+      const transacoes = await transacoesDoPeriodo(periodo)
+      return transacoes && calculos.resumoDiario(transacoes, periodo)
+    },
+  )
+}
+
+/** Uma página dos lançamentos do período, da mais recente para a mais antiga. */
+export function listarTransacoesDoPeriodoOuCopia(
+  periodo: Periodo,
+  numero: number,
+  tamanho: number,
+): Promise<PaginaDeTransacoes> {
+  return comCopia(
+    () => listarTransacoes({ periodo, pagina: numero, tamanho }),
+    async () => {
+      const transacoes = await transacoesDoPeriodo(periodo)
+      return transacoes && calculos.pagina(transacoes, numero, tamanho)
+    },
+  )
+}
+
+/**
+ * Os vencimentos do período. Diz também se vieram da cópia: sem internet, a tela não oferece
+ * pagar (pagar pede conexão).
+ */
+export function listarVencimentosOuCopia(
+  periodo: Periodo,
+): Promise<{ vencimentos: Vencimento[]; daCopia: boolean }> {
+  return comCopia<{ vencimentos: Vencimento[]; daCopia: boolean }>(
+    async () => ({
+      vencimentos: await listarVencimentos(periodo),
+      daCopia: false,
+    }),
+    async () => {
+      const info = await lerInfo()
+      const contas = await lerContas()
+      if (!info || !contas) return undefined
+      if (periodo.de < info.de || periodo.ate > info.vencimentosAte)
+        return undefined
+      return {
+        vencimentos: calculos.vencimentosDoPeriodo(
+          contas.vencimentos,
+          periodo,
+          hoje(),
+        ),
+        daCopia: true,
+      }
+    },
+  )
+}
