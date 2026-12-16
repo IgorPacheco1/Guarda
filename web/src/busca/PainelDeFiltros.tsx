@@ -22,7 +22,10 @@ type Props = {
  */
 export function PainelDeFiltros({ filtro, aoAplicar }: Props) {
   const [rascunho, setRascunho] = useState(filtro)
-  const { estado } = useCategorias()
+  // Sem internet, as categorias guardadas no aparelho servem para filtrar a cópia (#338).
+  const { estado } = useCategorias(undefined, {
+    lerDoAparelhoSemInternet: true,
+  })
 
   function mudar(mudanca: Partial<FiltroDaBusca>) {
     setRascunho((atual) => ({ ...atual, ...mudanca }))

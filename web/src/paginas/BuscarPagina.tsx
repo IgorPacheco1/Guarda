@@ -17,6 +17,9 @@ import { TelaVazia } from '../componentes/TelaVazia.tsx'
 import { CarregarMais } from '../componentes/CarregarMais.tsx'
 import { ListaDoMes } from '../mes/ListaDoMes.tsx'
 import estilosDoMes from '../mes/Mes.module.css'
+import { useSemInternet } from '../offline/estado.ts'
+import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
+import { mesesGuardadosEmTexto } from '../offline/textoDaFaixa.ts'
 
 /** Quanto esperar depois da última tecla para buscar: não sai um pedido a cada letra. */
 export const ESPERA_DA_DIGITACAO_MS = 500
@@ -28,6 +31,9 @@ export const ESPERA_DA_DIGITACAO_MS = 500
  * A busca fica no endereço (/buscar?descricao=uber&tipo=DESPESA), como o mês na tela do mês:
  * voltar, recarregar ou abrir o endereço de novo mostra a mesma busca. Sem nada preenchido, a
  * tela lista todos os lançamentos, do mais recente para o mais antigo.
+ *
+ * Sem internet (#338, ADR-0041), a busca roda nos lançamentos guardados no aparelho, com os
+ * mesmos filtros, e a tela avisa qual período eles cobrem. Quando a conexão volta, busca na API.
  */
 export function BuscarPagina() {
   const [parametros, setParametros] = useSearchParams()
@@ -36,6 +42,13 @@ export function BuscarPagina() {
   const consulta = new URLSearchParams(paraEndereco(filtro)).toString()
   const { dados, tentarDeNovo, carregarMais } = useBusca(consulta)
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const offline = useSemInternet()
+
+  // A conexão voltou: busca de novo na API, e a faixa "Sem internet" some.
+  useEffect(() => {
+    window.addEventListener('online', tentarDeNovo)
+    return () => window.removeEventListener('online', tentarDeNovo)
+  }, [tentarDeNovo])
 
   // O campo de texto muda a cada tecla; o endereço (e a busca) só depois da pausa. Se o endereço
   // mudar por outro caminho (voltar, "Limpar busca"), o campo acompanha. Ajustar o estado durante
@@ -70,6 +83,7 @@ export function BuscarPagina() {
 
   return (
     <>
+      <FaixaSemInternet />
       <CabecalhoPagina titulo="Buscar" />
 
       <form
@@ -112,6 +126,13 @@ export function BuscarPagina() {
       {periodoIncompleto(filtro) && (
         <p className={styles.aviso}>
           Escolha as duas datas para filtrar por período.
+        </p>
+      )}
+
+      {offline.semInternet && (
+        <p className={styles.aviso}>
+          Sem internet, a busca olha só os lançamentos guardados neste aparelho:{' '}
+          {mesesGuardadosEmTexto(offline.info.meses)}.
         </p>
       )}
 

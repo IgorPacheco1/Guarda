@@ -27,6 +27,7 @@ import { useTransacoesDoMes } from '../mes/useTransacoesDoMes.ts'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
 import { useSemInternet } from '../offline/estado.ts'
 import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
+import { mesesGuardadosEmTexto } from '../offline/textoDaFaixa.ts'
 import { lerEsconderValores } from '../preferencias/esconderValores.ts'
 
 /**
@@ -112,7 +113,7 @@ export function MesPagina() {
         <TelaVazia
           icone={CloudOff}
           titulo="Este mês não está no aparelho"
-          texto={`Sem internet, dá para ver de ${formatarMes(meses[0]).toLowerCase()} a ${formatarMes(meses[meses.length - 1]).toLowerCase()}. Conecte-se para ver este mês.`}
+          texto={`Sem internet, dá para ver de ${mesesGuardadosEmTexto(meses)}. Conecte-se para ver este mês.`}
           acao={
             <button
               type="button"
