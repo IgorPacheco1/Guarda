@@ -9,7 +9,7 @@ import { situacaoEmTexto } from './vencimentos.ts'
 /**
  * Uma conta com o botão de pagar ou receber ali mesmo (#308): no cartão do Mês e no dia escolhido
  * do calendário das Contas (#309). A atrasada tem ícone e texto, não só a cor; a já paga mostra
- * quando foi paga e não tem botão.
+ * quando foi paga e não tem botão. Sem `aoPagar` (sem internet, #336), também não tem botão.
  */
 export function LinhaComPagar({
   vencimento,
@@ -20,7 +20,7 @@ export function LinhaComPagar({
   vencimento: Vencimento
   hoje: string
   destaque: boolean
-  aoPagar: () => void
+  aoPagar?: () => void
 }) {
   const { categoria } = vencimento
   const receita = categoria.tipo === 'RECEITA'
@@ -50,7 +50,7 @@ export function LinhaComPagar({
         <span className={receita ? `${mes.valor} ${mes.receita}` : mes.valor}>
           <Valor valor={vencimento.valor} tipo={categoria.tipo} />
         </span>
-        {vencimento.situacao !== 'PAGA' && (
+        {vencimento.situacao !== 'PAGA' && aoPagar && (
           <button
             type="button"
             // O nome inclui a conta ("Pagar Aluguel"): com várias, "Pagar" sozinho não diz qual.
