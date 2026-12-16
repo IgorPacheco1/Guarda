@@ -29,6 +29,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   de hoje, 13:50" aparece no topo e some quando a conexão volta. As próximas contas aparecem sem o
   botão de pagar, e um mês fora da cópia mostra "Este mês não está no aparelho".
 
+### Alterado
+- Lançamentos aguardando envio na lista do Mês (#337, ADR-0041): os da fila aparecem no dia deles,
+  marcados com "Aguardando envio", com e sem internet, e continuam fora do saldo ("Sem os 2
+  lançamentos aguardando envio"). Quando chegam ao servidor, viram lançamentos normais sem sumir
+  da tela nem aparecer duas vezes. Recarregar a mesma lista mantém a antiga na tela até a nova chegar.
+
 ## [0.11.0] - 2026-12-08
 
 Contas a pagar e a receber (M9): o app lembra o que vai vencer e o que vai entrar, e pagar ou receber

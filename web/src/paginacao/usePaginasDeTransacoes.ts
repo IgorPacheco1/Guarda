@@ -37,7 +37,7 @@ export type FonteDeTransacoes = {
 
 const ERRO_AO_CARREGAR_MAIS = 'Não foi possível carregar mais lançamentos.'
 
-type Resposta = { chave: string; dados: PaginasDeTransacoes }
+type Resposta = { chave: string; consulta: string; dados: PaginasDeTransacoes }
 
 /**
  * Uma lista de transações em páginas, com rolagem infinita (#92, #153). Usado pela tela do mês
@@ -72,6 +72,7 @@ export function usePaginasDeTransacoes(
         if (ativo) {
           setResposta({
             chave,
+            consulta,
             dados: {
               situacao: 'pronto',
               transacoes: pagina.itens,
@@ -87,6 +88,7 @@ export function usePaginasDeTransacoes(
         if (ativo) {
           setResposta({
             chave,
+            consulta,
             dados: {
               situacao: 'erro',
               mensagem: fonte.mensagemDoErro(erro, fonte.erroAoCarregar),
@@ -101,8 +103,17 @@ export function usePaginasDeTransacoes(
 
   const tentarDeNovo = useCallback(() => setTentativa((n) => n + 1), [])
 
+  // Buscando de novo a mesma lista (depois de enviar a fila, #337): a lista que já estava na tela
+  // fica até a nova chegar, em vez de piscar "Carregando…". Outra consulta começa do zero.
+  const atualizando =
+    resposta !== null &&
+    resposta.chave !== chave &&
+    resposta.consulta === consulta &&
+    resposta.dados.situacao === 'pronto'
   const dados: PaginasDeTransacoes =
-    resposta?.chave === chave ? resposta.dados : { situacao: 'carregando' }
+    resposta?.chave === chave || atualizando
+      ? resposta.dados
+      : { situacao: 'carregando' }
 
   /** Muda os dados da tela, mas só se eles ainda forem do mesmo pedido (mesma chave). */
   const atualizarSeForDoMesmoPedido = useCallback(
@@ -112,7 +123,7 @@ export function usePaginasDeTransacoes(
     ) => {
       setResposta((atual) =>
         atual?.chave === chaveDoPedido
-          ? { chave: chaveDoPedido, dados: mudar(atual.dados) }
+          ? { ...atual, dados: mudar(atual.dados) }
           : atual,
       )
     },
@@ -120,7 +131,9 @@ export function usePaginasDeTransacoes(
   )
 
   const proximaPagina =
-    dados.situacao === 'pronto' && dados.temMais ? dados.pagina + 1 : null
+    !atualizando && dados.situacao === 'pronto' && dados.temMais
+      ? dados.pagina + 1
+      : null
 
   const carregarMais = useCallback(() => {
     if (proximaPagina === null || pedindoMais.current === chave) return
