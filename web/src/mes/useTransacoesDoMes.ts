@@ -1,6 +1,6 @@
 import { ErroDaApi } from '../api/cliente.ts'
-import { listarTransacoes } from '../api/transacoes.ts'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
+import { listarTransacoesDoPeriodoOuCopia } from '../offline/comCopia.ts'
 import {
   usePaginasDeTransacoes,
   type FonteDeTransacoes,
@@ -14,9 +14,9 @@ import {
 export const TRANSACOES_POR_PAGINA = 50
 
 const TRANSACOES_DO_MES: FonteDeTransacoes = {
-  // A consulta é o próprio mês ("2026-11").
+  // A consulta é o próprio mês ("2026-11"). Sem internet, a página vem da cópia (#336).
   buscarPagina: (mes, pagina, tamanho) =>
-    listarTransacoes({ periodo: periodoDoMes(mes as Mes), pagina, tamanho }),
+    listarTransacoesDoPeriodoOuCopia(periodoDoMes(mes as Mes), pagina, tamanho),
   tamanho: TRANSACOES_POR_PAGINA,
   erroAoCarregar: 'Não foi possível carregar os lançamentos.',
   mensagemDoErro: (erro, padrao) =>

@@ -224,8 +224,15 @@ export function sessaoPadrao() {
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
-    // A cópia para usar sem internet (#335), baixada quando a sessão é confirmada: vazia.
-    http.get(`${API}/eu/copia-offline`, () => HttpResponse.json(COPIA_VAZIA)),
+    // A cópia para usar sem internet (#335), pedida quando a sessão é confirmada. Por padrão o
+    // servidor falso não entrega nenhuma: sem cópia no aparelho, uma falha de rede nos testes
+    // continua sendo erro (#336). Quem testa o offline guarda a cópia ou combina esta resposta.
+    http.get(`${API}/eu/copia-offline`, () =>
+      HttpResponse.json(
+        { title: 'Indisponível', status: 503, detail: 'Sem cópia nos testes.' },
+        { status: 503 },
+      ),
+    ),
     http.get(`${API}/auth/csrf`, () =>
       HttpResponse.json({ token: 'token-de-teste', cabecalho: 'X-XSRF-TOKEN' }),
     ),

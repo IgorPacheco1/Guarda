@@ -223,7 +223,12 @@ describe('sessão no app (#130)', () => {
 
   describe('cópia para usar sem internet (#335, ADR-0041)', () => {
     it('ao confirmar a sessão, baixa e guarda a cópia', async () => {
-      servidor.use(...respostasPadrao())
+      servidor.use(
+        ...respostasPadrao(),
+        http.get(`${API}/eu/copia-offline`, () =>
+          HttpResponse.json(COPIA_VAZIA),
+        ),
+      )
 
       renderizarApp('/mes', CARREGANDO)
 

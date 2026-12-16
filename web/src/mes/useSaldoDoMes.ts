@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErroDaApi } from '../api/cliente.ts'
-import { buscarSaldo } from '../api/saldo.ts'
 import type { Saldo } from '../api/tipos.ts'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
+import { buscarSaldoOuCopia } from '../offline/comCopia.ts'
 
 export type SaldoDoMes =
   | { situacao: 'carregando' }
@@ -16,6 +16,8 @@ type Resposta = { chave: string; dados: SaldoDoMes }
  * (useTransacoesDoMes) e do resumo (useResumoDoMes), como o resumo já fazia (#96): se só o saldo
  * falhar, a lista continua na tela, e o "Tentar de novo" do saldo pede só ele (#153).
  *
+ * Sem internet, o saldo vem da cópia do aparelho (#336, ADR-0041).
+ *
  * A "chave" (mês + tentativa) funciona como nos outros hooks do mês: resposta atrasada de outro
  * mês é ignorada.
  */
@@ -26,7 +28,7 @@ export function useSaldoDoMes(mes: Mes) {
 
   useEffect(() => {
     let ativo = true
-    buscarSaldo(periodoDoMes(mes))
+    buscarSaldoOuCopia(periodoDoMes(mes))
       .then((saldo) => {
         if (ativo) setResposta({ chave, dados: { situacao: 'pronto', saldo } })
       })

@@ -1,5 +1,5 @@
-import { CalendarPlus, Lightbulb } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { CalendarPlus, CloudOff, Lightbulb } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CarregarMais } from '../componentes/CarregarMais.tsx'
 import { TelaVazia } from '../componentes/TelaVazia.tsx'
@@ -24,6 +24,8 @@ import { useResumoDoMes } from '../mes/useResumoDoMes.ts'
 import { useSaldoDoMes } from '../mes/useSaldoDoMes.ts'
 import { useTransacoesDoMes } from '../mes/useTransacoesDoMes.ts'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
+import { useSemInternet } from '../offline/estado.ts'
+import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
 import { lerEsconderValores } from '../preferencias/esconderValores.ts'
 
 /**
@@ -37,6 +39,10 @@ import { lerEsconderValores } from '../preferencias/esconderValores.ts'
  * O mês fica no endereço (/mes?m=2026-10). Assim o "voltar" do celular volta para o mês que
  * estava aberto antes, e recarregar a página não perde o mês. Sem `m` (ou com um valor
  * inválido), mostra o mês atual.
+ *
+ * Sem internet (#336, ADR-0041), tudo vem da cópia do aparelho, com a faixa "Sem internet · dados
+ * de…" no topo; um mês fora da cópia mostra "Este mês não está no aparelho". Quando a conexão
+ * volta, a tela busca tudo de novo na API.
  */
 export function MesPagina() {
   const [parametros, setParametros] = useSearchParams()
@@ -75,11 +81,47 @@ export function MesPagina() {
     [visiveis],
   )
   const fila = useFila(aoEnviarDaFila)
+  const offline = useSemInternet()
+
+  // A conexão voltou: busca tudo de novo na API, e a faixa "Sem internet" some.
+  useEffect(() => {
+    window.addEventListener('online', aoEnviarDaFila)
+    return () => window.removeEventListener('online', aoEnviarDaFila)
+  }, [aoEnviarDaFila])
+
+  if (offline.semInternet && !offline.info.meses.includes(mes)) {
+    const { meses } = offline.info
+    const atual = mesAtual()
+    return (
+      <>
+        <FaixaSemInternet />
+        <SeletorDeMes
+          mes={mes}
+          aoMudar={(novo) => setParametros({ m: novo })}
+        />
+        <TelaVazia
+          icone={CloudOff}
+          titulo="Este mês não está no aparelho"
+          texto={`Sem internet, dá para ver de ${formatarMes(meses[0]).toLowerCase()} a ${formatarMes(meses[meses.length - 1]).toLowerCase()}. Conecte-se para ver este mês.`}
+          acao={
+            <button
+              type="button"
+              className={styles.botaoSecundario}
+              onClick={() => setParametros({ m: atual })}
+            >
+              Ir para {formatarMes(atual).toLowerCase()}
+            </button>
+          }
+        />
+      </>
+    )
+  }
   const temLancamentos =
     dados.situacao === 'pronto' && dados.transacoes.length > 0
 
   return (
     <ContextoDosValores value={valores}>
+      <FaixaSemInternet />
       <SeletorDeMes mes={mes} aoMudar={(novo) => setParametros({ m: novo })} />
       <AvisoDePendentes fila={fila} />
       <div className={styles.colunas}>
