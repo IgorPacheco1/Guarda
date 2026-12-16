@@ -156,7 +156,9 @@ export function listarTransacoesOuCopia(
 
 /**
  * Os vencimentos do período. Diz também se vieram da cópia: sem internet, a tela não oferece
- * pagar (pagar pede conexão).
+ * pagar (pagar pede conexão). A cópia tem os vencimentos até 3 meses à frente: um período que
+ * passa disso (a lista das Contas vai até 1 ano) mostra só a parte guardada (#339); um período
+ * todo fora dela é `ErroForaDaCopia`.
  */
 export function listarVencimentosOuCopia(
   periodo: Periodo,
@@ -170,12 +172,16 @@ export function listarVencimentosOuCopia(
       const info = await lerInfo()
       const contas = await lerContas()
       if (!info || !contas) return undefined
-      if (periodo.de < info.de || periodo.ate > info.vencimentosAte)
-        return undefined
+      const guardado = {
+        de: periodo.de < info.de ? info.de : periodo.de,
+        ate:
+          periodo.ate > info.vencimentosAte ? info.vencimentosAte : periodo.ate,
+      }
+      if (guardado.de > guardado.ate) return undefined
       return {
         vencimentos: calculos.vencimentosDoPeriodo(
           contas.vencimentos,
-          periodo,
+          guardado,
           hoje(),
         ),
         daCopia: true,

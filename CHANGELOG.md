@@ -32,6 +32,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   categoria, valor e período) sobre os lançamentos guardados no aparelho e avisa qual período eles
   cobrem; um período que passa da cópia busca só na parte guardada. As categorias do filtro vêm da
   lista guardada no aparelho.
+- Ver as contas sem internet (#339, ADR-0041): a lista e o calendário das Contas saem da cópia do
+  aparelho, com a situação refeita pela data de hoje (uma conta que venceu desde a cópia aparece
+  atrasada). Sem internet a tela é só para ver: criar, editar, pagar e "Adicionar ao calendário"
+  somem até a conexão voltar. Um mês do calendário além da cópia avisa que não está no aparelho.
 
 ### Alterado
 - Lançamentos aguardando envio na lista do Mês (#337, ADR-0041): os da fila aparecem no dia deles,
