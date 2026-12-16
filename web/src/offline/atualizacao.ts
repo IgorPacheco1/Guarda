@@ -1,6 +1,7 @@
 import { buscarCopiaOffline } from '../api/copia.ts'
 import { lerVerSemInternet } from '../preferencias/verSemInternet.ts'
 import { apagarCopia, guardarCopia, lerInfo } from './copia.ts'
+import { marcarComInternet } from './estado.ts'
 
 /**
  * **Quando** a cópia do aparelho é baixada de novo (#335, ADR-0041).
@@ -84,6 +85,8 @@ async function buscarEGuardar(): Promise<void> {
 /** Esquece o que estava agendado e descarta uma busca no caminho (ao sair da conta, no 401). */
 export function cancelarAtualizacaoDaCopia(): void {
   geracao += 1
+  // A cópia vai embora (sair, 401): nenhuma tela deve continuar dizendo que mostra dados dela.
+  marcarComInternet()
   if (agendada) clearTimeout(agendada.timer)
   agendada = undefined
   pedidaDuranteABusca = false
