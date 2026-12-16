@@ -2,7 +2,7 @@
   "name": "guarda-web",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "0.12.0-snapshot",
+  "version": "0.12.0",
   "description": "PWA do Guardá (React + TypeScript + Vite)",
   "type": "module",
   "engines": {
@@ -56,7 +56,7 @@
   },
   "overrides": {
     "workbox-build": {
-      "glob": "14.0.3"
+      "glob": "14.0.9"
     }
   }
 }
