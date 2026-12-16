@@ -10,6 +10,7 @@ import type {
   Transacao,
   Vencimento,
 } from '../api/tipos.ts'
+import type { FiltroDeTransacoes } from '../api/transacoes.ts'
 
 /**
  * As contas que a API faz, refeitas no app para quando não há internet (#336, ADR-0041), a partir
@@ -205,4 +206,34 @@ export function vencimentosDoPeriodo(
           vencimento.vencimento < periodo.de &&
           vencimento.vencimento >= inicioDasAtrasadas),
     )
+}
+
+/**
+ * `GET /transacoes` com filtros (#338), como a `EspecificacaoDeTransacoes` do backend: período
+ * (as duas datas), categoria, tipo, texto contido na descrição sem diferenciar maiúsculas e
+ * valor mínimo e máximo, com as pontas incluídas. Sem descrição, o lançamento não passa num
+ * filtro de texto.
+ */
+export function filtrar(
+  transacoes: Transacao[],
+  filtro: FiltroDeTransacoes,
+): Transacao[] {
+  const texto = filtro.descricao?.toLowerCase()
+  const minimo =
+    filtro.valorMinimo === undefined ? undefined : centavos(filtro.valorMinimo)
+  const maximo =
+    filtro.valorMaximo === undefined ? undefined : centavos(filtro.valorMaximo)
+  const doPeriodoPedido = filtro.periodo
+    ? doPeriodo(transacoes, filtro.periodo)
+    : transacoes
+  return doPeriodoPedido.filter(
+    (transacao) =>
+      (!filtro.categoriaId || transacao.categoria.id === filtro.categoriaId) &&
+      (!filtro.tipo || transacao.categoria.tipo === filtro.tipo) &&
+      (!texto ||
+        (transacao.descricao !== null &&
+          transacao.descricao.toLowerCase().includes(texto))) &&
+      (minimo === undefined || centavos(transacao.valor) >= minimo) &&
+      (maximo === undefined || centavos(transacao.valor) <= maximo),
+  )
 }

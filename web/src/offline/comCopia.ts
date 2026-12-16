@@ -11,10 +11,16 @@ import type {
   Transacao,
   Vencimento,
 } from '../api/tipos.ts'
-import { listarTransacoes } from '../api/transacoes.ts'
+import { listarTransacoes, type FiltroDeTransacoes } from '../api/transacoes.ts'
 import { hoje } from '../formatacao/datas.ts'
 import * as calculos from './calculos.ts'
-import { lerContas, lerInfo, lerMes, mesesEntre } from './copia.ts'
+import {
+  lerContas,
+  lerInfo,
+  lerMes,
+  lerTodasAsTransacoes,
+  mesesEntre,
+} from './copia.ts'
 import { marcarComInternet, marcarSemInternet } from './estado.ts'
 
 /**
@@ -118,6 +124,32 @@ export function listarTransacoesDoPeriodoOuCopia(
     async () => {
       const transacoes = await transacoesDoPeriodo(periodo)
       return transacoes && calculos.pagina(transacoes, numero, tamanho)
+    },
+  )
+}
+
+/** Tamanho de página da API quando o filtro não diz (ADR-0017). */
+const TAMANHO_PADRAO = 20
+
+/**
+ * A Busca (#338): os mesmos filtros da API sobre todos os lançamentos guardados. Um período que
+ * passa da cópia busca só na parte guardada: a tela avisa qual é.
+ */
+export function listarTransacoesOuCopia(
+  filtro: FiltroDeTransacoes,
+): Promise<PaginaDeTransacoes> {
+  return comCopia(
+    () => listarTransacoes(filtro),
+    async () => {
+      const transacoes = await lerTodasAsTransacoes()
+      return (
+        transacoes &&
+        calculos.pagina(
+          calculos.filtrar(transacoes, filtro),
+          filtro.pagina ?? 1,
+          filtro.tamanho ?? TAMANHO_PADRAO,
+        )
+      )
     },
   )
 }
