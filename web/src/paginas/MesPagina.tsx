@@ -22,6 +22,7 @@ import { useComparacao } from '../mes/useComparacao.ts'
 import { useGastoPorDia } from '../mes/useGastoPorDia.ts'
 import { useResumoDoMes } from '../mes/useResumoDoMes.ts'
 import { useSaldoDoMes } from '../mes/useSaldoDoMes.ts'
+import { usePendentesNaLista } from '../mes/usePendentesNaLista.ts'
 import { useTransacoesDoMes } from '../mes/useTransacoesDoMes.ts'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
 import { useSemInternet } from '../offline/estado.ts'
@@ -82,6 +83,15 @@ export function MesPagina() {
   )
   const fila = useFila(aoEnviarDaFila)
   const offline = useSemInternet()
+  const temLancamentos =
+    dados.situacao === 'pronto' && dados.transacoes.length > 0
+  // Os aguardando envio entram na lista, fora do saldo (#337).
+  const { naLista: pendentes, aguardando } = usePendentesNaLista(
+    fila.todos,
+    mes,
+    dados.situacao === 'pronto' ? dados.transacoes : null,
+  )
+  const temNaLista = temLancamentos || pendentes.length > 0
 
   // A conexão voltou: busca tudo de novo na API, e a faixa "Sem internet" some.
   useEffect(() => {
@@ -116,8 +126,6 @@ export function MesPagina() {
       </>
     )
   }
-  const temLancamentos =
-    dados.situacao === 'pronto' && dados.transacoes.length > 0
 
   return (
     <ContextoDosValores value={valores}>
@@ -131,6 +139,7 @@ export function MesPagina() {
           <CartaoDoSaldo
             dados={saldo.dados}
             aoTentarDeNovo={saldo.tentarDeNovo}
+            aguardando={aguardando}
           />
           {comparacao.texto && (
             <p className={styles.insight}>
@@ -175,7 +184,12 @@ export function MesPagina() {
             </div>
           )}
 
-          {dados.situacao === 'pronto' && !temLancamentos && (
+          {/* Sem a lista do servidor, os que aguardam envio continuam à vista (#337). */}
+          {dados.situacao === 'erro' && pendentes.length > 0 && (
+            <ListaDoMes transacoes={[]} pendentes={pendentes} />
+          )}
+
+          {dados.situacao === 'pronto' && !temNaLista && (
             <TelaVazia
               icone={CalendarPlus}
               titulo={`Nenhum lançamento em ${formatarMes(mes).toLowerCase()}`}
@@ -194,9 +208,9 @@ export function MesPagina() {
             />
           )}
 
-          {dados.situacao === 'pronto' && temLancamentos && (
+          {dados.situacao === 'pronto' && temNaLista && (
             <>
-              <ListaDoMes transacoes={dados.transacoes} />
+              <ListaDoMes transacoes={dados.transacoes} pendentes={pendentes} />
               {dados.temMais && (
                 <CarregarMais
                   aoCarregar={carregarMais}
