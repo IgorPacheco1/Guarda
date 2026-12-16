@@ -8,6 +8,14 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+## [0.12.0] - 2026-12-15
+
+Offline seguro (M10): sem internet, dá para ver o Mês, a Busca e as Contas, a partir de uma cópia dos
+últimos 12 meses guardada no aparelho e criptografada com uma chave que não sai dele. Uma faixa diz de
+quando são os dados, e os lançamentos que ainda aguardam envio aparecem na lista do Mês, fora do
+saldo. A cópia é apagada ao sair, quando a sessão termina e por uma tela nova, Conta › Dados neste
+aparelho, onde também dá para desligar "Ver sem internet" num aparelho que não é seu.
+
 ### Adicionado
 - Cópia dos dados para usar sem internet (#333, ADR-0041): `GET /api/v1/eu/copia-offline` entrega de uma
   vez os lançamentos dos últimos 12 meses (do 1º dia do mês, 11 meses atrás, até o fim do mês atual, no
@@ -46,6 +54,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   marcados com "Aguardando envio", com e sem internet, e continuam fora do saldo ("Sem os 2
   lançamentos aguardando envio"). Quando chegam ao servidor, viram lançamentos normais sem sumir
   da tela nem aparecer duas vezes. Recarregar a mesma lista mantém a antiga na tela até a nova chegar.
+
+### Segurança
+- `glob` do build do PWA no 14.0.9 (override do `workbox-build`, ADR-0015), corrigindo dois alertas
+  moderados do Dependabot (GHSA-qxr8-q827-836c e GHSA-c6wh-w8c3-cv3g). Só afetava o build; o app no
+  aparelho não usa o `glob`.
 
 ## [0.11.0] - 2026-12-08
 

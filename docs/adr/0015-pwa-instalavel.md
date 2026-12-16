@@ -78,6 +78,16 @@ Logo depois do merge (#83), os alertas de build foram revistos:
   passar a pedir um `glob` corrigido. O override força uma versão que os autores do plugin não
   testaram; o CI e a checagem do PWA são a garantia enquanto ele existir.
 
+## Atualização (2026-12-15, #341): `glob` 14.0.9 no override
+
+O Dependabot abriu dois alertas moderados no `glob` 14.0.3 que o override punha no `workbox-build`
+(GHSA-qxr8-q827-836c: padrões de `ignore` sem o limite de expansão de chaves, CPU alta; e
+GHSA-c6wh-w8c3-cv3g: `ignore` absoluto que deixa de valer quando a pasta tem chaves no nome).
+Os dois foram corrigidos no 14.0.6. Aqui o `glob` só lista os arquivos do próprio build, sem padrão
+vindo de fora, então o risco era baixo; mesmo assim o override subiu para o 14.0.9 (o último da
+linha 14). `npm audit`: 0 alertas. O build gera o `sw.js` com o mesmo precache de antes. O motivo de
+existir o override, e quando removê-lo, continuam os da atualização de 2026-11-05.
+
 ## Atualização (2026-11-09): service worker próprio para o lançamento offline
 
 O ADR-0019 (lançamento offline, #99) troca o modo `generateSW` pelo `injectManifest`: o service

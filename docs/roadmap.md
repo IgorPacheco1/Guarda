@@ -430,7 +430,7 @@ Planejamento na #299, com os protótipos das telas aprovados pelo autor.
 - Assinatura do calendário por link (`webcal://`): depois da Produção.
 - Notificações do próprio app: dependem do servidor no ar.
 
-## M10: Offline seguro (v0.12.0, em andamento)
+## M10: Offline seguro (v0.12.0, concluído)
 
 **Objetivo:** ver o Mês, a Busca e as Contas sem internet, com os dados criptografados no aparelho.
 Planejamento na #331, com os protótipos das telas aprovados pelo autor.
@@ -465,6 +465,23 @@ Planejamento na #331, com os protótipos das telas aprovados pelo autor.
 | 9 | Contas sem internet (#339) | Lista e calendário pela cópia, sem criar nem pagar |
 | 10 | Dados neste aparelho (#340) | "Ver sem internet", última atualização e "Apagar dados deste aparelho" |
 | 11 | Revisão e v0.12.0 (#341) | Revisão de segurança, roteiro em modo avião e release |
+
+### Como terminou
+
+- A cópia veio de uma rota só, com os vencimentos calculados no servidor; as contas do Mês e os
+  filtros da Busca são refeitos no app em centavos inteiros, e os testes conferem que dão o mesmo
+  resultado da API (inclusive o percentual arredondado como o Java).
+- A `fake-indexeddb` guardou a chave do WebCrypto sem problema: os testes usam a chave de verdade.
+- Nos testes, o servidor falso deixou de entregar cópia por padrão: sem isso, testes antigos que
+  simulam falha de rede passavam a cair na cópia.
+- Para o lançamento confirmado não sumir e voltar na lista do Mês, recarregar a mesma lista passou a
+  manter a antiga na tela até a nova chegar (vale também para a Busca). O teste que confere isso
+  falha sem a proteção.
+- "Ver sem internet" é preferência do aparelho e não é apagada ao sair, ao contrário do tema: num
+  computador compartilhado, quem desligou não quer que a próxima pessoa deixe a cópia guardada.
+- Revisão na #341: nada da cópia em texto puro no IndexedDB, a chave não exportável, cada caso de
+  apagar e a rota da cópia (isolamento, limite, `no-store`). Falta conferir à mão, num Android e num
+  iPhone, o roteiro em modo avião.
 
 ### Fora do M10
 
