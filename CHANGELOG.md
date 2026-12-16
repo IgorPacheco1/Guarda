@@ -28,6 +28,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   mesmas regras do servidor (centavos inteiros, percentual com uma casa). A faixa "Sem internet · dados
   de hoje, 13:50" aparece no topo e some quando a conexão volta. As próximas contas aparecem sem o
   botão de pagar, e um mês fora da cópia mostra "Este mês não está no aparelho".
+- Buscar sem internet (#338, ADR-0041): a Busca aplica os mesmos filtros da API (texto, tipo,
+  categoria, valor e período) sobre os lançamentos guardados no aparelho e avisa qual período eles
+  cobrem; um período que passa da cópia busca só na parte guardada. As categorias do filtro vêm da
+  lista guardada no aparelho.
 
 ### Alterado
 - Lançamentos aguardando envio na lista do Mês (#337, ADR-0041): os da fila aparecem no dia deles,

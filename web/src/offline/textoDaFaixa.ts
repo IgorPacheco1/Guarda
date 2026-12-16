@@ -1,4 +1,4 @@
-import { hoje, ontem } from '../formatacao/datas.ts'
+import { formatarMes, hoje, ontem, type Mes } from '../formatacao/datas.ts'
 
 const formatoDaHora = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -23,4 +23,18 @@ export function textoDaFaixa(
         ? 'ontem'
         : formatoDoDia.format(momento)
   return `Sem internet · dados de ${quando}, ${formatoDaHora.format(momento)}`
+}
+
+/**
+ * Os meses guardados no aparelho, para os avisos: "janeiro a dezembro de 2026", ou
+ * "fevereiro de 2025 a janeiro de 2026" quando passa de um ano para o outro.
+ */
+export function mesesGuardadosEmTexto(meses: Mes[]): string {
+  const primeiro = meses[0]
+  const ultimo = meses[meses.length - 1]
+  const fim = formatarMes(ultimo).toLowerCase()
+  const inicio = formatarMes(primeiro).toLowerCase()
+  return primeiro.slice(0, 4) === ultimo.slice(0, 4)
+    ? `${inicio.split(' ')[0]} a ${fim}`
+    : `${inicio} a ${fim}`
 }

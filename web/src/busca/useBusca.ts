@@ -1,9 +1,9 @@
 import { ErroDaApi } from '../api/cliente.ts'
-import { listarTransacoes } from '../api/transacoes.ts'
 import {
   usePaginasDeTransacoes,
   type FonteDeTransacoes,
 } from '../paginacao/usePaginasDeTransacoes.ts'
+import { listarTransacoesOuCopia } from '../offline/comCopia.ts'
 import { lerDoEndereco, paraApi } from './filtroDaBusca.ts'
 
 /** Resultados por página. O padrão da API: cabe bem numa tela de celular com folga para rolar. */
@@ -19,8 +19,9 @@ function mensagemDoErro(erro: unknown, padrao: string) {
 }
 
 const RESULTADOS_DA_BUSCA: FonteDeTransacoes = {
+  // Sem internet, a busca roda na cópia do aparelho (#338, ADR-0041).
   buscarPagina: (consulta, pagina, tamanho) =>
-    listarTransacoes({
+    listarTransacoesOuCopia({
       ...paraApi(lerDoEndereco(new URLSearchParams(consulta))),
       pagina,
       tamanho,
