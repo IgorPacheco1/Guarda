@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   Download,
+  HardDrive,
   Info,
   KeyRound,
   ShieldCheck,
@@ -83,6 +84,14 @@ export function ContaPagina() {
               titulo="Exportar meus dados"
               subtitulo="Tudo em planilha, num arquivo .zip"
               para="/conta/exportar"
+            />
+            {/* A cópia para ver sem internet (#340, ADR-0041). */}
+            <LinhaDaConta
+              icone={HardDrive}
+              cor="laranja"
+              titulo="Dados neste aparelho"
+              subtitulo="Ver sem internet e o que fica guardado aqui"
+              para="/conta/aparelho"
             />
           </div>
         </section>
