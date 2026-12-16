@@ -36,6 +36,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   aparelho, com a situação refeita pela data de hoje (uma conta que venceu desde a cópia aparece
   atrasada). Sem internet a tela é só para ver: criar, editar, pagar e "Adicionar ao calendário"
   somem até a conexão voltar. Um mês do calendário além da cópia avisa que não está no aparelho.
+- Tela Conta › Dados neste aparelho (#340, ADR-0041): "Ver sem internet" (ligado por padrão;
+  desligar apaga a cópia na hora), quando a cópia foi atualizada, o período e quantos lançamentos e
+  contas ela tem, como os dados são protegidos e "Apagar dados deste aparelho", com confirmação, sem
+  sair da conta nem mexer na fila. "Seus dados e privacidade" passou a falar da cópia.
 
 ### Alterado
 - Lançamentos aguardando envio na lista do Mês (#337, ADR-0041): os da fila aparecem no dia deles,

@@ -9,8 +9,8 @@ const formatoDoDia = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
 })
 
-/** "dados de hoje, 13:50", "dados de ontem, 21:10" ou "dados de 08/12, 09:00". */
-export function textoDaFaixa(
+/** "hoje, 13:50", "ontem, 21:10" ou "08/12, 09:00": quando a cópia foi gerada. */
+export function quandoFoiGerada(
   geradaEm: string,
   agora: Date = new Date(),
 ): string {
@@ -22,7 +22,15 @@ export function textoDaFaixa(
       : dia === ontem(agora)
         ? 'ontem'
         : formatoDoDia.format(momento)
-  return `Sem internet · dados de ${quando}, ${formatoDaHora.format(momento)}`
+  return `${quando}, ${formatoDaHora.format(momento)}`
+}
+
+/** "Sem internet · dados de hoje, 13:50" (ou de ontem, ou de uma data). */
+export function textoDaFaixa(
+  geradaEm: string,
+  agora: Date = new Date(),
+): string {
+  return `Sem internet · dados de ${quandoFoiGerada(geradaEm, agora)}`
 }
 
 /**

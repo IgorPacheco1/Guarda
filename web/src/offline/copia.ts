@@ -31,6 +31,18 @@ import { cifrar, criarChave, decifrar } from './cifra.ts'
 
 export type { InfoDaCopia }
 
+const ouvintesDaCopia = new Set<() => void>()
+
+/** Avisa quem mostra a cópia (a tela Dados neste aparelho) que ela mudou ou foi apagada. */
+export function aoMudarACopia(ouvinte: () => void): () => void {
+  ouvintesDaCopia.add(ouvinte)
+  return () => ouvintesDaCopia.delete(ouvinte)
+}
+
+function avisarQueMudou(): void {
+  for (const ouvinte of ouvintesDaCopia) ouvinte()
+}
+
 /** O que a tela Contas e o cartão do Mês usam sem internet. */
 export type ContasDaCopia = {
   categorias: Categoria[]
@@ -91,6 +103,7 @@ export async function guardarCopia(copia: CopiaOffline): Promise<void> {
     },
     partes,
   )
+  avisarQueMudou()
 }
 
 /** O que a cópia cobre e quando foi gerada, ou `undefined` se não há cópia. */
@@ -125,8 +138,9 @@ export function lerContas(): Promise<ContasDaCopia | undefined> {
 }
 
 /** Apaga a cópia e a chave; a fila e a sessão ficam. */
-export function apagarCopia(): Promise<void> {
-  return apagarCopiaDoAparelho()
+export async function apagarCopia(): Promise<void> {
+  await apagarCopiaDoAparelho()
+  avisarQueMudou()
 }
 
 async function lerParte<T>(id: string): Promise<T | undefined> {
@@ -139,7 +153,7 @@ async function lerParte<T>(id: string): Promise<T | undefined> {
     return await decifrar<T>(chave, parte)
   } catch {
     // Corrompida ou de outra chave: não dá para confiar no resto. Apaga e segue sem cópia.
-    await apagarCopiaDoAparelho()
+    await apagarCopia()
     return undefined
   }
 }
