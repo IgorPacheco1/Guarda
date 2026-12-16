@@ -2,6 +2,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CATEGORIAS,
+  MERCADO,
   pagina,
   respostasPadrao,
   resumo,
@@ -9,7 +11,7 @@ import {
   SALARIO,
   transacao,
 } from '../testes/dados.ts'
-import { guardarNaFila } from '../fila/banco.ts'
+import { guardarCategorias, guardarNaFila } from '../fila/banco.ts'
 import { semRepetidos } from '../testes/pedidos.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
@@ -874,24 +876,144 @@ describe('tela do mês', () => {
   })
 
   describe('lançamentos guardados no aparelho (#100)', () => {
-    it('mostra quantos estão aguardando envio, fora da lista e do saldo', async () => {
+    it('mostra o que aguarda envio na lista, marcado, e fora do saldo (#337)', async () => {
+      await guardarCategorias(CATEGORIAS)
       await guardarNaFila({
         id: 'guardado',
         valor: 10,
         data: '2026-11-05',
-        categoriaId: SALARIO.id,
+        categoriaId: MERCADO.id,
+        descricao: 'Padaria',
+      })
+      servidor.use(http.post(`${API}/transacoes`, () => HttpResponse.error()))
+      combinarMes({ saldo: { receitas: 0, despesas: 0, saldo: 0 } })
+      renderizarApp('/mes')
+
+      expect(
+        await screen.findByText('1 lançamento aguardando envio.'),
+      ).toBeInTheDocument()
+      const item = (await screen.findByText('Padaria')).closest('li')!
+      expect(item).toHaveTextContent('Aguardando envio')
+      expect(item).toHaveTextContent('R$ 10,00')
+      // Não é um link: o servidor ainda não tem o lançamento para editar.
+      expect(within(item).queryByRole('link')).toBeNull()
+      // O saldo continua o confirmado pelo servidor, e diz o que ficou de fora.
+      const saldo = screen.getByRole('region', { name: 'Saldo do mês' })
+      expect(
+        await within(saldo).findByText('Sem o lançamento aguardando envio'),
+      ).toBeInTheDocument()
+      expect(saldo).toHaveTextContent('R$ 0,00')
+      expect(
+        screen.queryByText('Nenhum lançamento em novembro de 2026'),
+      ).toBeNull()
+    })
+
+    it('o que aguarda envio de outro mês não entra na lista (#337)', async () => {
+      await guardarNaFila({
+        id: 'outubro',
+        valor: 10,
+        data: '2026-10-30',
+        categoriaId: MERCADO.id,
+        descricao: 'Padaria',
       })
       servidor.use(http.post(`${API}/transacoes`, () => HttpResponse.error()))
       combinarMes({})
       renderizarApp('/mes')
 
       expect(
-        await screen.findByText('1 lançamento aguardando envio.'),
+        await screen.findByText('Nenhum lançamento em novembro de 2026'),
       ).toBeInTheDocument()
-      // O mês continua vazio: o pendente não entra na lista nem no saldo.
-      expect(
-        screen.getByText('Nenhum lançamento em novembro de 2026'),
-      ).toBeInTheDocument()
+      expect(screen.queryByText('Padaria')).toBeNull()
+    })
+
+    it('enquanto a lista nova não chega, o enviado continua na tela, sem piscar (#337)', async () => {
+      await guardarCategorias(CATEGORIAS)
+      await guardarNaFila({
+        id: 'guardado',
+        valor: 10,
+        data: '2026-11-05',
+        categoriaId: MERCADO.id,
+        descricao: 'Padaria',
+      })
+      const enviado = transacao({
+        id: 'guardado',
+        data: '2026-11-05',
+        valor: 10,
+        descricao: 'Padaria',
+      })
+      let confirmado = false
+      let liberarLista: () => void = () => {}
+      const listaNova = new Promise<void>(
+        (resolver) => (liberarLista = resolver),
+      )
+      let semInternet = true
+      servidor.use(
+        http.post(`${API}/transacoes`, () => {
+          if (semInternet) return HttpResponse.error()
+          confirmado = true
+          return HttpResponse.json(enviado, { status: 201 })
+        }),
+        http.get(`${API}/transacoes`, async () => {
+          if (!confirmado) return HttpResponse.json(pagina([]))
+          await listaNova
+          return HttpResponse.json(pagina([enviado]))
+        }),
+      )
+      const { usuario } = renderizarApp('/mes')
+      expect(await screen.findByText('Aguardando envio')).toBeInTheDocument()
+
+      semInternet = false
+      await usuario.click(screen.getByRole('button', { name: 'Enviar agora' }))
+      await waitFor(() => expect(confirmado).toBe(true))
+      // Já saiu da fila, mas a lista do servidor ainda não chegou: continua à vista.
+      await waitFor(() =>
+        expect(screen.queryByText(/lançamento aguardando envio\./)).toBeNull(),
+      )
+      expect(screen.getByText('Padaria')).toBeInTheDocument()
+      expect(screen.queryByText('Carregando lançamentos…')).toBeNull()
+
+      liberarLista()
+      await waitFor(() =>
+        expect(screen.getByText('Padaria').closest('a')).not.toBeNull(),
+      )
+    })
+
+    it('quando chega ao servidor, vira um lançamento normal, sem aparecer duas vezes (#337)', async () => {
+      await guardarCategorias(CATEGORIAS)
+      await guardarNaFila({
+        id: 'guardado',
+        valor: 10,
+        data: '2026-11-05',
+        categoriaId: MERCADO.id,
+        descricao: 'Padaria',
+      })
+      const enviado = transacao({
+        id: 'guardado',
+        data: '2026-11-05',
+        valor: 10,
+        descricao: 'Padaria',
+      })
+      let confirmado = false
+      servidor.use(
+        http.post(`${API}/transacoes`, () => {
+          confirmado = true
+          return HttpResponse.json(enviado, { status: 201 })
+        }),
+        http.get(`${API}/transacoes`, () =>
+          HttpResponse.json(pagina(confirmado ? [enviado] : [])),
+        ),
+      )
+      renderizarApp('/mes')
+
+      // Chega ao servidor e a lista nova traz o lançamento, com link para editar.
+      await waitFor(() =>
+        expect(screen.getByText('Padaria').closest('a')).toHaveAttribute(
+          'href',
+          '/lancamentos/guardado',
+        ),
+      )
+      expect(screen.getAllByText('Padaria')).toHaveLength(1)
+      expect(screen.queryByText('Aguardando envio')).toBeNull()
     })
 
     it('quando o pendente chega ao servidor, o mês é buscado de novo', async () => {

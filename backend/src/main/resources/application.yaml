@@ -68,6 +68,10 @@ guarda:
     # Prévias de importação de extrato por pessoa e por janela (#275): cada uma lê um arquivo inteiro.
     max-previas: 10
     janela-das-previas: 1h
+    # Cópias para usar sem internet por pessoa e por janela (#333, ADR-0041): cada uma traz 12 meses
+    # de dados. O app pede no máximo uma a cada poucos minutos.
+    max-copias: 30
+    janela-das-copias: 1h
     # O IP é o da conexão. Atrás do proxy da hospedagem (M11), ligar a leitura do IP real com
     # server.forward-headers-strategy, junto com a lista de proxies confiáveis.
 

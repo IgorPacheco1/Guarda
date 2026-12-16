@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErroDaApi } from '../api/cliente.ts'
-import { buscarResumoDiario } from '../api/resumo.ts'
 import type { ResumoDiario } from '../api/tipos.ts'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
+import { buscarResumoDiarioOuCopia } from '../offline/comCopia.ts'
 
 export type GastoPorDiaDoMes =
   | { situacao: 'carregando' }
@@ -15,6 +15,8 @@ type Resposta = { chave: string; dados: GastoPorDiaDoMes }
  * Busca o gasto de cada dia do mês (#189), separado do saldo, do resumo e da lista: se só ele
  * falhar, o resto da tela continua, e o "Tentar de novo" do gráfico pede só ele (como #153).
  *
+ * Sem internet, o gasto por dia vem da cópia do aparelho (#336, ADR-0041).
+ *
  * A "chave" (mês + tentativa) funciona como nos outros hooks do mês: resposta atrasada de outro
  * mês é ignorada.
  */
@@ -25,7 +27,7 @@ export function useGastoPorDia(mes: Mes) {
 
   useEffect(() => {
     let ativo = true
-    buscarResumoDiario(periodoDoMes(mes))
+    buscarResumoDiarioOuCopia(periodoDoMes(mes))
       .then((resumo) => {
         if (ativo) setResposta({ chave, dados: { situacao: 'pronto', resumo } })
       })

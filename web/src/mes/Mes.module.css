@@ -676,3 +676,45 @@
   justify-content: center;
   gap: var(--espaco-2);
 }
+
+/* Lançamento aguardando envio (#337): como o item, sem link e com o relógio tracejado. */
+.itemPendente {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  min-height: 60px;
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.iconePendente {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px dashed var(--cor-borda-campo);
+  border-radius: var(--raio-pilula);
+  color: var(--cor-texto-secundario);
+}
+
+.aguardando {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-titulo);
+}
+
+.valorPendente {
+  flex-shrink: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-titulo);
+}
+
+.notaDoSaldo {
+  margin: var(--espaco-2) 0 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}

@@ -8,6 +8,45 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Cópia dos dados para usar sem internet (#333, ADR-0041): `GET /api/v1/eu/copia-offline` entrega de uma
+  vez os lançamentos dos últimos 12 meses (do 1º dia do mês, 11 meses atrás, até o fim do mês atual, no
+  dia de Brasília), as categorias, as contas e os vencimentos até 3 meses à frente, já com a situação.
+  Limitada a 30 por hora por pessoa (`guarda.limites.max-copias`); a 31ª responde `429` com
+  `Retry-After`.
+- Cópia criptografada no aparelho (#334, ADR-0041): o banco do app no navegador vai para a versão 3
+  (sem perder a fila de lançamentos) e guarda a cópia em partes, uma por mês e uma com as contas,
+  cifradas com AES-GCM e uma chave criada no aparelho que não pode ser lida nem exportada. Sair da
+  conta apaga a cópia e a chave junto com o resto.
+- Atualizar e apagar a cópia (#335, ADR-0041): o app baixa a cópia quando o servidor confirma a sessão
+  (ao abrir, ao voltar a conexão e ao entrar) e pouco depois de lançar, editar, excluir, importar ou
+  pagar, nunca duas vezes em menos de 2 minutos. Quando o servidor encerra a sessão, a cópia é apagada
+  e a tela de entrar avisa; a fila de não enviados continua. Nada é guardado com "Ver sem internet"
+  desligado (preferência do aparelho, que continua valendo depois de sair) nem na demonstração.
+- Mês sem internet (#336, ADR-0041): quando a API não responde, o saldo, o resumo por categoria, o
+  gasto por dia, a comparação com o mês anterior e a lista saem da cópia do aparelho, calculados com as
+  mesmas regras do servidor (centavos inteiros, percentual com uma casa). A faixa "Sem internet · dados
+  de hoje, 13:50" aparece no topo e some quando a conexão volta. As próximas contas aparecem sem o
+  botão de pagar, e um mês fora da cópia mostra "Este mês não está no aparelho".
+- Buscar sem internet (#338, ADR-0041): a Busca aplica os mesmos filtros da API (texto, tipo,
+  categoria, valor e período) sobre os lançamentos guardados no aparelho e avisa qual período eles
+  cobrem; um período que passa da cópia busca só na parte guardada. As categorias do filtro vêm da
+  lista guardada no aparelho.
+- Ver as contas sem internet (#339, ADR-0041): a lista e o calendário das Contas saem da cópia do
+  aparelho, com a situação refeita pela data de hoje (uma conta que venceu desde a cópia aparece
+  atrasada). Sem internet a tela é só para ver: criar, editar, pagar e "Adicionar ao calendário"
+  somem até a conexão voltar. Um mês do calendário além da cópia avisa que não está no aparelho.
+- Tela Conta › Dados neste aparelho (#340, ADR-0041): "Ver sem internet" (ligado por padrão;
+  desligar apaga a cópia na hora), quando a cópia foi atualizada, o período e quantos lançamentos e
+  contas ela tem, como os dados são protegidos e "Apagar dados deste aparelho", com confirmação, sem
+  sair da conta nem mexer na fila. "Seus dados e privacidade" passou a falar da cópia.
+
+### Alterado
+- Lançamentos aguardando envio na lista do Mês (#337, ADR-0041): os da fila aparecem no dia deles,
+  marcados com "Aguardando envio", com e sem internet, e continuam fora do saldo ("Sem os 2
+  lançamentos aguardando envio"). Quando chegam ao servidor, viram lançamentos normais sem sumir
+  da tela nem aparecer duas vezes. Recarregar a mesma lista mantém a antiga na tela até a nova chegar.
+
 ## [0.11.0] - 2026-12-08
 
 Contas a pagar e a receber (M9): o app lembra o que vai vencer e o que vai entrar, e pagar ou receber

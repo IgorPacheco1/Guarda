@@ -76,5 +76,16 @@ export type SituacaoDoVencimento = Vencimento['situacao']
 /** O que se manda para pagar ou receber um vencimento (#303): valor e data de verdade. */
 export type PagamentoEnviado = Esquemas['PagarContaRequest']
 
+/**
+ * A cópia dos últimos 12 meses para usar sem internet (#333, ADR-0041). Os vencimentos usam o
+ * tipo `Vencimento` daqui, com o `pagamento` que pode ser nulo.
+ */
+export type CopiaOffline = Omit<
+  Esquemas['CopiaOfflineResponse'],
+  'vencimentos'
+> & {
+  vencimentos: Vencimento[]
+}
+
 export type Problema = Esquemas['Problema']
 export type ErroDeCampo = Esquemas['ErroDeCampo']

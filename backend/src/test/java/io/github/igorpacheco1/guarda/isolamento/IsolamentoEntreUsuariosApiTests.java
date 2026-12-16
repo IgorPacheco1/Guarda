@@ -387,7 +387,8 @@ class IsolamentoEntreUsuariosApiTests {
                 get(TRANSACOES), get(TRANSACOES + "/" + qualquer), post(TRANSACOES),
                 put(TRANSACOES + "/" + qualquer), delete(TRANSACOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
-                get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE));
+                get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
+                get("/api/v1/eu/copia-offline"));
 
         for (MockHttpServletRequestBuilder pedido : pedidos) {
             Sessao anonima = anonima();

@@ -1,5 +1,6 @@
 import { CircleArrowDown, CircleArrowUp, Eye, EyeOff } from 'lucide-react'
 import styles from './Mes.module.css'
+import { textoDosAguardando } from './pendentes.ts'
 import type { SaldoDoMes } from './useSaldoDoMes.ts'
 import { ValorQueConta } from './Valor.tsx'
 import { useValoresVisiveis } from './valoresVisiveis.ts'
@@ -7,6 +8,8 @@ import { useValoresVisiveis } from './valoresVisiveis.ts'
 type Props = {
   dados: SaldoDoMes
   aoTentarDeNovo: () => void
+  /** Quantos lançamentos do mês ainda aguardam envio (#337): ficam fora do saldo. */
+  aguardando?: number
 }
 
 /**
@@ -20,7 +23,11 @@ type Props = {
  * e o próprio erro. Se só o saldo falhar, a lista continua na tela e o "Tentar de novo" daqui
  * pede só o saldo.
  */
-export function CartaoDoSaldo({ dados, aoTentarDeNovo }: Props) {
+export function CartaoDoSaldo({
+  dados,
+  aoTentarDeNovo,
+  aguardando = 0,
+}: Props) {
   const { visiveis, alternar } = useValoresVisiveis()
 
   return (
@@ -88,6 +95,11 @@ export function CartaoDoSaldo({ dados, aoTentarDeNovo }: Props) {
             </dd>
           </div>
         </dl>
+      )}
+
+      {/* O saldo é o que o servidor confirmou (ADR-0019): o que está na fila fica de fora. */}
+      {dados.situacao === 'pronto' && aguardando > 0 && (
+        <p className={styles.notaDoSaldo}>{textoDosAguardando(aguardando)}</p>
       )}
     </section>
   )

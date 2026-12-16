@@ -117,6 +117,8 @@ export function useFila(aoEnviar?: () => void) {
   )
 
   return {
+    /** A fila inteira, como lida do aparelho (o mesmo objeto até a fila mudar). */
+    todos: fila,
     pendentes: fila.filter((l) => l.situacao === 'pendente'),
     recusados: fila.filter((l) => l.situacao === 'recusado'),
     enviando,

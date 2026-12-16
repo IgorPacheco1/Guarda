@@ -1,8 +1,20 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { guardarNaFila, lerFila, prepararParaOUsuario } from '../fila/banco.ts'
-import { respostasPadrao, USUARIO } from '../testes/dados.ts'
+import {
+  guardarNaFila,
+  lerFila,
+  lerUsuarioDoAparelho,
+  prepararParaOUsuario,
+} from '../fila/banco.ts'
+import { guardarCopia, lerInfo } from '../offline/copia.ts'
+import { salvarVerSemInternet } from '../preferencias/verSemInternet.ts'
+import {
+  COPIA_VAZIA,
+  MERCADO,
+  respostasPadrao,
+  USUARIO,
+} from '../testes/dados.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
 
@@ -207,6 +219,70 @@ describe('sessão no app (#130)', () => {
     expect(
       await screen.findByText('Sua sessão expirou. Entre de novo.'),
     ).toBeInTheDocument()
+  })
+
+  describe('cópia para usar sem internet (#335, ADR-0041)', () => {
+    it('ao confirmar a sessão, baixa e guarda a cópia', async () => {
+      servidor.use(
+        ...respostasPadrao(),
+        http.get(`${API}/eu/copia-offline`, () =>
+          HttpResponse.json(COPIA_VAZIA),
+        ),
+      )
+
+      renderizarApp('/mes', CARREGANDO)
+
+      await waitFor(async () => expect(await lerInfo()).toBeDefined())
+    })
+
+    it('com "Ver sem internet" desligado, não guarda a cópia', async () => {
+      salvarVerSemInternet(false)
+      let pedidos = 0
+      servidor.use(
+        ...respostasPadrao(),
+        http.get(`${API}/eu/copia-offline`, () => {
+          pedidos += 1
+          return HttpResponse.json(COPIA_VAZIA)
+        }),
+      )
+
+      renderizarApp('/', CARREGANDO)
+
+      // A sessão foi confirmada (quem entrou ficou guardado no aparelho)...
+      await waitFor(async () =>
+        expect(await lerUsuarioDoAparelho()).toEqual(USUARIO),
+      )
+      // ...e, mesmo assim, a cópia não foi pedida.
+      await new Promise((resolver) => setTimeout(resolver, 50))
+      expect(pedidos).toBe(0)
+      expect(await lerInfo()).toBeUndefined()
+    })
+
+    it('a sessão encerrada pelo servidor apaga a cópia e avisa na tela de entrar', async () => {
+      await prepararParaOUsuario(USUARIO)
+      await guardarNaFila({
+        id: 'pendente',
+        valor: 10,
+        data: '2026-12-10',
+        categoriaId: MERCADO.id,
+      })
+      await guardarCopia(COPIA_VAZIA)
+      servidor.use(
+        ...respostasPadrao(),
+        http.get(`${API}/eu`, () => problema(401, 'Não autenticado', 'Entre.')),
+      )
+
+      renderizarApp('/mes')
+
+      expect(
+        await screen.findByText(
+          'Sua sessão terminou. Por segurança, os dados guardados neste aparelho foram apagados. Entre de novo para ver tudo.',
+        ),
+      ).toBeInTheDocument()
+      expect(await lerInfo()).toBeUndefined()
+      // A fila de não enviados continua (ADR-0027).
+      expect(await lerFila()).toHaveLength(1)
+    })
   })
 
   describe('entrar', () => {

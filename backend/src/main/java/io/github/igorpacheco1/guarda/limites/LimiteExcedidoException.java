@@ -40,6 +40,12 @@ public class LimiteExcedidoException extends ErrorResponseException {
                 "Muitos extratos enviados em pouco tempo.", espera);
     }
 
+    /** O limite de cópias para usar sem internet por pessoa (#333). */
+    public static LimiteExcedidoException deCopias(Duration espera) {
+        return new LimiteExcedidoException("Muitas atualizações",
+                "Os dados para usar sem internet foram pedidos muitas vezes em pouco tempo.", espera);
+    }
+
     @Override
     public HttpHeaders getHeaders() {
         HttpHeaders cabecalhos = new HttpHeaders();
