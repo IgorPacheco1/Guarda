@@ -14,11 +14,8 @@ produção.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** **M10 (Offline seguro, v0.12.0)**, planejado na #331 (protótipos aprovados,
-ADR-0041): ver o Mês, a Busca e as Contas sem internet a partir de uma cópia dos últimos 12 meses,
-criptografada no aparelho (AES-GCM, chave não exportável), apagada ao sair, no `401` e pela tela
-Conta › Dados neste aparelho; lançamentos aguardando envio na lista do Mês, fora do saldo. Issues #332
-a #341, na ordem do `docs/roadmap.md`. As telas novas seguem o design system, nos dois temas. A hospedagem foi adiada por
+**Foco atual:** M10 (Offline seguro) concluído (v0.12.0). Próximo: combinar com o autor o que vem
+antes da **M11 (Produção, v1.0.0)**; não planejar nem implementar a Produção sem ele. A hospedagem foi adiada por
 custo (spike #224): até lá, o app fica na demonstração do GitHub Pages, e os milestones seguintes
 melhoram o app, um por release: M8 (Seus dados, v0.10.0), M9 (Contas a pagar, v0.11.0), M10
 (Offline seguro, v0.12.0), **M11 (Produção, v1.0.0)** e M12 (Telegram, v1.1.0). Os ADRs antigos
@@ -222,13 +219,21 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   importação sugere a categoria por histórico exato, histórico tolerante e palavras-chave (#327,
   ADR-0038). Lição do CSS: não juntar classes de dois módulos que mexem na mesma propriedade; no build
   a ordem dos arquivos muda (o subtítulo das contas era cortado).
-- **M10 (Offline seguro, v0.12.0) em andamento:** planejamento na #331. Cópia dos últimos 12 meses
-  por uma rota só (`GET /api/v1/eu/copia-offline`), guardada no IndexedDB (banco `guarda` v3) cifrada
-  por partes com AES-GCM e chave não exportável (ADR-0041); a API continua primeiro e a cópia só entra
-  quando falta rede. Escopo e decisões em `docs/roadmap.md`.
+- **M10 (Offline seguro, v0.12.0) concluído:** planejado na #331 (ADR-0041). Cópia dos últimos 12
+  meses por uma rota só (`offline/`, `GET /api/v1/eu/copia-offline`, 30 por hora por pessoa), com os
+  vencimentos calculados no servidor. No app (`src/offline/`): IndexedDB `guarda` v3 com as stores
+  `chave` e `copia`, partes cifradas com AES-GCM e chave não exportável (`cifra.ts`, `copia.ts`); a
+  API continua primeiro e, sem resposta (status 0), `comCopia.ts` responde com a cópia e liga a
+  faixa (`estado.ts`, `FaixaSemInternet`). As contas do Mês e os filtros da Busca são refeitos em
+  `calculos.ts`, em centavos inteiros e com o arredondamento do backend. `atualizacao.ts` decide
+  quando baixar (sessão confirmada, conexão de volta, 2 s depois de mudar dados, nunca duas vezes em
+  2 min); o `401` apaga a cópia e a tela de entrar avisa. Lançamentos da fila na lista do Mês
+  (`usePendentesNaLista`, sem piscar nem duplicar); Contas só para ver; Conta › Dados neste aparelho
+  ("Ver sem internet" é preferência do aparelho e não é apagada ao sair). Nos testes, o servidor
+  falso não entrega cópia por padrão: quem testa o offline guarda a sua.
 - **Depois:** **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
   com o autor antes de implementar; o spike de hospedagem (#224) e a imagem Docker já estão prontos.
-- **Pendências registradas:** override do `glob` no `web/package.json` até o `workbox-build` pedir
+- **Pendências registradas:** override do `glob` (14.0.9 desde a #341) no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)
   registrados na #163, a revisar quando sair a correção. Testar o app com pessoas: depois da Produção.

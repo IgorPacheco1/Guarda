@@ -57,7 +57,8 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
 - **Rápido de verdade.** Lançar é como usar uma calculadora: digite o valor, toque na categoria e
   pronto. As categorias que você mais usa aparecem primeiro.
 - **Funciona sem internet.** Sem sinal, o lançamento fica guardado no aparelho e é enviado
-  sozinho quando a conexão volta, sem duplicar.
+  sozinho quando a conexão volta, sem duplicar. E dá para ver o Mês, a Busca e as Contas dos
+  últimos 12 meses, com os dados criptografados no aparelho.
 - **Mostra o que importa.** Quanto sobrou no mês, para onde foi o dinheiro e se você está
   gastando mais ou menos que no mês anterior, sem fórmula nenhuma.
 - **Seus dados são seus.** Não liga na sua conta do banco, não tem anúncio e não vende dados.
@@ -100,8 +101,10 @@ O app está em evolução constante.
 - O extrato importado é lido e descartado na hora: só ficam os lançamentos que você confirmar. O
   app nunca pede a senha do banco.
 - O código do boleto é lido no próprio aparelho, e o app não consulta os boletos do seu CPF.
-- No aparelho ficam só as suas preferências, uma cópia das suas categorias e os lançamentos que
-  ainda não foram enviados (para lançar sem internet). Sair da conta apaga tudo isso.
+- No aparelho ficam as suas preferências, uma cópia das suas categorias, os lançamentos que ainda
+  não foram enviados e, para ver sem internet, uma cópia dos últimos 12 meses criptografada com uma
+  chave que não sai do aparelho. Sair da conta apaga tudo isso, e em Conta › Dados neste aparelho dá
+  para desligar a cópia ou apagá-la.
 - O app ainda não está publicado na internet; para conhecer, use a
   [demonstração](https://igorpacheco1.github.io/Guarda/).
 
