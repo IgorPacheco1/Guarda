@@ -78,7 +78,7 @@ describe('Mês sem internet (#336, ADR-0041)', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Sem internet, dá para ver de janeiro de 2026 a dezembro de 2026. Conecte-se para ver este mês.',
+        'Sem internet, dá para ver de janeiro a dezembro de 2026. Conecte-se para ver este mês.',
       ),
     ).toBeInTheDocument()
 

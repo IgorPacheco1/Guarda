@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SALARIO, TRANSPORTE, transacao, vencimento } from '../testes/dados.ts'
 import {
+  filtrar,
   pagina,
   percentual,
   resumo,
@@ -8,7 +9,7 @@ import {
   saldo,
   vencimentosDoPeriodo,
 } from './calculos.ts'
-import { textoDaFaixa } from './textoDaFaixa.ts'
+import { mesesGuardadosEmTexto, textoDaFaixa } from './textoDaFaixa.ts'
 
 const NOVEMBRO = { de: '2026-11-01', ate: '2026-11-30' }
 
@@ -177,6 +178,91 @@ describe('texto da faixa "Sem internet" (#336)', () => {
     ).toBe('Sem internet · dados de ontem, 21:10')
     expect(textoDaFaixa(new Date(2026, 11, 8, 9, 0).toISOString(), agora)).toBe(
       'Sem internet · dados de 08/12, 09:00',
+    )
+  })
+})
+
+describe('a busca sobre a cópia, com os filtros da API (#338)', () => {
+  const transacoes = [
+    transacao({
+      id: 'a',
+      data: '2026-01-10',
+      valor: 64.9,
+      descricao: 'Mercado do bairro',
+    }),
+    transacao({
+      id: 'b',
+      data: '2026-06-02',
+      valor: 212.4,
+      descricao: 'MERCADO Bom Preço',
+    }),
+    transacao({ id: 'c', data: '2026-06-05', valor: 30, descricao: null }),
+    transacao({
+      id: 'd',
+      data: '2026-11-05',
+      valor: 4800,
+      descricao: 'Salário de novembro',
+      categoria: SALARIO_RESUMO,
+    }),
+    transacao({
+      id: 'e',
+      data: '2026-11-08',
+      valor: 12.5,
+      descricao: 'Ônibus',
+      categoria: TRANSPORTE_RESUMO,
+    }),
+  ]
+  const ids = (filtradas: typeof transacoes) => filtradas.map(({ id }) => id)
+
+  it('texto contido na descrição, sem diferenciar maiúsculas; sem descrição não passa', () => {
+    expect(ids(filtrar(transacoes, { descricao: 'mercado' }))).toEqual([
+      'a',
+      'b',
+    ])
+    expect(ids(filtrar(transacoes, { descricao: 'nada' }))).toEqual([])
+  })
+
+  it('tipo e categoria', () => {
+    expect(ids(filtrar(transacoes, { tipo: 'RECEITA' }))).toEqual(['d'])
+    expect(ids(filtrar(transacoes, { categoriaId: TRANSPORTE.id }))).toEqual([
+      'e',
+    ])
+  })
+
+  it('valor mínimo e máximo, com as pontas incluídas', () => {
+    expect(
+      ids(filtrar(transacoes, { valorMinimo: 30, valorMaximo: 212.4 })),
+    ).toEqual(['a', 'b', 'c'])
+  })
+
+  it('período com as duas pontas, e tudo junto', () => {
+    expect(
+      ids(
+        filtrar(transacoes, {
+          periodo: { de: '2026-06-01', ate: '2026-11-05' },
+        }),
+      ),
+    ).toEqual(['b', 'c', 'd'])
+    expect(
+      ids(
+        filtrar(transacoes, {
+          periodo: { de: '2026-01-01', ate: '2026-12-31' },
+          tipo: 'DESPESA',
+          descricao: 'mercado',
+          valorMaximo: 100,
+        }),
+      ),
+    ).toEqual(['a'])
+  })
+})
+
+describe('os meses guardados em texto (#338)', () => {
+  it('junta o ano quando é o mesmo, e repete quando muda', () => {
+    expect(mesesGuardadosEmTexto(['2026-01', '2026-06', '2026-12'])).toBe(
+      'janeiro a dezembro de 2026',
+    )
+    expect(mesesGuardadosEmTexto(['2025-02', '2026-01'])).toBe(
+      'fevereiro de 2025 a janeiro de 2026',
     )
   })
 })
