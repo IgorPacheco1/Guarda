@@ -207,11 +207,32 @@ export const ESTATISTICAS = {
   totalDeCategorias: 1,
 }
 
+/** Uma cópia para usar sem internet sem nada dentro (#335). */
+export const COPIA_VAZIA = {
+  geradaEm: '2026-12-10T16:50:00Z',
+  de: '2026-01-01',
+  ate: '2026-12-31',
+  vencimentosAte: '2027-03-31',
+  transacoes: [],
+  categorias: [],
+  contas: [],
+  vencimentos: [],
+}
+
 export function sessaoPadrao() {
   return [
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
+    // A cópia para usar sem internet (#335), pedida quando a sessão é confirmada. Por padrão o
+    // servidor falso não entrega nenhuma: sem cópia no aparelho, uma falha de rede nos testes
+    // continua sendo erro (#336). Quem testa o offline guarda a cópia ou combina esta resposta.
+    http.get(`${API}/eu/copia-offline`, () =>
+      HttpResponse.json(
+        { title: 'Indisponível', status: 503, detail: 'Sem cópia nos testes.' },
+        { status: 503 },
+      ),
+    ),
     http.get(`${API}/auth/csrf`, () =>
       HttpResponse.json({ token: 'token-de-teste', cabecalho: 'X-XSRF-TOKEN' }),
     ),

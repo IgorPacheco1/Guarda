@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { buscarResumo } from '../api/resumo.ts'
 import { hoje, type Mes } from '../formatacao/datas.ts'
+import { buscarResumoOuCopia } from '../offline/comCopia.ts'
 import { periodosDaComparacao, textoDaComparacao } from './comparacao.ts'
 
 type Resposta = { chave: string; texto: string | null }
@@ -22,7 +22,11 @@ export function useComparacao(mes: Mes) {
     const periodos = periodosDaComparacao(mes, hoje())
     if (!periodos) return
     let ativo = true
-    Promise.all([buscarResumo(periodos.atual), buscarResumo(periodos.anterior)])
+    // Sem internet, a comparação também sai da cópia do aparelho (#336).
+    Promise.all([
+      buscarResumoOuCopia(periodos.atual),
+      buscarResumoOuCopia(periodos.anterior),
+    ])
       .then(([atual, anterior]) => {
         if (ativo) {
           setResposta({

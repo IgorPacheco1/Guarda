@@ -34,4 +34,28 @@ describe('agruparPorDia', () => {
   it('lista vazia não tem dias', () => {
     expect(agruparPorDia([])).toEqual([])
   })
+
+  it('os aguardando envio entram no dia deles, e um dia só de pendentes fica na ordem (#337)', () => {
+    const pendente = (id: string, data: string) => ({
+      id,
+      data,
+      valor: 5,
+      descricao: null,
+      categoria: undefined,
+    })
+
+    const dias = agruparPorDia(
+      [transacao('a', '2026-11-04'), transacao('c', '2026-11-01')],
+      [pendente('p1', '2026-11-04'), pendente('p2', '2026-11-03')],
+    )
+
+    expect(dias.map((d) => d.data)).toEqual([
+      '2026-11-04',
+      '2026-11-03',
+      '2026-11-01',
+    ])
+    expect(dias[0].pendentes.map((p) => p.id)).toEqual(['p1'])
+    expect(dias[1].transacoes).toEqual([])
+    expect(dias[1].pendentes.map((p) => p.id)).toEqual(['p2'])
+  })
 })

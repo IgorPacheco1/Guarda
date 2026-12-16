@@ -1,15 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listarVencimentos } from '../api/contas.ts'
 import type { Periodo, Vencimento } from '../api/tipos.ts'
+import { listarVencimentosOuCopia } from '../offline/comCopia.ts'
 import { mensagemDoErro } from './conexao.ts'
 
 export type EstadoDosVencimentos =
   | { situacao: 'carregando' }
-  | { situacao: 'pronto'; vencimentos: Vencimento[] }
+  | {
+      situacao: 'pronto'
+      vencimentos: Vencimento[]
+      /** Vieram da cópia do aparelho, sem internet: não dá para pagar daqui (#336). */
+      daCopia: boolean
+    }
   | { situacao: 'erro'; mensagem: string }
 
-/** Os vencimentos do período, com "tentar de novo" (#305) e "recarregar" depois de pagar (#307). */
-export function useVencimentos({ de, ate }: Periodo) {
+/**
+ * Os vencimentos do período, com "tentar de novo" (#305) e "recarregar" depois de pagar (#307).
+ * Com `usarCopia`, sem internet eles vêm da cópia do aparelho (#336, ADR-0041); sem a opção, a
+ * falta de internet continua sendo um erro (as telas que ainda pedem conexão).
+ */
+export function useVencimentos(
+  { de, ate }: Periodo,
+  { usarCopia = false }: { usarCopia?: boolean } = {},
+) {
   const [estado, setEstado] = useState<EstadoDosVencimentos>({
     situacao: 'carregando',
   })
@@ -17,9 +30,15 @@ export function useVencimentos({ de, ate }: Periodo) {
 
   useEffect(() => {
     let ativo = true
-    listarVencimentos({ de, ate })
-      .then((vencimentos) => {
-        if (ativo) setEstado({ situacao: 'pronto', vencimentos })
+    const pedido = usarCopia
+      ? listarVencimentosOuCopia({ de, ate })
+      : listarVencimentos({ de, ate }).then((vencimentos) => ({
+          vencimentos,
+          daCopia: false,
+        }))
+    pedido
+      .then(({ vencimentos, daCopia }) => {
+        if (ativo) setEstado({ situacao: 'pronto', vencimentos, daCopia })
       })
       .catch((erro: unknown) => {
         if (ativo)
@@ -28,7 +47,7 @@ export function useVencimentos({ de, ate }: Periodo) {
     return () => {
       ativo = false
     }
-  }, [de, ate, busca])
+  }, [de, ate, busca, usarCopia])
 
   const tentarDeNovo = useCallback(() => {
     setEstado({ situacao: 'carregando' })

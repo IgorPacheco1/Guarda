@@ -16,6 +16,10 @@ const MENSAGEM_DO_MOTIVO: Record<MotivoDoLogin, string> = {
   excluida: 'Sua conta foi excluída.',
 }
 
+/** A sessão terminou do lado do servidor e havia cópia para usar sem internet (#335, ADR-0041). */
+const MENSAGEM_DA_COPIA_APAGADA =
+  'Sua sessão terminou. Por segurança, os dados guardados neste aparelho foram apagados. Entre de novo para ver tudo.'
+
 /** Tela de entrar. Quem já está logado é levado para a tela inicial. */
 export function EntrarPagina() {
   const { estado, entrar } = useSessao()
@@ -49,6 +53,7 @@ export function EntrarPagina() {
   }
 
   const motivo = estado.situacao === 'anonimo' ? estado.motivo : undefined
+  const copiaApagada = estado.situacao === 'anonimo' && estado.copiaApagada
   const semConexao = estado.situacao === 'anonimo' && estado.semConexao
 
   return (
@@ -63,7 +68,9 @@ export function EntrarPagina() {
       </div>
       {motivo && (
         <p className={autenticacao.motivo} role="status">
-          {MENSAGEM_DO_MOTIVO[motivo]}
+          {motivo === 'expirou' && copiaApagada
+            ? MENSAGEM_DA_COPIA_APAGADA
+            : MENSAGEM_DO_MOTIVO[motivo]}
         </p>
       )}
       {semConexao && (

@@ -46,7 +46,10 @@ export function CalendarioDasContas({ hoje, versao, aoAbrir }: Props) {
     () => periodoDoMes(mesDoCalendario),
     [mesDoCalendario],
   )
-  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
+  // Sem internet, o calendário vem da cópia do aparelho, sem pagar (#339).
+  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
+    usarCopia: true,
+  })
   const dias = useRef(new Map<string, HTMLButtonElement>())
   const focarOEscolhido = useRef(false)
 
@@ -210,11 +213,14 @@ export function CalendarioDasContas({ hoje, versao, aoAbrir }: Props) {
                     vencimento={vencimento}
                     hoje={hoje}
                     destaque={vencimento.situacao === 'ATRASADA'}
-                    aoPagar={() =>
-                      aoAbrir(
-                        vencimento,
-                        proximoEmAberto(estado.vencimentos, vencimento),
-                      )
+                    aoPagar={
+                      estado.daCopia
+                        ? undefined
+                        : () =>
+                            aoAbrir(
+                              vencimento,
+                              proximoEmAberto(estado.vencimentos, vencimento),
+                            )
                     }
                   />
                 </li>

@@ -612,3 +612,32 @@
 .opcaoDoCalendario:has(input[type='checkbox']) {
   flex-wrap: nowrap;
 }
+
+/* Sem internet (#339): o aviso do topo e a conta só para ver (sem abrir a folha de pagar). */
+.avisoSemInternet {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.avisoSemInternet svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.itemSoParaVer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  min-height: 60px;
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--cor-borda);
+}

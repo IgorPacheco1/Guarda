@@ -36,6 +36,11 @@ public class LimitesConfiguration {
     }
 
     @Bean
+    LimiteDeCopias limiteDeCopias(LimitesProperties limites, Clock clock) {
+        return new LimiteDeCopias(limites, clock);
+    }
+
+    @Bean
     FilterRegistrationBean<LimiteDeRequisicoesFilter> filtroDoLimiteDeRequisicoes(
             LimiteDeRequisicoes limite,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {

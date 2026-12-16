@@ -21,14 +21,20 @@ export type EstadoDasCategorias =
  * `copiaNoAparelho`: guarda a lista no aparelho e, sem internet, usa a última guardada. Só a tela
  * de lançamento usa, para dar para lançar offline (#100, ADR-0019).
  *
+ * `lerDoAparelhoSemInternet`: sem internet, usa a lista guardada, mas sem gravar nada (a ordem
+ * guardada continua a da tela de lançamento). Os filtros da Busca usam (#338).
+ *
  * `useEffect` roda o código depois que a tela aparece. O `ativo` evita atualizar o estado se
  * o usuário já tiver saído da tela quando a resposta chegar.
  */
 export function useCategorias(
   ordem?: OrdemDasCategorias,
-  opcoes: { copiaNoAparelho?: boolean } = {},
+  opcoes: {
+    copiaNoAparelho?: boolean
+    lerDoAparelhoSemInternet?: boolean
+  } = {},
 ) {
-  const { copiaNoAparelho = false } = opcoes
+  const { copiaNoAparelho = false, lerDoAparelhoSemInternet = false } = opcoes
   const [estado, setEstado] = useState<EstadoDasCategorias>({
     situacao: 'carregando',
   })
@@ -45,7 +51,11 @@ export function useCategorias(
       })
       .catch(async (erro: unknown) => {
         // Sem conexão: usa a última lista guardada no aparelho, se houver (#100).
-        if (copiaNoAparelho && erro instanceof ErroDaApi && erro.status === 0) {
+        if (
+          (copiaNoAparelho || lerDoAparelhoSemInternet) &&
+          erro instanceof ErroDaApi &&
+          erro.status === 0
+        ) {
           const guardadas = await lerCategorias().catch(() => [])
           if (ativo && guardadas.length > 0) {
             setEstado({ situacao: 'pronto', categorias: guardadas })
@@ -65,7 +75,7 @@ export function useCategorias(
     return () => {
       ativo = false
     }
-  }, [tentativa, ordem, copiaNoAparelho])
+  }, [tentativa, ordem, copiaNoAparelho, lerDoAparelhoSemInternet])
 
   const tentarDeNovo = useCallback(() => {
     setEstado({ situacao: 'carregando' })

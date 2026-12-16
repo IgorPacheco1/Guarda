@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErroDaApi } from '../api/cliente.ts'
-import { buscarResumo } from '../api/resumo.ts'
 import type { Resumo } from '../api/tipos.ts'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
+import { buscarResumoOuCopia } from '../offline/comCopia.ts'
 
 export type ResumoDoMes =
   | { situacao: 'carregando' }
@@ -17,6 +17,8 @@ type Resposta = { chave: string; dados: ResumoDoMes }
  * aparecendo, e o "Tentar de novo" do resumo pede só ele. Os pedidos saem ao mesmo tempo, porque
  * os efeitos rodam juntos quando a tela abre ou o mês muda.
  *
+ * Sem internet, o resumo vem da cópia do aparelho (#336, ADR-0041).
+ *
  * A "chave" (mês + tentativa) funciona como nos outros hooks do mês: resposta atrasada de outro
  * mês é ignorada.
  */
@@ -27,7 +29,7 @@ export function useResumoDoMes(mes: Mes) {
 
   useEffect(() => {
     let ativo = true
-    buscarResumo(periodoDoMes(mes))
+    buscarResumoOuCopia(periodoDoMes(mes))
       .then((resumo) => {
         if (ativo) setResposta({ chave, dados: { situacao: 'pronto', resumo } })
       })

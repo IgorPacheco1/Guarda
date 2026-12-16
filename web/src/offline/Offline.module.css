@@ -1,0 +1,20 @@
+/* Faixa "Sem internet" (#336). Cores e medidas vêm de estilos/tema.css. */
+
+.faixa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.faixa svg {
+  flex-shrink: 0;
+  color: var(--cor-texto-secundario);
+}

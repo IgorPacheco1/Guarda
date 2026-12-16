@@ -2,10 +2,11 @@ import {
   CalendarPlus,
   ChevronLeft,
   CircleCheck,
+  CloudOff,
   Plus,
   ReceiptText,
 } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
 import { Aviso } from '../componentes/Aviso.tsx'
@@ -35,6 +36,8 @@ import editar from '../lancamento/Editar.module.css'
 import lancamento from '../lancamento/Lancamento.module.css'
 import mes from '../mes/Mes.module.css'
 import { Valor } from '../mes/Valor.tsx'
+import { useSemInternet } from '../offline/estado.ts'
+import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
 import {
   lerVisaoDasContas,
   salvarVisaoDasContas,
@@ -56,13 +59,19 @@ type EstadoRecebido = { voltarPara?: string } | null
  * passado. Tocar numa conta abre a folha de pagar ou receber, com "Editar conta" (#307).
  *
  * "Ver como" troca entre a Lista e o Calendário (#309); o app lembra a última escolha.
+ *
+ * Sem internet (#339, ADR-0041), a lista e o calendário vêm da cópia do aparelho, só para ver:
+ * criar, editar, pagar e levar ao calendário pedem conexão e somem da tela.
  */
 export function ContasPagina() {
   const voltarPara =
     (useLocation().state as EstadoRecebido)?.voltarPara ?? '/conta'
   const hoje = calcularHoje()
   const periodo = useMemo(() => periodoDaTela(hoje), [hoje])
-  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
+  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
+    usarCopia: true,
+  })
+  const semInternet = useSemInternet().semInternet
   const [filtro, setFiltro] = useState<Filtro>('emAberto')
   const [visao, setVisao] = useState<VisaoDasContas>(lerVisaoDasContas)
   const [aberto, setAberto] = useState<Aberto | null>(null)
@@ -74,6 +83,12 @@ export function ContasPagina() {
   }, [recarregar])
   const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(atualizar)
 
+  // A conexão voltou: busca de novo na API (lista e calendário), e os avisos somem.
+  useEffect(() => {
+    window.addEventListener('online', atualizar)
+    return () => window.removeEventListener('online', atualizar)
+  }, [atualizar])
+
   function escolherVisao(nova: VisaoDasContas) {
     setVisao(nova)
     salvarVisaoDasContas(nova)
@@ -81,17 +96,28 @@ export function ContasPagina() {
 
   return (
     <>
+      <FaixaSemInternet />
       <Link to={voltarPara} className={editar.voltar}>
         <ChevronLeft aria-hidden="true" size={20} />
         Voltar
       </Link>
       <div className={styles.topo}>
         <CabecalhoPagina titulo="Contas" />
-        <Link to="/contas/nova" className={styles.novaConta}>
-          <Plus aria-hidden="true" size={18} />
-          Nova conta
-        </Link>
+        {!semInternet && (
+          <Link to="/contas/nova" className={styles.novaConta}>
+            <Plus aria-hidden="true" size={18} />
+            Nova conta
+          </Link>
+        )}
       </div>
+
+      {semInternet && (
+        <p className={styles.avisoSemInternet}>
+          <CloudOff size={18} aria-hidden="true" />
+          Sem internet dá para ver as contas. Para criar, editar ou pagar,
+          conecte-se.
+        </p>
+      )}
 
       <div className={styles.conteudo}>
         <div
@@ -150,26 +176,31 @@ export function ContasPagina() {
             hoje={hoje}
             filtro={filtro}
             aoFiltrar={setFiltro}
-            aoAbrir={(vencimento) =>
-              setAberto({
-                vencimento,
-                proximo: proximoEmAberto(estado.vencimentos, vencimento),
-              })
+            aoAbrir={
+              estado.daCopia
+                ? undefined
+                : (vencimento) =>
+                    setAberto({
+                      vencimento,
+                      proximo: proximoEmAberto(estado.vencimentos, vencimento),
+                    })
             }
           />
         )}
       </div>
 
-      {/* Levar as contas ao calendário do aparelho (#310). */}
-      <div className={styles.levarAoCalendario}>
-        <Link to="/contas/calendario" className={mes.botaoSecundario}>
-          <CalendarPlus aria-hidden="true" size={18} />
-          Adicionar ao calendário
-        </Link>
-        <p className={styles.textoDaFolha}>
-          O calendário do celular avisa 1 dia antes de cada vencimento.
-        </p>
-      </div>
+      {/* Levar as contas ao calendário do aparelho (#310). Pede internet: o arquivo vem do servidor. */}
+      {!semInternet && (
+        <div className={styles.levarAoCalendario}>
+          <Link to="/contas/calendario" className={mes.botaoSecundario}>
+            <CalendarPlus aria-hidden="true" size={18} />
+            Adicionar ao calendário
+          </Link>
+          <p className={styles.textoDaFolha}>
+            O calendário do celular avisa 1 dia antes de cada vencimento.
+          </p>
+        </div>
+      )}
 
       {aberto && (
         <FolhaDoVencimento
@@ -204,7 +235,8 @@ function ListaDasContas({
   hoje: string
   filtro: Filtro
   aoFiltrar: (filtro: Filtro) => void
-  aoAbrir: (vencimento: Vencimento) => void
+  /** Sem internet, não abre: pagar e editar pedem conexão (#339). */
+  aoAbrir?: (vencimento: Vencimento) => void
 }) {
   const fimDoMes = periodoDoMes(hoje.slice(0, 7)).ate
   const { aPagar, aReceber } = totaisAte(vencimentos, fimDoMes)
@@ -265,9 +297,11 @@ function ListaDasContas({
                 : 'Nenhuma conta em aberto por enquanto.'
             }
             acao={
-              <Link to="/contas/nova" className={mes.botaoSecundario}>
-                Nova conta
-              </Link>
+              aoAbrir && (
+                <Link to="/contas/nova" className={mes.botaoSecundario}>
+                  Nova conta
+                </Link>
+              )
             }
           />
         ) : (
@@ -337,7 +371,7 @@ function Grupo({
   classeDoTitulo?: string
   vencimentos: Vencimento[]
   hoje: string
-  aoAbrir: (vencimento: Vencimento) => void
+  aoAbrir?: (vencimento: Vencimento) => void
   concluidas?: boolean
 }) {
   if (vencimentos.length === 0) return null
@@ -359,7 +393,7 @@ function Grupo({
               vencimento={vencimento}
               hoje={hoje}
               concluida={concluidas}
-              aoAbrir={() => aoAbrir(vencimento)}
+              aoAbrir={aoAbrir && (() => aoAbrir(vencimento))}
             />
           </li>
         ))}
@@ -370,7 +404,8 @@ function Grupo({
 
 /**
  * Uma conta na lista: ícone da categoria, descrição, quando vence e a repetição, e o valor. Tocar
- * abre a folha de pagar ou receber (ou, se já foi pago, a do pagamento) (#307).
+ * abre a folha de pagar ou receber (ou, se já foi pago, a do pagamento) (#307). Sem `aoAbrir`
+ * (sem internet, #339), é só para ver: não é um botão.
  */
 function LinhaDoVencimento({
   vencimento,
@@ -381,7 +416,7 @@ function LinhaDoVencimento({
   vencimento: Vencimento
   hoje: string
   concluida: boolean
-  aoAbrir: () => void
+  aoAbrir?: () => void
 }) {
   const { categoria, pagamento } = vencimento
   const repeticao = textoDaRepeticao(vencimento)
@@ -392,12 +427,8 @@ function LinhaDoVencimento({
       : textoDoDia(vencimento.vencimento, hoje)
   const venceHoje = !concluida && vencimento.vencimento === hoje
 
-  return (
-    <button
-      type="button"
-      className={`${mes.item} ${styles.botaoDoItem}`}
-      onClick={aoAbrir}
-    >
+  const conteudo = (
+    <>
       <div className={mes.inicioDoItem}>
         <IconeDaCategoria icone={categoria.icone} cor={categoria.cor} />
         <div className={mes.textos}>
@@ -416,6 +447,19 @@ function LinhaDoVencimento({
           tipo={categoria.tipo}
         />
       </span>
+    </>
+  )
+
+  if (!aoAbrir) {
+    return <div className={styles.itemSoParaVer}>{conteudo}</div>
+  }
+  return (
+    <button
+      type="button"
+      className={`${mes.item} ${styles.botaoDoItem}`}
+      onClick={aoAbrir}
+    >
+      {conteudo}
     </button>
   )
 }

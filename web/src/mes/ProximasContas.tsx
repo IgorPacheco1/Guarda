@@ -31,13 +31,16 @@ type Props = {
  * de pagar ou receber ali mesmo; nos outros meses, as contas daquele mês. "Ver todas" abre as
  * Contas.
  *
- * Sem contas, o cartão não aparece. Se só ele falhar, o resto do Mês continua; sem internet ele
- * some quieto, porque as contas precisam de conexão e o Mês funciona sem ela.
+ * Sem contas, o cartão não aparece. Se só ele falhar, o resto do Mês continua. Sem internet, as
+ * contas vêm da cópia do aparelho, sem o botão de pagar (#336); sem cópia, o cartão some quieto.
  */
 export function ProximasContas({ mes, aoMudar }: Props) {
   const hoje = calcularHoje()
   const periodo = useMemo(() => periodoDoMes(mes), [mes])
-  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo)
+  // Sem internet, o cartão vem da cópia do aparelho, sem o botão de pagar (#336).
+  const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
+    usarCopia: true,
+  })
   const [aberto, setAberto] = useState<Vencimento | null>(null)
   const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(() => {
     recarregar()
@@ -98,11 +101,15 @@ export function ProximasContas({ mes, aoMudar }: Props) {
               vencimento={vencimento}
               hoje={hoje}
               destaque={indice === 0 && vencimento.situacao === 'ATRASADA'}
-              aoPagar={() => setAberto(vencimento)}
+              aoPagar={estado.daCopia ? undefined : () => setAberto(vencimento)}
             />
           </li>
         ))}
       </ul>
+
+      {estado.daCopia && (
+        <p className={styles.mensagem}>Para pagar, conecte-se à internet.</p>
+      )}
 
       {restantes > 0 && (
         <p className={styles.mensagem}>

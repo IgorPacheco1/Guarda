@@ -1,9 +1,12 @@
 import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { guardarNaFila } from '../fila/banco.ts'
+import { guardarCopia } from '../offline/copia.ts'
 import {
   CATEGORIA_DO_SALARIO,
   conta,
+  COPIA_VAZIA,
   MERCADO,
   pagina,
   respostasPadrao,
@@ -253,6 +256,47 @@ describe('acessibilidade das telas (#154)', () => {
       level: 1,
       name: 'Exportar meus dados',
     })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Dados neste aparelho, com a cópia e a confirmação de apagar aberta (#340)', async () => {
+    await guardarCopia({ ...COPIA_VAZIA, contas: [conta()] })
+    const { usuario } = renderizarApp('/conta/aparelho')
+    await screen.findByText(/^Atualizado /)
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Apagar dados deste aparelho' }),
+    )
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Mês sem internet, com a faixa e um lançamento aguardando envio (#336, #337)', async () => {
+    await guardarCopia({
+      ...COPIA_VAZIA,
+      transacoes: [transacao({ id: 'a', data: '2026-12-08' })],
+    })
+    await guardarNaFila({
+      id: 'pendente',
+      valor: 10,
+      data: '2026-12-09',
+      categoriaId: MERCADO.id,
+    })
+    servidor.use(
+      http.get(`${API}/eu`, () => HttpResponse.error()),
+      http.get(`${API}/eu/copia-offline`, () => HttpResponse.error()),
+      http.post(`${API}/transacoes`, () => HttpResponse.error()),
+      http.get(`${API}/transacoes`, () => HttpResponse.error()),
+      http.get(`${API}/saldo`, () => HttpResponse.error()),
+      http.get(`${API}/resumo`, () => HttpResponse.error()),
+      http.get(`${API}/resumo/diario`, () => HttpResponse.error()),
+      http.get(`${API}/contas/vencimentos`, () => HttpResponse.error()),
+    )
+    renderizarApp('/mes?m=2026-12')
+    await screen.findByText(/Sem internet · dados de/)
+    await screen.findByText('Aguardando envio')
 
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
