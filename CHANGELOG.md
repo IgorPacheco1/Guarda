@@ -23,6 +23,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   pagar, nunca duas vezes em menos de 2 minutos. Quando o servidor encerra a sessão, a cópia é apagada
   e a tela de entrar avisa; a fila de não enviados continua. Nada é guardado com "Ver sem internet"
   desligado (preferência do aparelho, que continua valendo depois de sair) nem na demonstração.
+- Mês sem internet (#336, ADR-0041): quando a API não responde, o saldo, o resumo por categoria, o
+  gasto por dia, a comparação com o mês anterior e a lista saem da cópia do aparelho, calculados com as
+  mesmas regras do servidor (centavos inteiros, percentual com uma casa). A faixa "Sem internet · dados
+  de hoje, 13:50" aparece no topo e some quando a conexão volta. As próximas contas aparecem sem o
+  botão de pagar, e um mês fora da cópia mostra "Este mês não está no aparelho".
 
 ## [0.11.0] - 2026-12-08
 
