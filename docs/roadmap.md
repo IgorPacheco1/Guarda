@@ -489,6 +489,55 @@ Planejamento na #331, com os protótipos das telas aprovados pelo autor.
 - Pagar conta, editar e excluir lançamento sem internet.
 - Sincronização incremental (só o que mudou).
 
+## M11: Produção (v1.0.0)
+
+**Objetivo:** colocar o Guardá no ar em `guaraapp.com.br`, com o resto do bloco de segurança, e-mail
+para confirmar a conta e recuperar a senha, e a política de privacidade. Planejamento na #355.
+
+### Decisões do planejamento
+
+- **Hospedagem** (ADR-0042): VPS no Brasil, sempre ligada, com Docker Compose: Caddy (HTTPS,
+  cabeçalhos e o PWA), a API e o PostgreSQL 18, que nunca fica exposto. Substitui o plano do Cloud Run
+  com o Neon (seção "Depois do M7"): sem esperar o Spring acordar, custo fixo e o mesmo servidor para o
+  Telegram do M12.
+- **Mesma origem:** o PWA e a API no mesmo domínio, sem CORS; o cookie continua `SameSite=Strict`.
+- **Cloudflare grátis na frente** (ADR-0042): DNS, proxy e certificado. O Caddy só aceita o Cloudflare
+  e a API lê o IP real (ADR-0035).
+- **Deploy manual a cada release:** a tag `v*` publica as imagens no GHCR (públicas, sem segredos); o
+  servidor só baixa e recria.
+- **Backup:** `pg_dump` diário, criptografado antes de sair do servidor, no Cloudflare R2, com teste
+  de restauração antes da v1.0.0.
+- **E-mail pela Brevo** (ADR-0043): a conta só entra depois de confirmar o e-mail; "esqueci a senha"
+  com link de 30 minutos que encerra todas as sessões.
+- **Robôs** (ADR-0044): Cloudflare Turnstile no cadastro e no "esqueci a senha".
+- **Fora do repositório:** os detalhes de operação do servidor (provedor, endereços, acessos, regras
+  de firewall, chaves). Aqui ficam só as decisões e os arquivos sem segredos.
+
+### Escopo, na ordem
+
+| # | Issue | O que entrega |
+|---|---|---|
+| 1 | Detalhar o M11 (#355) | Este planejamento e os ADRs 0042 a 0044 |
+| 2 | Versão 1.0.0-snapshot (#356) | Abre a próxima versão no backend e no app |
+| 3 | Imagem da API (#357) | Dockerfile para o servidor sempre ligado, com healthcheck |
+| 4 | Imagem do app com Caddy (#358) | PWA, repasse da API, HTTPS, cabeçalhos de segurança e cache |
+| 5 | Compose de produção (#359) | Banco, API e Caddy, com o banco fechado e sem segredos no repositório |
+| 6 | IP real (#360) | Limites contando o IP da pessoa atrás do proxy |
+| 7 | Imagens no GHCR (#361) | Workflow que publica as imagens a cada tag e guia do deploy |
+| 8 | Backup (#362) | Backup diário criptografado e guia de restauração |
+| 9 | Envio de e-mail (#363) | Brevo pela API HTTP, com enviador falso no dev e nos testes |
+| 10 | Confirmar o e-mail (#364) | Link de 24 horas; a conta só entra depois de confirmar |
+| 11 | Esqueci a senha (#365) | Link de 30 minutos que encerra todas as sessões |
+| 12 | Turnstile (#366) | Proteção contra robôs no cadastro e no "esqueci a senha" |
+| 13 | Privacidade e termos (#367) | Política de privacidade e termos de uso no app |
+| 14 | Revisão e v1.0.0 (#368) | Revisão de segurança do app e do servidor, release e deploy |
+
+### Fora do M11
+
+- Mais de um servidor, banco gerenciado ou réplica.
+- Deploy automático a cada merge.
+- Testar o app com 3 a 5 pessoas: logo depois da v1.0.0 no ar.
+
 ## Depois do M7
 
 A hospedagem foi adiada por custo. O spike #224 mediu a imagem Docker do backend: com 0,1 de CPU (como no
@@ -500,10 +549,10 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | M8: Seus dados | v0.10.0 | Exportar em CSV/planilha, PDF do mês e importar extrato (CSV e OFX) com revisão |
 | M9: Contas a pagar | v0.11.0 | Contas a pagar e a receber com repetição, calendário no app e no aparelho, atalhos no ícone do app |
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
-| **M11: Produção** | **v1.0.0** | Hospedagem, o resto do bloco de segurança, domínio e política de privacidade |
+| **M11: Produção** | **v1.0.0** | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
 | M12: Telegram | v1.1.0 | Lançar pelo Telegram (depende do servidor no ar) |
 
-Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9 e o M10 estão acima). Os limites aceitos que a
+Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9, o M10 e o M11 estão acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.
 
 ## Ordem e dependências
