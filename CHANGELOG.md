@@ -8,6 +8,12 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Alterado
+- Imagem Docker da API pronta para a produção (#357, ADR-0042): Java 21 sobre o Ubuntu 24.04 com a
+  versão fixada, ajustes da JVM para um container de 1 GB sempre ligado, porta fixa 8080, healthcheck
+  pelo `/actuator/health` e etiquetas que ligam a imagem ao repositório. O Dependabot passa a
+  acompanhar as imagens base.
+
 ## [0.12.0] - 2026-12-15
 
 Offline seguro (M10): sem internet, dá para ver o Mês, a Busca e as Contas, a partir de uma cópia dos

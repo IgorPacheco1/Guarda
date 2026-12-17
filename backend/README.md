@@ -75,6 +75,27 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 Os erros seguem o formato **ProblemDetail** (RFC 9457), com mensagens em português e, nos dados
 inválidos, a lista `erros` com o campo e a mensagem.
 
+## Imagem Docker
+
+A produção roda a API numa imagem Docker ([`Dockerfile`](Dockerfile), [ADR-0042](../docs/adr/0042-hospedagem-em-vps.md)):
+o build compila o `.jar` sem rodar os testes (eles rodam no CI) e a imagem final tem só o JRE 21,
+roda sem root, na porta 8080, e se declara saudável pelo `/actuator/health`. As imagens publicadas
+saem do CI a cada versão; localmente, dá para conferir assim (na raiz do repositório, com o banco do
+`docker compose` no ar):
+
+```powershell
+docker build -t guarda-api ./backend
+docker run --rm --name guarda-api -m 1g --cpus 1 -p 127.0.0.1:8080:8080 `
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:<POSTGRES_PORT>/<POSTGRES_DB> `
+  -e SPRING_DATASOURCE_USERNAME=guarda_app -e SPRING_DATASOURCE_PASSWORD=<GUARDA_APP_PASSWORD> `
+  -e SPRING_FLYWAY_USER=<POSTGRES_USER> -e SPRING_FLYWAY_PASSWORD=<POSTGRES_PASSWORD> `
+  guarda-api
+```
+
+Troque os `<...>` pelos valores do seu `.env`. Sem perfil, a API usa os padrões da produção (sem
+Swagger, health só com "UP" ou "DOWN"). Em outra janela, `docker ps` mostra a saúde do container
+(`starting`, depois `healthy`) e `curl http://localhost:8080/actuator/health` responde `{"status":"UP"}`.
+
 ## Organização do código
 
 Um pacote por assunto do domínio, cada um com as suas camadas: **Controller** (HTTP e validação)
