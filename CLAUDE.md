@@ -14,13 +14,13 @@ produção.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** M10 (Offline seguro) concluído (v0.12.0). Próximo: combinar com o autor o que vem
-antes da **M11 (Produção, v1.0.0)**; não planejar nem implementar a Produção sem ele. A hospedagem foi adiada por
-custo (spike #224): até lá, o app fica na demonstração do GitHub Pages, e os milestones seguintes
-melhoram o app, um por release: M8 (Seus dados, v0.10.0), M9 (Contas a pagar, v0.11.0), M10
-(Offline seguro, v0.12.0), **M11 (Produção, v1.0.0)** e M12 (Telegram, v1.1.0). Os ADRs antigos
-chamam a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. Não planejar nem
-implementar a Produção antes de combinar com o autor.
+**Foco atual:** M11 (Produção, v1.0.0), planejado na #355: VPS no Brasil com Docker Compose
+(Caddy, API e PostgreSQL), Cloudflare na frente, backup criptografado no R2 (ADR-0042), e-mail pela
+Brevo com confirmação de e-mail e "esqueci a senha" (ADR-0043) e Turnstile (ADR-0044). Antes: M8 a
+M10 melhoraram o app, um por release, e depois vem o M12 (Telegram, v1.1.0). Os ADRs antigos chamam
+a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. **Nada de dados de
+operação do servidor no repositório** (provedor da VPS, endereços, acessos, regras de firewall,
+chaves): o repositório é público; só decisões e arquivos sem segredos.
 
 ## Sobre quem conduz o projeto
 
@@ -231,8 +231,8 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   (`usePendentesNaLista`, sem piscar nem duplicar); Contas só para ver; Conta › Dados neste aparelho
   ("Ver sem internet" é preferência do aparelho e não é apagada ao sair). Nos testes, o servidor
   falso não entrega cópia por padrão: quem testa o offline guarda a sua.
-- **Depois:** **M11 (Produção, v1.0.0)** e M12 (Telegram). A Produção é planejada
-  com o autor antes de implementar; o spike de hospedagem (#224) e a imagem Docker já estão prontos.
+- **M11 (Produção, v1.0.0) em andamento:** planejado na #355 (ADRs 0042 a 0044). Ordem e escopo
+  em `docs/roadmap.md`. Depois: M12 (Telegram).
 - **Pendências registradas:** override do `glob` (14.0.9 desde a #341) no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)

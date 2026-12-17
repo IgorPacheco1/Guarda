@@ -73,3 +73,12 @@ para contar. Em memória, o custo é desprezível, e as duas limitações da mem
   (`LimitesNosTestesTestExecutionListener`), e os testes rodam com os valores reais da configuração.
 - **IP real atrás do proxy (item 6):** no M11, ligar `server.forward-headers-strategy` junto com a
   lista de proxies confiáveis. O código não muda: o `getRemoteAddr()` passa a devolver o IP real.
+
+## Atualização (2026-12-17, M11)
+
+- **IP real atrás do proxy:** na produção o app fica atrás do Cloudflare e do Caddy (ADR-0042). O
+  Caddy aceita só conexões do Cloudflare, lê o IP da pessoa no cabeçalho dele e repassa para a API;
+  a API liga `server.forward-headers-strategy` e confia só nos proxies da rede interna do Docker. Um
+  `X-Forwarded-For` enviado por quem está de fora não é aceito. Implementado na #360.
+- **Limites novos:** os envios de e-mail (confirmação e "esqueci a senha") ganham limite por e-mail e
+  por IP (ADR-0043), e o cadastro e o "esqueci a senha" passam também pelo Turnstile (ADR-0044).

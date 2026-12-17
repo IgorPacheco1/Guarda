@@ -232,3 +232,8 @@ sequenceDiagram
   para ser idempotente (`204` mesmo sem sessão); (4) a V5 cria as tabelas do Spring Session
   (`initialize-schema: never`); (5) o cookie fica `Secure` por padrão e só o perfil `dev` o relaxa;
   (6) um hash fora do formato (usuário legado do dev) vira `401`, não `500`.
+- **2026-12-17 (M11, ADR-0043):** trocar a senha pelo link do "esqueci a senha" encerra **todas** as
+  sessões da conta (ao trocar a senha logado, ADR-0024, a sessão atual fica; pelo link não há sessão
+  atual). Uma conta só entra depois de
+  confirmar o e-mail. O app continua na mesma origem da API (ADR-0042), então o cookie segue
+  `SameSite=Strict`.
