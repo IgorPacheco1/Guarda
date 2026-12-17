@@ -39,15 +39,18 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
 
-  # ---------------------------------------------------------------
-  # O Dependabot falha se o diretório não existir. Descomente o
-  # bloco quando o arquivo correspondente for criado:
-  #
-  # Quando existir Dockerfile (produção):
-  # - package-ecosystem: docker
-  #   directory: /backend
-  #   schedule:
-  #     interval: weekly
-  #   commit-message:
-  #     prefix: "build"
-  # ---------------------------------------------------------------
+  # Imagens base do Dockerfile da API (Java 21 sobre o Ubuntu 24.04). Só versões do Java 21:
+  # trocar de Java (para o 25, por exemplo) é decisão própria, numa issue.
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "build"
+    labels:
+      - "type: chore"
+      - "area: devops"
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
