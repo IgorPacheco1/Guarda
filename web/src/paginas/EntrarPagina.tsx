@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { faltaConfirmarOEmail } from '../api/auth.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
@@ -23,6 +24,7 @@ const MENSAGEM_DA_COPIA_APAGADA =
 /** Tela de entrar. Quem já está logado é levado para a tela inicial. */
 export function EntrarPagina() {
   const { estado, entrar } = useSessao()
+  const navegar = useNavigate()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erroDoEmail, setErroDoEmail] = useState<string>()
@@ -47,6 +49,10 @@ export function EntrarPagina() {
     try {
       await entrar({ email: email.trim(), senha })
     } catch (erro) {
+      if (faltaConfirmarOEmail(erro)) {
+        await navegar('/confira-seu-email', { state: { email: email.trim() } })
+        return
+      }
       setFalha(mensagemDeFalha(erro))
       setEnviando(false)
     }

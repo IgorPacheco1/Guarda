@@ -4,6 +4,8 @@ import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagi
 import { AparelhoPagina } from './paginas/AparelhoPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
+import { ConfiraSeuEmailPagina } from './paginas/ConfiraSeuEmailPagina.tsx'
+import { ConfirmarEmailPagina } from './paginas/ConfirmarEmailPagina.tsx'
 import { ContaPagina } from './paginas/ContaPagina.tsx'
 import { ContasPagina } from './paginas/ContasPagina.tsx'
 import { CriarContaPagina } from './paginas/CriarContaPagina.tsx'
@@ -20,7 +22,7 @@ import { TrocarSenhaPagina } from './paginas/TrocarSenhaPagina.tsx'
 import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 
 /**
- * Mapa de endereços do app. As telas de entrar e criar conta ficam de fora; todas as outras
+ * Mapa de endereços do app. As telas de antes do login (entrar, criar conta, confirmar o e-mail) ficam de fora; as outras
  * ficam atrás da RotaProtegida (só quem está logado vê) e dentro do Layout, que desenha a
  * navegação inferior; o conteúdo de cada uma aparece no lugar do <Outlet /> do Layout (ADR-0027).
  *
@@ -33,6 +35,9 @@ import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 export const rotas: RouteObject[] = [
   { path: '/entrar', element: <EntrarPagina /> },
   { path: '/criar-conta', element: <CriarContaPagina /> },
+  { path: '/confira-seu-email', element: <ConfiraSeuEmailPagina /> },
+  // O endereço vai no e-mail de confirmação (ConfirmacaoDeEmailService): mudou aqui, muda lá.
+  { path: '/confirmar-email', element: <ConfirmarEmailPagina /> },
   {
     path: '/',
     element: (

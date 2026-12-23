@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { cadastrar } from '../api/auth.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
@@ -14,9 +15,13 @@ import {
   validarSenhaNova,
 } from '../sessao/validacao.ts'
 
-/** Tela de criar conta. Ao dar certo, a pessoa já entra (o servidor abre a sessão). */
+/**
+ * Tela de criar conta. Ao dar certo, leva para "Confira seu e-mail": a conta só entra depois de abrir
+ * o link (#364, ADR-0043). A demonstração não manda e-mail, então lá a pessoa já entra (ADR-0030).
+ */
 export function CriarContaPagina() {
-  const { estado, cadastrar } = useSessao()
+  const { estado, entrar } = useSessao()
+  const navegar = useNavigate()
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -48,7 +53,17 @@ export function CriarContaPagina() {
 
     setEnviando(true)
     try {
-      await cadastrar({ nome: nome.trim(), email: email.trim(), senha })
+      const conta = { email: email.trim(), senha }
+      await cadastrar({ nome: nome.trim(), ...conta })
+      if (import.meta.env.MODE === 'demonstracao') {
+        await entrar(conta)
+      } else {
+        // `replace`: o "voltar" não reabre o formulário de uma conta que já foi criada.
+        await navegar('/confira-seu-email', {
+          replace: true,
+          state: { email: conta.email },
+        })
+      }
     } catch (erro) {
       // 400 com erros por campo (o servidor recusou algo que o app deixou passar).
       if (erro instanceof ErroDaApi && erro.erros.length > 0) {
