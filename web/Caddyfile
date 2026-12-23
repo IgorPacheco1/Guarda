@@ -1,0 +1,132 @@
+# Servidor web da produção (ADR-0042, #358): HTTPS, cabeçalhos de segurança, os arquivos do app (PWA)
+# e o repasse de /api para a API. É o único serviço que recebe conexões de fora.
+#
+# Não há segredo aqui: o certificado e a chave são montados em /certs quando o container sobe.
+# Variáveis (o valor depois dos dois-pontos é o da produção; só o teste local as muda):
+# - DOMINIO: o endereço do app.
+# - ENDERECO_DA_API: nome e porta da API na rede interna do Docker.
+# - PROXIES_CONFIAVEIS: de quem o Caddy aceita conexão. As faixas são as publicadas em
+#   https://www.cloudflare.com/ips/ (conferidas em 2026-12-23) e aparecem duas vezes neste arquivo. Se
+#   uma faixa nova faltar aqui, parte das pessoas não consegue abrir o app: conferir a cada release.
+# - HSTS: por quanto tempo o navegador só aceita HTTPS neste endereço.
+{
+	# Sem o painel de administração: a configuração só muda com uma imagem nova.
+	admin off
+	# Nada de pedir certificado sozinho (ele vem do Cloudflare) nem do redirecionamento automático de
+	# HTTP, que responderia também a quem não passou pelo Cloudflare.
+	auto_https off
+	servers {
+		# Na frente fica o Cloudflare, que fala HTTP/1.1 ou HTTP/2 com o servidor.
+		protocols h1 h2
+		# O IP da pessoa vem do cabeçalho do Cloudflare, e só vale se a conexão for dele.
+		trusted_proxies static {$PROXIES_CONFIAVEIS:173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32}
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+# Quem não chega pelo Cloudflare é desligado sem resposta. O remote_ip é o endereço da conexão, que
+# não dá para forjar com um cabeçalho. Usar sempre dentro de um "route", que segue a ordem escrita:
+# fora dele o Caddy ordena sozinho, e um redirecionamento responderia antes da recusa.
+(so_pelo_cloudflare) {
+	@de_fora not remote_ip {$PROXIES_CONFIAVEIS:173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32}
+	abort @de_fora
+}
+
+(certificado) {
+	tls /certs/origem.pem /certs/origem.key
+}
+
+(cabecalhos) {
+	# "defer" aplica no fim e troca o que a API já tiver mandado, para nenhum sair repetido.
+	header {
+		defer
+		Strict-Transport-Security "{$HSTS:max-age=31536000}"
+		# Só o que o app usa. O "data:" das fontes é um trecho pequeno da Manrope que o Vite
+		# coloca dentro do CSS. O React muda estilos pelo JavaScript, o que a regra permite.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		# Colar o código do boleto (clipboard-read) fica liberado para o próprio app.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), clipboard-read=(self)"
+		-Server
+		-Via
+	}
+}
+
+# Só para o HEALTHCHECK da imagem: escuta dentro do container e não aparece fora dele.
+http://127.0.0.1:2080 {
+	bind 127.0.0.1
+	respond /saude 200
+}
+
+# Qualquer endereço em HTTP vai para o endereço certo, em HTTPS.
+http:// {
+	route {
+		import so_pelo_cloudflare
+		redir https://{$DOMINIO:guaraapp.com.br}{uri} permanent
+	}
+}
+
+www.{$DOMINIO:guaraapp.com.br} {
+	import certificado
+	route {
+		import so_pelo_cloudflare
+		import cabecalhos
+		redir https://{$DOMINIO:guaraapp.com.br}{uri} permanent
+	}
+}
+
+{$DOMINIO:guaraapp.com.br} {
+	import certificado
+
+	route {
+		import so_pelo_cloudflare
+		import cabecalhos
+
+		@api path /api/* /actuator/health
+		handle @api {
+			# Um pouco acima do limite da API (3 MB, ADR-0038), que responde com a mensagem certa.
+			request_body {
+				max_size 4MB
+			}
+			reverse_proxy {$ENDERECO_DA_API:api:8080} {
+				# Troca a lista inteira pelo IP real: o Cloudflare mantém no X-Forwarded-For o que a
+				# pessoa mandou, e um valor inventado escaparia dos limites por IP (ADR-0035).
+				header_up X-Forwarded-For {client_ip}
+				header_up X-Forwarded-Proto {scheme}
+				header_up X-Forwarded-Host {host}
+				header_up -Forwarded
+			}
+		}
+
+		# O nome destes arquivos muda quando o conteúdo muda: podem ficar guardados para sempre. Um
+		# que não existe (de uma versão antiga) responde 404, e não a página do app.
+		handle /assets/* {
+			root * /srv
+			encode zstd gzip
+			@existe file
+			header @existe Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		# O resto é o app: rotas como /mes abrem o index.html. O navegador sempre pergunta se mudou
+		# (index.html, sw.js, manifest e ícones); se não mudou, a resposta é um 304 vazio.
+		handle {
+			root * /srv
+			encode zstd gzip
+			header Cache-Control no-cache
+			@manifest path *.webmanifest
+			header @manifest Content-Type application/manifest+json
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	# Erros (404 de um arquivo, API fora do ar) também saem com os cabeçalhos e nunca ficam em cache.
+	handle_errors {
+		import cabecalhos
+		header Cache-Control no-store
+		respond {err.status_code}
+	}
+}
