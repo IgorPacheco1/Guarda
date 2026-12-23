@@ -7,6 +7,9 @@ services:
   api:
     # Monta a imagem a partir do código, em vez de baixar a publicada.
     build: ./backend
+    # Nenhum e-mail sai do computador: o texto, com o link, aparece no log da API.
+    environment:
+      GUARDA_EMAIL_ENVIADOR: falso
 
   web:
     build: ./web

@@ -58,7 +58,8 @@ guarda/
 ├── estatisticas/  números do perfil
 ├── categoria/     controller, service, repository, entidade, DTOs
 ├── transacao/     controller, service, repository, entidade, DTOs (inclui saldo e resumos)
-├── limites/       limites em memória: requisições e contas novas por IP
+├── email/         envio de e-mails: Brevo na produção, só no log no desenvolvimento
+├── limites/       limites em memória: requisições e contas novas por IP, e-mails por endereço
 ├── config/        configurações transversais (segurança, senhas, OpenAPI, relógio, cabeçalhos)
 └── shared/        tratamento de erros e utilitários comuns
 ```

@@ -6,6 +6,11 @@
 # Fora isso, os testes usam a configuração base (application.yaml), a mesma de produção,
 # para que eles verifiquem o comportamento real, inclusive os padrões de segurança.
 
+guarda:
+  email:
+    # Nenhum teste manda e-mail: eles ficam na memória, e o teste os lê pelo EnviadorFalso.
+    enviador: falso
+
 logging:
   level:
     # Menos ruído na saída dos testes.
