@@ -38,6 +38,9 @@ guarda:
   email:
     # Nenhum e-mail sai do seu computador: o texto, com o link, aparece no log.
     enviador: falso
+  links:
+    # O app no "npm run dev".
+    endereco-do-app: http://localhost:5173
 
 springdoc:
   # No seu computador: especificação em http://localhost:8080/v3/api-docs (JSON) e

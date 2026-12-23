@@ -173,6 +173,25 @@ class RlsTests {
                 .hasMessageContaining("row-level security");
     }
 
+    @Test
+    void oTokenDoEmailSoApareceParaADonaOuParaQuemJaTemOHash() {
+        // V13 (#364): quem abre o link não está logado. A função acha pelo hash, e só por ele.
+        PessoaNoBanco.definir(jdbc, ana);
+        jdbc.update("""
+                INSERT INTO token_de_email (usuario_id, tipo, token_hash, criado_em, expira_em)
+                VALUES (?, 'CONFIRMAR_EMAIL', 'hash-da-ana', now(), now() + interval '1 day')
+                """, ana);
+        assertThat(contar("SELECT count(*) FROM token_de_email")).isEqualTo(1);
+
+        PessoaNoBanco.nenhuma(jdbc);
+
+        assertThat(contar("SELECT count(*) FROM token_de_email")).isZero();
+        assertThat(jdbc.queryForObject("SELECT dono FROM achar_token_de_email('hash-da-ana', 'CONFIRMAR_EMAIL')", UUID.class))
+                .isEqualTo(ana);
+        assertThat(contar("SELECT count(*) FROM achar_token_de_email('outro-hash', 'CONFIRMAR_EMAIL')")).isZero();
+        assertThat(contar("SELECT count(*) FROM achar_token_de_email('hash-da-ana', 'TROCAR_SENHA')")).isZero();
+    }
+
     /**
      * Guarda para as tabelas novas (revisão do M7, #253): toda tabela com {@code usuario_id} guarda
      * dados de uma pessoa e precisa do RLS ligado e de políticas. Se uma migration futura criar uma
@@ -198,7 +217,8 @@ class RlsTests {
                 .isEmpty();
         // E a consulta acha as tabelas que conhecemos (não está passando por estar vazia).
         assertThat(jdbc.queryForList(tabelasDeUsuario, String.class))
-                .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento");
+                .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento",
+                        "token_de_email");
     }
 
     private UUID criarUsuario(String email) {
