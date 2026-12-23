@@ -9,6 +9,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Confirmação de e-mail no cadastro (#364, ADR-0043): a conta nova só entra depois que a pessoa abre o
+  link que chegou no e-mail dela. O link vale por 24 horas e uma vez só, dá para pedir outro, e o banco
+  guarda só o hash dele. Telas novas: "Confira seu e-mail" e a do link (confirmado, vencido, já usado).
 - Envio de e-mails pela Brevo (#363, ADR-0043), base da confirmação de e-mail e do "esqueci a senha":
   modelo único em HTML e texto, envio em segundo plano, limite de 5 por hora para o mesmo endereço e
   falhas que vão para o log sem nenhum dado da pessoa. No desenvolvimento e nos testes, nada é enviado. A
@@ -34,6 +37,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   arquivo. Guia para testar as imagens no computador em `docs/guias`.
 
 ### Alterado
+- **API:** `POST /auth/cadastro` responde `204` sem corpo e não abre mais a sessão (#364). A resposta é a
+  mesma se o e-mail já tem conta (antes, `409`): só o dono do e-mail recebe um aviso. `POST /auth/entrar`
+  responde `403` a quem acerta a senha sem ter confirmado o e-mail.
 - Imagem Docker da API pronta para a produção (#357, ADR-0042): Java 21 sobre o Ubuntu 24.04 com a
   versão fixada, ajustes da JVM para um container de 1 GB sempre ligado, porta fixa 8080, healthcheck
   pelo `/actuator/health` e etiquetas que ligam a imagem ao repositório. O Dependabot passa a

@@ -78,3 +78,17 @@ senha. Planejamento na #355.
   - Depende da Brevo: se ela cair, ninguém confirma nem recupera a conta até voltar.
   - Com mais de 300 e-mails por dia, é preciso o plano pago.
   - A Brevo passa a tratar o e-mail das pessoas: entra na política de privacidade como operador.
+
+## Notas
+
+- **2026-12-23 (#364, confirmação de e-mail):** detalhes decididos ao implementar.
+  - O **cadastro também deixa de revelar** quem tem conta: responde `204` sempre e gasta a cota da rede do
+    mesmo jeito. Se o e-mail já tem conta confirmada, nada muda nela e o dono recebe um aviso.
+  - Cadastrar de novo um e-mail **ainda não confirmado** troca a senha e o nome: vale o último cadastro.
+    Assim, quem usa o e-mail de outra pessoa não deixa a própria senha na conta dela.
+  - Confirmar **não abre a sessão**: a pessoa entra com a senha.
+  - A tela do link pede **um toque** para confirmar, porque alguns programas de e-mail abrem os links
+    sozinhos. O token vai depois do `#`, parte do endereço que o navegador não manda ao servidor.
+  - Acima do limite de e-mails, pedir outro link não faz nada, para o último que chegou continuar valendo.
+  - Os e-mails de confirmação não levam o nome digitado no cadastro, que poderia virar um recado para um
+    desconhecido.
