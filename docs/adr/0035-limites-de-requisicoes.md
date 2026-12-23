@@ -78,7 +78,9 @@ para contar. Em memória, o custo é desprezível, e as duas limitações da mem
 
 - **IP real atrás do proxy:** na produção o app fica atrás do Cloudflare e do Caddy (ADR-0042). O
   Caddy aceita só conexões do Cloudflare, lê o IP da pessoa no cabeçalho dele e repassa para a API;
-  a API liga `server.forward-headers-strategy` e confia só nos proxies da rede interna do Docker. Um
-  `X-Forwarded-For` enviado por quem está de fora não é aceito. Implementado na #360.
+  a API lê o IP com `server.request.header.forwarded.strategy: web-server` (o nome novo, no Spring
+  Boot 4.2, do `server.forward-headers-strategy` citado acima) e só confia em conexões de redes
+  privadas, como a do Docker. Um `X-Forwarded-For` enviado por quem está de fora não é aceito.
+  Implementado na #360, com testes no Tomcat de verdade (`IpRealAtrasDoProxyTests`).
 - **Limites novos:** os envios de e-mail (confirmação e "esqueci a senha") ganham limite por e-mail e
   por IP (ADR-0043), e o cadastro e o "esqueci a senha" passam também pelo Turnstile (ADR-0044).

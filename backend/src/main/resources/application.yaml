@@ -40,6 +40,15 @@ spring:
     timeout: 30d
 
 server:
+  request:
+    header:
+      forwarded:
+        # Na produção a API fica atrás do Caddy (ADR-0042, #360). Com "web-server", o Tomcat lê no
+        # X-Forwarded-For o IP da pessoa, usado nos limites por IP, e no X-Forwarded-Proto que o
+        # acesso é HTTPS. Só vale se a conexão vier de uma rede privada (o padrão do Tomcat), como a
+        # do Docker: o cabeçalho de quem conecta de fora é ignorado. Por isso a porta da API nunca é
+        # publicada no servidor.
+        strategy: web-server
   servlet:
     session:
       cookie:
@@ -72,8 +81,7 @@ guarda:
     # de dados. O app pede no máximo uma a cada poucos minutos.
     max-copias: 30
     janela-das-copias: 1h
-    # O IP é o da conexão. Atrás do proxy da hospedagem (M11), ligar a leitura do IP real com
-    # server.forward-headers-strategy, junto com a lista de proxies confiáveis.
+    # O IP é o da pessoa, e não o do Caddy: ver server.request.header.forwarded, no começo do arquivo.
 
 springdoc:
   # Especificação OpenAPI (/v3/api-docs) e Swagger UI desligados por padrão: em produção,

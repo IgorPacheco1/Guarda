@@ -32,7 +32,8 @@ public class TestcontainersConfiguration {
 	/** Usuário do banco que o app usa (criado por {@code db/criar-usuario-do-app.sql}). */
 	public static final String USUARIO_DO_APP = "guarda_app";
 
-	private static final String SENHA_DO_APP = "guarda_app_teste";
+	/** Senha dele, a mesma do {@code db/criar-usuario-do-app.sql}. Só existe nos testes. */
+	public static final String SENHA_DO_APP = "guarda_app_teste";
 
 	@Bean
 	PostgreSQLContainer postgresContainer() {

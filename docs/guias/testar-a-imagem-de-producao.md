@@ -57,6 +57,17 @@ Na primeira vez leva alguns minutos, para montar as duas imagens.
 5. Os dados sobrevivem a uma atualização: rode o `up -d --build` de novo com `--force-recreate` no fim e
    confira que a conta e o lançamento continuam lá.
 
+6. Os limites contam cada pessoa, e não o Caddy. Aqui o seu computador faz o papel do Cloudflare e
+   inventa dois endereços:
+
+   ```powershell
+   1..121 | ForEach-Object { curl.exe -sk -o NUL -w "%{http_code} " -H "CF-Connecting-IP: 203.0.113.7" https://localhost:8443/api/v1/auth/csrf }
+   curl.exe -sk -o NUL -w "%{http_code}" -H "CF-Connecting-IP: 203.0.113.8" https://localhost:8443/api/v1/auth/csrf
+   ```
+
+   O primeiro endereço recebe `200` e termina em `429` (o limite é de 120 por minuto). O segundo,
+   logo em seguida, recebe `200`.
+
 Se algo não subir, o motivo aparece em:
 
 ```powershell
