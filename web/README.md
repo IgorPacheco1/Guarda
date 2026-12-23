@@ -137,6 +137,15 @@ CSS e ícones) e **nunca** respostas da API. Versão nova aparece como aviso com
 [instalar o app](../docs/guias/instalar-o-app.md) e decisões no
 [ADR-0015](../docs/adr/0015-pwa-instalavel.md).
 
+### Imagem da produção
+
+O [`Dockerfile`](Dockerfile) monta o PWA e o entrega pelo **Caddy** ([`Caddyfile`](Caddyfile)): HTTPS,
+cabeçalhos de segurança, cache e o repasse de `/api` para a API
+([ADR-0042](../docs/adr/0042-hospedagem-em-vps.md)). Se uma tela passar a usar algo de fora (um script,
+uma imagem, uma fonte), a `Content-Security-Policy` do `Caddyfile` precisa liberar, ou o navegador
+bloqueia só na produção. Para conferir:
+[testar a imagem no computador](../docs/guias/testar-a-imagem-de-producao.md).
+
 ### Lançamento offline
 
 Sem conexão, o lançamento vai para uma fila no aparelho (IndexedDB, `src/fila/`) e é enviado

@@ -182,7 +182,8 @@ npm run dev
 ```
 
 Portas, uso pelo celular e solução de problemas: [Rodar o projeto](docs/guias/rodar-o-projeto.md)
-e [celular com HTTPS](docs/guias/celular-com-https.md).
+e [celular com HTTPS](docs/guias/celular-com-https.md). As imagens Docker da produção:
+[testar no computador](docs/guias/testar-a-imagem-de-producao.md).
 
 **Testes:** `cd backend && ./mvnw -B verify` (com o Docker aberto) e `cd web && npm test`.
 

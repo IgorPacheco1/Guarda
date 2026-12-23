@@ -8,6 +8,13 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Imagem Docker do app para a produção (#358, ADR-0042): o PWA servido pelo Caddy, em HTTPS e sem root,
+  com `/api` repassado para a API no mesmo endereço. Só aceita conexões do Cloudflare e entrega à API o
+  IP real da pessoa. Traz os cabeçalhos de segurança pendentes desde o M7 (CSP, HSTS,
+  `Referrer-Policy`, `Permissions-Policy` e outros), inclusive nos erros, e o cache de cada tipo de
+  arquivo. Guia para testar as imagens no computador em `docs/guias`.
+
 ### Alterado
 - Imagem Docker da API pronta para a produção (#357, ADR-0042): Java 21 sobre o Ubuntu 24.04 com a
   versão fixada, ajustes da JVM para um container de 1 GB sempre ligado, porta fixa 8080, healthcheck
