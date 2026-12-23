@@ -43,6 +43,21 @@ class EnvioDeEmailsTests {
     }
 
     @Test
+    void avisaAntesSeOLimiteDoEnderecoJaAcabou() {
+        EnvioDeEmails envio = envio(caixa);
+        assertThat(envio.aceita("ana@email.com")).isTrue();
+        while (envio.aceita("ana@email.com")) {
+            envio.enviar(para("ana@email.com"));
+        }
+
+        int entregues = caixa.enviadosPara("ana@email.com").size();
+        envio.enviar(para("ANA@email.com"));
+
+        assertThat(caixa.enviadosPara("ana@email.com")).hasSize(entregues);
+        assertThat(envio.aceita("bia@email.com")).isTrue();
+    }
+
+    @Test
     void aFalhaNaoChegaEmQuemChamouEOLogNaoTemDadoDaPessoa(CapturedOutput saida) {
         envio(email -> {
             throw new FalhaNoEnvioException("a Brevo respondeu 500");

@@ -1,7 +1,9 @@
 package io.github.igorpacheco1.guarda.auth;
 
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
+import io.github.igorpacheco1.guarda.usuario.dto.ConfirmarEmailRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
+import io.github.igorpacheco1.guarda.usuario.dto.ReenviarConfirmacaoRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.UsuarioResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,18 +24,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Endpoints HTTP de autenticação (ADR-0020). Só cuida de HTTP; as regras ficam no
- * {@link CadastroService} e no {@link LoginService}, com os limites de cadastro e de login.
+ * {@link CadastroService}, no {@link ConfirmacaoDeEmailService} e no {@link LoginService}, com os
+ * limites de cadastro e de login.
  *
- * <p>Cadastrar e entrar deixam a pessoa logada (sessão no servidor, cookie {@code HttpOnly}). Os
- * erros de login são sempre os mesmos, sem pista do que estava errado.
+ * <p>Só entrar deixa a pessoa logada (sessão no servidor, cookie {@code HttpOnly}): a conta nova espera
+ * a confirmação do e-mail (ADR-0043). Os erros de login são sempre os mesmos, sem pista do que estava
+ * errado, e cadastrar ou pedir outro link responde igual tenha o e-mail conta ou não.
  */
-@Tag(name = "Autenticação", description = "Criar conta, entrar e sair.")
+@Tag(name = "Autenticação", description = "Criar conta, confirmar o e-mail, entrar e sair.")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
     private final CadastroService cadastroService;
+    private final ConfirmacaoDeEmailService confirmacao;
     private final LoginService loginService;
     private final SessaoDoUsuario sessao;
 
@@ -50,21 +55,47 @@ public class AuthController {
     }
 
     @Operation(summary = "Cria uma conta",
-            description = "O e-mail é único sem diferenciar maiúsculas. A senha tem de 8 caracteres "
-                    + "a 72 bytes e é guardada só como hash. A resposta nunca leva a senha.")
-    @ApiResponse(responseCode = "201", description = "Conta criada e pessoa já logada (cookie de sessão).")
+            description = "Cria a conta e manda um link de confirmação para o e-mail; a pessoa só entra depois de "
+                    + "abri-lo. O e-mail é único sem diferenciar maiúsculas. A senha tem de 8 caracteres a "
+                    + "72 bytes e é guardada só como hash.")
+    @ApiResponse(responseCode = "204", description = "Pedido aceito. A resposta é a mesma se o e-mail já tem "
+            + "conta: nesse caso, quem recebe um aviso é o dono dele.")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
     @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
-    @ApiResponse(responseCode = "409", description = "Já existe uma conta com esse e-mail.")
     @ApiResponse(responseCode = "429", description = "Contas novas demais a partir deste IP. "
             + "O cabeçalho `Retry-After` diz em quantos segundos tentar de novo.")
     @PostMapping("/cadastro")
-    @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioResponse cadastrar(@Valid @RequestBody CadastroRequest request,
-                                     HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        UsuarioResponse usuario = cadastroService.cadastrar(request, httpRequest.getRemoteAddr());
-        sessao.iniciar(usuario.id(), httpRequest, httpResponse);
-        return usuario;
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cadastrar(@Valid @RequestBody CadastroRequest request, HttpServletRequest httpRequest) {
+        cadastroService.cadastrar(request, httpRequest.getRemoteAddr());
+    }
+
+    @Operation(summary = "Confirma o e-mail",
+            description = "Recebe o token do link mandado no cadastro, válido por 24 horas e uma vez só. "
+                    + "Não abre a sessão: depois de confirmar, a pessoa entra com a senha.")
+    @ApiResponse(responseCode = "204", description = "E-mail confirmado.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
+    @ApiResponse(responseCode = "404", description = "O link não existe ou foi substituído por um mais novo.")
+    @ApiResponse(responseCode = "409", description = "O link já foi usado.")
+    @ApiResponse(responseCode = "410", description = "O link venceu.")
+    @PostMapping("/confirmar-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmarEmail(@Valid @RequestBody ConfirmarEmailRequest request) {
+        confirmacao.confirmar(request.token());
+    }
+
+    @Operation(summary = "Manda outro link de confirmação",
+            description = "O link novo substitui o anterior. Há um limite de e-mails por hora para o mesmo "
+                    + "endereço; acima dele, nada é enviado e o último link continua valendo.")
+    @ApiResponse(responseCode = "204", description = "Pedido aceito. A resposta é a mesma se o e-mail não tem "
+            + "conta ou já foi confirmado.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
+    @PostMapping("/reenviar-confirmacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reenviarConfirmacao(@Valid @RequestBody ReenviarConfirmacaoRequest request) {
+        confirmacao.reenviar(request.email());
     }
 
     @Operation(summary = "Entra na conta",
@@ -73,7 +104,8 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Login feito.")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
     @ApiResponse(responseCode = "401", description = "E-mail ou senha inválidos.")
-    @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
+    @ApiResponse(responseCode = "403", description = "E-mail ainda não confirmado (só com a senha certa), ou token "
+            + "CSRF ausente ou inválido.")
     @ApiResponse(responseCode = "429", description = "Falhas demais para este e-mail ou IP. "
             + "O cabeçalho `Retry-After` diz em quantos segundos tentar de novo.")
     @PostMapping("/entrar")

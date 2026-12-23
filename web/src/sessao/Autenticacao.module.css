@@ -64,3 +64,30 @@
   font-weight: var(--peso-titulo);
   text-underline-offset: 4px;
 }
+
+/* Parágrafos de "Confira seu e-mail" (#364). */
+.texto {
+  margin: 0;
+  color: var(--cor-texto);
+  font-size: var(--texto-medio);
+}
+
+/* Um e-mail comprido quebra a linha em vez de empurrar a tela para o lado. */
+.email {
+  overflow-wrap: anywhere;
+}
+
+.aviso {
+  margin: 0 0 var(--espaco-4);
+  color: var(--cor-texto);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-medio);
+}
+
+/* Um link com cara de botão (as classes vêm do Formulario.module.css). */
+.linkComoBotao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}

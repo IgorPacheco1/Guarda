@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
+import type { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   guardarNaFila,
   lerFila,
@@ -339,6 +340,28 @@ describe('sessão no app (#130)', () => {
       )
     })
 
+    it('sem ter confirmado o e-mail, leva para "Confira seu e-mail" (#364)', async () => {
+      semSessao()
+      servidor.use(
+        http.post(`${API}/auth/entrar`, () =>
+          problema(403, 'E-mail não confirmado', 'Confirme seu e-mail.'),
+        ),
+      )
+      const { usuario } = renderizarApp('/entrar', ANONIMO)
+
+      await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
+      await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
+      await usuario.click(screen.getByRole('button', { name: 'Entrar' }))
+
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Confira seu e-mail',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('ana@email.com')).toBeInTheDocument()
+    })
+
     it('mostra o tempo de espera quando há tentativas demais (429)', async () => {
       semSessao()
       servidor.use(
@@ -392,75 +415,67 @@ describe('sessão no app (#130)', () => {
   })
 
   describe('criar conta', () => {
-    it('cria a conta e já entra', async () => {
+    async function preencherECriar(usuario: UserEvent) {
+      await usuario.type(screen.getByLabelText('Seu nome'), ' Ana ')
+      await usuario.type(screen.getByLabelText('E-mail'), ' ana@email.com ')
+      await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
+      await usuario.type(
+        screen.getByLabelText('Repita a senha'),
+        'uma senha longa',
+      )
+      await usuario.click(screen.getByRole('button', { name: 'Criar conta' }))
+    }
+
+    it('cria a conta e leva para "Confira seu e-mail", sem entrar (#364)', async () => {
       let recebido: unknown
       semSessao()
       servidor.use(
         http.post(`${API}/auth/cadastro`, async ({ request }) => {
           recebido = await request.json()
-          return HttpResponse.json(USUARIO, { status: 201 })
+          return new HttpResponse(null, { status: 204 })
         }),
       )
-      const { usuario } = renderizarApp('/criar-conta', ANONIMO)
+      const { usuario, roteador } = renderizarApp('/criar-conta', ANONIMO)
 
-      await usuario.type(screen.getByLabelText('Seu nome'), ' Ana ')
-      await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
-      await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
-      await usuario.type(
-        screen.getByLabelText('Repita a senha'),
-        'uma senha longa',
-      )
-      await usuario.click(screen.getByRole('button', { name: 'Criar conta' }))
+      await preencherECriar(usuario)
 
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Lançar' }),
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Confira seu e-mail',
+        }),
       ).toBeInTheDocument()
+      expect(screen.getByText('ana@email.com')).toBeInTheDocument()
       expect(recebido).toEqual({
         nome: 'Ana',
         email: 'ana@email.com',
         senha: 'uma senha longa',
       })
+      // O e-mail não vai para o endereço, que fica no histórico do navegador.
+      expect(roteador.state.location.pathname).toBe('/confira-seu-email')
+      expect(roteador.state.location.search).toBe('')
     })
 
-    it('criando a conta num aparelho de outra conta, apaga o que a anterior não enviou e avisa', async () => {
-      // As preferências da outra pessoa também saem (#195).
-      localStorage.setItem('guarda:tema', 'escuro')
-      await prepararParaOUsuario({
-        id: 'outra-pessoa',
-        email: 'x@email.com',
-        nome: null,
-        avatar: 'iniciais:cinza',
-      })
-      await guardarNaFila({
-        id: 'a',
-        valor: 5,
-        data: '2026-11-05',
-        categoriaId: 'c',
+    it('na demonstração, que não manda e-mail, já entra (ADR-0030)', async () => {
+      vi.stubEnv('MODE', 'demonstracao')
+      onTestFinished(() => {
+        vi.unstubAllEnvs()
       })
       semSessao()
       servidor.use(
-        http.post(`${API}/auth/cadastro`, () =>
-          HttpResponse.json(USUARIO, { status: 201 }),
+        http.post(
+          `${API}/auth/cadastro`,
+          () => new HttpResponse(null, { status: 204 }),
         ),
+        http.post(`${API}/auth/entrar`, () => HttpResponse.json(USUARIO)),
       )
       const { usuario } = renderizarApp('/criar-conta', ANONIMO)
 
-      await usuario.type(screen.getByLabelText('Seu nome'), ' Ana ')
-      await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
-      await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
-      await usuario.type(
-        screen.getByLabelText('Repita a senha'),
-        'uma senha longa',
-      )
-      await usuario.click(screen.getByRole('button', { name: 'Criar conta' }))
+      await preencherECriar(usuario)
 
       expect(
-        await screen.findByText(
-          '1 lançamento não enviado da conta anterior foi descartado.',
-        ),
+        await screen.findByRole('heading', { level: 1, name: 'Lançar' }),
       ).toBeInTheDocument()
-      await waitFor(async () => expect(await lerFila()).toEqual([]))
-      expect(localStorage.getItem('guarda:tema')).toBeNull()
     })
 
     it('recusa senha curta e senhas diferentes sem falar com o servidor', async () => {
@@ -523,31 +538,18 @@ describe('sessão no app (#130)', () => {
       ).toBeInTheDocument()
     })
 
-    it('mostra o erro de e-mail repetido (409)', async () => {
+    it('mostra o limite de contas novas (429)', async () => {
       semSessao()
       servidor.use(
         http.post(`${API}/auth/cadastro`, () =>
-          problema(
-            409,
-            'Conflito',
-            'Já existe uma conta com este e-mail. Entre nela ou use outro e-mail.',
-          ),
+          problema(429, 'Muitas contas novas', 'Tente de novo em 42 minutos.'),
         ),
       )
       const { usuario } = renderizarApp('/criar-conta', ANONIMO)
 
-      await usuario.type(screen.getByLabelText('Seu nome'), ' Ana ')
-      await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
-      await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
-      await usuario.type(
-        screen.getByLabelText('Repita a senha'),
-        'uma senha longa',
-      )
-      await usuario.click(screen.getByRole('button', { name: 'Criar conta' }))
+      await preencherECriar(usuario)
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Já existe uma conta',
-      )
+      expect(await screen.findByRole('alert')).toHaveTextContent('42 minutos')
     })
   })
 })

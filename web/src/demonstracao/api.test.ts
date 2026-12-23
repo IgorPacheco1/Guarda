@@ -118,8 +118,12 @@ describe('API da demonstração (#162)', () => {
     })
 
     it('criar conta entra direto; excluir a conta sai e volta aos dados de exemplo', async () => {
-      const nova = await cadastrar({
+      await cadastrar({
         nome: 'Nova Pessoa',
+        email: 'nova@teste.com',
+        senha: 'senha-longa',
+      })
+      const nova = await entrar({
         email: 'nova@teste.com',
         senha: 'senha-longa',
       })

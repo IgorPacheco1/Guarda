@@ -84,3 +84,6 @@ para contar. Em memória, o custo é desprezível, e as duas limitações da mem
   Implementado na #360, com testes no Tomcat de verdade (`IpRealAtrasDoProxyTests`).
 - **Limites novos:** os envios de e-mail (confirmação e "esqueci a senha") ganham limite por e-mail e
   por IP (ADR-0043), e o cadastro e o "esqueci a senha" passam também pelo Turnstile (ADR-0044).
+- **2026-12-23 (#364):** cadastrar um e-mail que já tem conta também gasta a cota, porque a resposta não
+  mostra mais essa diferença (ADR-0043). O reenvio do link não tem um limite próprio por IP: ele só manda
+  e-mail para contas ainda não confirmadas, que já são limitadas a 3 por hora por IP, até 5 por endereço.

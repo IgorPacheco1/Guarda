@@ -24,7 +24,7 @@ import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
  * ({@code AuthController}), mais simples para o app e sem redirecionamentos.
  */
 @Configuration
-@EnableConfigurationProperties(LimiteDeLoginProperties.class)
+@EnableConfigurationProperties({LimiteDeLoginProperties.class, LinksProperties.class})
 public class SegurancaConfiguration {
 
     /** Cabeçalho em que o app devolve o token CSRF. */
@@ -79,7 +79,8 @@ public class SegurancaConfiguration {
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // O que o app precisa antes de ter login.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/cadastro", "/api/v1/auth/entrar",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/cadastro", "/api/v1/auth/confirmar-email",
+                                "/api/v1/auth/reenviar-confirmacao", "/api/v1/auth/entrar",
                                 "/api/v1/auth/sair").permitAll()
                         // O resto, inclusive rotas que ainda nem existem: só com login.
                         .anyRequest().authenticated());

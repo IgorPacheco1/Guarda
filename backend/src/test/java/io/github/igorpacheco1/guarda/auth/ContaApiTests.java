@@ -1,8 +1,10 @@
 package io.github.igorpacheco1.guarda.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.igorpacheco1.guarda.LinkDoEmail;
 import io.github.igorpacheco1.guarda.PessoaNoBanco;
 import io.github.igorpacheco1.guarda.TestcontainersConfiguration;
+import io.github.igorpacheco1.guarda.email.EnviadorFalso;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,9 @@ class ContaApiTests {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private EnviadorFalso caixa;
 
     // ------------------------------------------------------------------ perfil (#193)
 
@@ -323,11 +328,14 @@ class ContaApiTests {
     // ------------------------------------------------------------------ auxiliares ("o navegador")
 
     /** Cria a conta (que já deixa a pessoa logada) e devolve a sessão, com o token CSRF atual. */
+    /** Cadastra, abre o link que chegou no e-mail e entra. */
     private Sessao criarConta(String email) throws Exception {
-        Sessao anonima = anonima();
-        MvcResult resultado = enviarCorpo(post("/api/v1/auth/cadastro"), anonima, corpoDoCadastro(email, SENHA))
-                .andExpect(status().isCreated()).andReturn();
-        return sessaoDe(resultado.getResponse().getCookie("SESSION"));
+        enviarCorpo(post("/api/v1/auth/cadastro"), anonima(), corpoDoCadastro(email, SENHA))
+                .andExpect(status().isNoContent());
+        enviarCorpo(post("/api/v1/auth/confirmar-email"), anonima(),
+                "{\"token\": \"%s\"}".formatted(LinkDoEmail.tokenDeConfirmacao(caixa, email)))
+                .andExpect(status().isNoContent());
+        return entrar(email, SENHA);
     }
 
     private Sessao entrar(String email, String senha) throws Exception {

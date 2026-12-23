@@ -508,6 +508,30 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Confira seu e-mail, pedindo o e-mail (#364)', async () => {
+    renderizarApp('/confira-seu-email', ANONIMO)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Confirmar e-mail, com o link vencido (#364)', async () => {
+    servidor.use(
+      http.post(`${API}/auth/confirmar-email`, () =>
+        HttpResponse.json({ title: 'Link vencido' }, { status: 410 }),
+      ),
+    )
+    const { usuario } = renderizarApp('/confirmar-email#abc', ANONIMO)
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Confirmar meu e-mail' }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Link vencido' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   // Revisão do M9 (#312): as telas novas do calendário e o cartão do Mês.
   describe('contas no calendário e no Mês (#312)', () => {
     beforeEach(() => {

@@ -39,8 +39,15 @@ Na primeira vez leva alguns minutos, para montar as duas imagens.
    Em até um minuto e meio, os três ficam `(healthy)`. Na coluna **PORTS**, só o `web` tem um endereço
    (`127.0.0.1:8443->443/tcp`): o banco e a API não ficam abertos.
 
-2. Abra <https://localhost:8443>, **crie uma conta** (o banco começa vazio), lance e veja o Mês. No
-   **Console** do navegador (F12) não pode aparecer erro com "Content Security Policy".
+2. Abra <https://localhost:8443> e **crie uma conta** (o banco começa vazio). Nenhum e-mail sai do
+   computador: o link de confirmação aparece no log da API.
+
+   ```powershell
+   docker compose -f compose.prod.yaml -f compose.prod.teste.yaml logs api | Select-String "confirmar-email#"
+   ```
+
+   Abra o link, confirme, entre, lance e veja o Mês. No **Console** do navegador (F12) não pode aparecer
+   erro com "Content Security Policy".
 
 3. O banco não tem saída para a internet:
 

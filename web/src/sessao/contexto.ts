@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { Credenciais, NovoCadastro, Usuario } from '../api/tipos.ts'
+import type { Credenciais, Usuario } from '../api/tipos.ts'
 
 /** Por que a pessoa está na tela de entrar (para a tela explicar, em vez de só pedir login). */
 export type MotivoDoLogin = 'expirou' | 'saiu' | 'excluida'
@@ -34,7 +34,6 @@ export type EstadoDaSessao =
 export type Sessao = {
   estado: EstadoDaSessao
   entrar: (credenciais: Credenciais) => Promise<void>
-  cadastrar: (dados: NovoCadastro) => Promise<void>
   /** Encerra a sessão e apaga os dados deste aparelho. Sem conexão, dá erro e nada muda. */
   sair: () => Promise<void>
   /** Troca o usuário da sessão pelo que a API devolveu depois de mudar o perfil (#194). */

@@ -35,8 +35,16 @@ public class EnvioDeEmails {
         this.executor = executor;
     }
 
+    /**
+     * Se um e-mail para este endereço sairia agora ou seria descartado pelo limite. Para conferir antes
+     * de criar um link novo, que invalidaria o anterior.
+     */
+    public boolean aceita(String para) {
+        return limite.esperaSeCheio(chave(para)).isEmpty();
+    }
+
     public void enviar(Email email) {
-        if (limite.contar(email.para().toLowerCase(Locale.ROOT)).isPresent()) {
+        if (limite.contar(chave(email.para())).isPresent()) {
             log.warn("E-mail \"{}\" descartado: muitos para o mesmo endereço.", email.assunto());
             return;
         }
@@ -45,6 +53,10 @@ public class EnvioDeEmails {
         } catch (RejectedExecutionException ex) {
             log.error("E-mail \"{}\" não enviado: a API está parando.", email.assunto());
         }
+    }
+
+    private static String chave(String endereco) {
+        return endereco.toLowerCase(Locale.ROOT);
     }
 
     private void entregar(Email email) {

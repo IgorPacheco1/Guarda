@@ -20,7 +20,11 @@ public class LoginService {
     private final UsuarioService usuarioService;
     private final LimiteDeTentativas limite;
 
-    /** @throws MuitasTentativasException 429, antes de olhar a senha, se o limite já estourou */
+    /**
+     * @throws MuitasTentativasException 429, antes de olhar a senha, se o limite já estourou
+     * @throws io.github.igorpacheco1.guarda.usuario.EmailNaoConfirmadoException 403, com a senha certa e
+     *         o e-mail sem confirmar; não conta como falha
+     */
     public UsuarioResponse entrar(EntrarRequest request, String ip) {
         limite.verificar(request.email(), ip);
         UsuarioResponse usuario;

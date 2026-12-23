@@ -46,7 +46,7 @@ class UsuarioServiceTests {
 
     @Test
     void cadastrarGuardaOEmailNormalizadoEOHashDaSenha() {
-        when(repository.existsByEmail("ana@email.com")).thenReturn(false);
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("uma senha longa")).thenReturn("{bcrypt}hash");
         when(repository.saveAndFlush(any())).then(invocacao -> {
             Usuario usuario = invocacao.getArgument(0);
@@ -54,7 +54,7 @@ class UsuarioServiceTests {
             return usuario;
         });
 
-        UsuarioResponse resposta = service.cadastrar(new CadastroRequest("  Ana@Email.COM ", "uma senha longa", "Ana"));
+        ContaCadastrada resposta = service.cadastrar(new CadastroRequest("  Ana@Email.COM ", "uma senha longa", "Ana"));
 
         ArgumentCaptor<Usuario> gravado = ArgumentCaptor.forClass(Usuario.class);
         verify(repository).saveAndFlush(gravado.capture());
@@ -62,28 +62,42 @@ class UsuarioServiceTests {
         assertThat(gravado.getValue().getSenhaHash()).isEqualTo("{bcrypt}hash");
         assertThat(gravado.getValue().getNome()).isEqualTo("Ana");
         assertThat(resposta.email()).isEqualTo("ana@email.com");
-        assertThat(resposta.nome()).isEqualTo("Ana");
-        assertThat(resposta.avatar()).isEqualTo(AvatarDoUsuario.PADRAO);
+        assertThat(gravado.getValue().getAvatar()).isEqualTo(AvatarDoUsuario.PADRAO);
+        assertThat(gravado.getValue().emailConfirmado()).isFalse();
+        assertThat(resposta.confirmada()).isFalse();
         assertThat(resposta.id()).isNotNull();
     }
 
     @Test
-    void cadastrarComEmailExistenteNaoGravaNemCalculaOHash() {
-        when(repository.existsByEmail("ana@email.com")).thenReturn(true);
+    void cadastrarComContaConfirmadaNaoGravaMasGastaOMesmoTempo() {
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.of(usuarioConfirmado("{bcrypt}hash")));
 
-        assertThatThrownBy(() -> service.cadastrar(new CadastroRequest("ANA@email.com", "uma senha longa", "Ana")))
-                .isInstanceOf(EmailJaCadastradoException.class);
+        ContaCadastrada resposta = service.cadastrar(new CadastroRequest("ANA@email.com", "uma senha longa", "Ana"));
 
+        assertThat(resposta.confirmada()).isTrue();
         verify(repository, never()).saveAndFlush(any());
-        // O BCrypt é lento de propósito: não vale gastá-lo num cadastro que já vai ser recusado.
-        // (O encode do construtor, para equalizar o tempo do login, usa outra senha.)
-        verify(passwordEncoder, never()).encode("uma senha longa");
+        // Sem calcular o hash, a resposta sairia bem mais rápido e entregaria que a conta existe.
+        verify(passwordEncoder).encode("uma senha longa");
     }
 
     @Test
-    void cadastrarTraduzViolacaoDaRestricaoDeEmailEm409() {
+    void cadastrarDeNovoSemTerConfirmadoTrocaASenhaEONome() {
+        Usuario usuario = usuarioComId("{bcrypt}hashAntigo");
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.encode("uma senha longa")).thenReturn("{bcrypt}hashNovo");
+        when(repository.saveAndFlush(usuario)).thenReturn(usuario);
+
+        ContaCadastrada resposta = service.cadastrar(new CadastroRequest("ana@email.com", "uma senha longa", "Ana"));
+
+        assertThat(resposta).isEqualTo(new ContaCadastrada(usuario.getId(), "ana@email.com", false));
+        assertThat(usuario.getSenhaHash()).isEqualTo("{bcrypt}hashNovo");
+        assertThat(usuario.getNome()).isEqualTo("Ana");
+    }
+
+    @Test
+    void cadastrarReconheceQueOutroCadastroDoMesmoEmailGravouAntes() {
         // A verificação diz "e-mail livre", mas outro cadastro gravou o mesmo e-mail logo antes do INSERT.
-        when(repository.existsByEmail("ana@email.com")).thenReturn(false);
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hash");
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
                 "ERROR: duplicate key value violates unique constraint \"uk_usuario_email\""));
@@ -94,7 +108,7 @@ class UsuarioServiceTests {
 
     @Test
     void cadastrarNaoEscondeOutrasViolacoesDoBanco() {
-        when(repository.existsByEmail("ana@email.com")).thenReturn(false);
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hash");
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
                 "ERROR: new row violates check constraint \"ck_usuario_email_nao_vazio\""));
@@ -105,7 +119,7 @@ class UsuarioServiceTests {
 
     @Test
     void cadastrarNaoEscondeViolacaoSemMensagem() {
-        when(repository.existsByEmail("ana@email.com")).thenReturn(false);
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(any())).thenReturn("{bcrypt}hash");
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(null));
 
@@ -117,7 +131,7 @@ class UsuarioServiceTests {
 
     @Test
     void autenticarComSenhaCertaDevolveOUsuario() {
-        Usuario usuario = usuarioComId("{bcrypt}hash");
+        Usuario usuario = usuarioConfirmado("{bcrypt}hash");
         when(repository.findByEmail("ana@email.com")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("uma senha longa", "{bcrypt}hash")).thenReturn(true);
 
@@ -125,6 +139,27 @@ class UsuarioServiceTests {
 
         assertThat(resposta.id()).isEqualTo(usuario.getId());
         assertThat(resposta.email()).isEqualTo("ana@email.com");
+    }
+
+    @Test
+    void autenticarSemTerConfirmadoOEmailSoAvisaQuemAcertouASenha() {
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.of(usuarioComId("{bcrypt}hash")));
+        when(passwordEncoder.matches("uma senha longa", "{bcrypt}hash")).thenReturn(true);
+        when(passwordEncoder.matches("senha errada", "{bcrypt}hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.autenticar(new EntrarRequest("ana@email.com", "uma senha longa")))
+                .isInstanceOf(EmailNaoConfirmadoException.class);
+        assertThatThrownBy(() -> service.autenticar(new EntrarRequest("ana@email.com", "senha errada")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+    }
+
+    @Test
+    void buscarSemConfirmacaoIgnoraContaConfirmada() {
+        when(repository.findByEmail("ana@email.com")).thenReturn(Optional.of(usuarioConfirmado("{bcrypt}hash")));
+        when(repository.findByEmail("bia@email.com")).thenReturn(Optional.of(usuarioComId("{bcrypt}hash")));
+
+        assertThat(service.buscarSemConfirmacao("Ana@email.com")).isEmpty();
+        assertThat(service.buscarSemConfirmacao("bia@email.com")).isPresent();
     }
 
     @Test
@@ -262,6 +297,12 @@ class UsuarioServiceTests {
         assertThat(resposta.nome()).isEqualTo("Ana Souza");
         assertThat(resposta.avatar()).isEqualTo("iniciais:verde");
         verify(repository).saveAndFlush(usuario);
+    }
+
+    private static Usuario usuarioConfirmado(String hash) {
+        Usuario usuario = usuarioComId(hash);
+        usuario.confirmarEmail();
+        return usuario;
     }
 
     private static Usuario usuarioComId(String hash) {

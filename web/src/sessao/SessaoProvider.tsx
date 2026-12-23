@@ -13,7 +13,7 @@ import {
   ErroDaApi,
 } from '../api/cliente.ts'
 import { apagarPreferencias } from '../preferencias/apagar.ts'
-import type { Credenciais, NovoCadastro, Usuario } from '../api/tipos.ts'
+import type { Credenciais, Usuario } from '../api/tipos.ts'
 import {
   apagarDadosDoAparelho,
   lerUsuarioDoAparelho,
@@ -191,17 +191,6 @@ export function SessaoProvider({
     [setEstado, setDescartados],
   )
 
-  const cadastrar = useCallback(
-    async (dados: NovoCadastro) => {
-      const usuario = await api.cadastrar(dados)
-      const apagados = await prepararAparelho(usuario)
-      if (apagados > 0) setDescartados(apagados)
-      setEstado({ situacao: 'logado', usuario, confirmada: true })
-      pedirAtualizacaoDaCopia({ imediata: true })
-    },
-    [setEstado, setDescartados],
-  )
-
   const sair = useCallback(async () => {
     await api.sair()
     cancelarAtualizacaoDaCopia()
@@ -235,7 +224,6 @@ export function SessaoProvider({
     () => ({
       estado,
       entrar,
-      cadastrar,
       sair,
       aoExcluirConta,
       atualizarUsuario,
@@ -245,7 +233,6 @@ export function SessaoProvider({
     [
       estado,
       entrar,
-      cadastrar,
       sair,
       aoExcluirConta,
       atualizarUsuario,

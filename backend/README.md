@@ -49,8 +49,10 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 | Método e caminho | O que faz |
 |---|---|
 | `GET /auth/csrf` | Token CSRF da sessão (público) |
-| `POST /auth/cadastro` | Cria a conta e já entra (público) |
-| `POST /auth/entrar` | Entra na conta, com limite de tentativas por e-mail e por IP: `429` com `Retry-After` (público) |
+| `POST /auth/cadastro` | Cria a conta e manda o link de confirmação; responde igual se o e-mail já tem conta (público) |
+| `POST /auth/confirmar-email` | Confirma o e-mail com o token do link: `404` inválido, `409` já usado, `410` vencido (público) |
+| `POST /auth/reenviar-confirmacao` | Manda outro link; responde igual com ou sem conta (público) |
+| `POST /auth/entrar` | Entra na conta, com limite de tentativas por e-mail e por IP: `429` com `Retry-After`; `403` se falta confirmar o e-mail (público) |
 | `POST /auth/sair` | Sai da conta (público) |
 | `GET /eu` | Quem está logado: e-mail, nome e avatar |
 | `PATCH /eu/perfil` | Muda o nome e o avatar |

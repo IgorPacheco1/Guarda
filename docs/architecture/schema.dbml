@@ -19,6 +19,7 @@ Table usuario {
   senha_hash varchar(255) [not null, note: 'Hash BCrypt com prefixo do algoritmo; nunca a senha (ADR-0020)']
   nome varchar(60) [null, note: 'Nome da pessoa (V8, #193). NULL nas contas de antes da V8, até preencher']
   avatar varchar(40) [not null, default: 'iniciais:cinza', note: 'Formato iniciais:<cor> (ADR-0032). Sem foto']
+  email_confirmado_em timestamptz [null, note: 'Quando confirmou o e-mail (V13, #364). NULL: ainda não, e a conta não entra']
   criado_em timestamptz [not null, default: `now()`, note: 'Instante em UTC']
   atualizado_em timestamptz [not null, default: `now()`, note: 'Instante em UTC']
 
@@ -147,6 +148,28 @@ Ref fk_conta_categoria: conta.categoria_id > categoria.id [delete: restrict]
 Ref fk_conta_pagamento_conta: conta_pagamento.(conta_id, usuario_id) > conta.(id, usuario_id) [delete: cascade]
 Ref fk_conta_pagamento_transacao: conta_pagamento.transacao_id > transacao.id [delete: cascade]
 Ref fk_conta_pagamento_usuario: conta_pagamento.usuario_id > usuario.id [delete: cascade]
+
+// Links de uso único mandados por e-mail (V13, ADR-0043).
+Table token_de_email {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  tipo varchar(20) [not null, note: "'CONFIRMAR_EMAIL' ou 'TROCAR_SENHA'"]
+  token_hash varchar(64) [not null, unique, note: 'SHA-256 do token; nunca o token']
+  criado_em timestamptz [not null]
+  expira_em timestamptz [not null]
+  usado_em timestamptz [null, note: 'NULL enquanto o link ainda vale']
+
+  indexes {
+    (usuario_id, tipo) [unique, name: 'uk_token_de_email_usuario_tipo', note: 'Pedir outro link substitui o anterior']
+  }
+
+  checks {
+    `tipo IN ('CONFIRMAR_EMAIL', 'TROCAR_SENHA')` [name: 'ck_token_de_email_tipo']
+    `expira_em > criado_em` [name: 'ck_token_de_email_validade']
+  }
+}
+
+Ref fk_token_de_email_usuario: token_de_email.usuario_id > usuario.id [delete: cascade]
 
 // Contador de falhas de login (V6, ADR-0022). Sem chave estrangeira: vale também para e-mails sem conta.
 Table tentativa_login {
