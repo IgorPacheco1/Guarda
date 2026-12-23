@@ -9,6 +9,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Envio de e-mails pela Brevo (#363, ADR-0043), base da confirmação de e-mail e do "esqueci a senha":
+  modelo único em HTML e texto, envio em segundo plano, limite de 5 por hora para o mesmo endereço e
+  falhas que vão para o log sem nenhum dado da pessoa. No desenvolvimento e nos testes, nada é enviado. A
+  produção passa a exigir a variável `BREVO_API_KEY`.
 - Backup diário do banco da produção (#362, ADR-0042): `docker/backup/fazer-backup.sh` tira a cópia com o
   app no ar, criptografa com uma chave que o servidor não consegue abrir, envia para fora dele e avisa um
   monitor, que alerta se o backup parar. As sessões ficam de fora. Guia para instalar, testar todo mês e
