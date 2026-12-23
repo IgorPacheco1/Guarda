@@ -34,6 +34,11 @@ spring:
     user: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
 
+guarda:
+  email:
+    # Nenhum e-mail sai do seu computador: o texto, com o link, aparece no log.
+    enviador: falso
+
 springdoc:
   # No seu computador: especificação em http://localhost:8080/v3/api-docs (JSON) e
   # /v3/api-docs.yaml (YAML, para exportar), e Swagger UI em http://localhost:8080/swagger-ui.html

@@ -32,6 +32,13 @@ spring:
       max-file-size: 2MB
       max-request-size: 3MB
 
+  task:
+    execution:
+      # Ao parar, espera os e-mails que ainda estão saindo (#363).
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
+
   session:
     # Sessão no PostgreSQL (ADR-0020). As tabelas vêm da migration V5, nunca do script automático.
     jdbc:
@@ -60,6 +67,15 @@ server:
         secure: true
 
 guarda:
+  email:
+    # Quem envia os e-mails (ADR-0043): "brevo" ou "falso", que só guarda na memória e mostra no log.
+    # O padrão é o da produção: sem a chave da Brevo, a aplicação não sobe.
+    enviador: brevo
+    chave-da-brevo: ${BREVO_API_KEY:}
+    # O domínio do remetente é autenticado na Brevo; trocar aqui exige autenticar o novo lá.
+    remetente: nao-responda@guaraapp.com.br
+    nome-do-remetente: Guardá
+    tempo-limite: 5s
   login:
     # Limite de falhas de login (ADR-0022). Cada falha conta durante a janela, que também é o
     # tempo de bloqueio. Por IP o limite é maior, para não travar uma rede compartilhada.
@@ -81,6 +97,9 @@ guarda:
     # de dados. O app pede no máximo uma a cada poucos minutos.
     max-copias: 30
     janela-das-copias: 1h
+    # E-mails para o mesmo endereço por janela (#363, ADR-0043). Acima disso, são descartados.
+    max-emails: 5
+    janela-dos-emails: 1h
     # O IP é o da pessoa, e não o do Caddy: ver server.request.header.forwarded, no começo do arquivo.
 
 springdoc:
