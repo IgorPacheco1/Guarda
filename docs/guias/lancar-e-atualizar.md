@@ -30,7 +30,8 @@ Depois, publique a release no GitHub com o texto do CHANGELOG.
 
 No servidor, na pasta onde está o `compose.prod.yaml`:
 
-1. **Faça um backup.** É ele que permite voltar atrás se a versão nova mudar o banco.
+1. **Faça um backup** com `docker/backup/fazer-backup.sh`. É ele que permite voltar atrás se a versão nova
+   mudar o banco.
 2. Se o `compose.prod.yaml` mudou desde a versão que está no ar, baixe o da versão nova:
 
    ```bash
@@ -56,7 +57,8 @@ Coloque a versão anterior em `GUARDA_VERSAO` e repita o passo 4. As imagens ant
 
 As mudanças do banco (migrations) **não** são desfeitas. Antes de voltar, veja no CHANGELOG se a versão nova
 mudou o banco: se ela só criou tabelas ou colunas, a versão anterior costuma funcionar com elas. Se apagou
-ou transformou dados, restaure também o backup do passo 1. O que foi lançado depois dele se perde.
+ou transformou dados, [restaure](backup-e-restauracao.md) também o backup do passo 1. O que foi lançado
+depois dele se perde.
 
 ## 4. Limpar
 

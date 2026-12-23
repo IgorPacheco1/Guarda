@@ -9,6 +9,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Backup diário do banco da produção (#362, ADR-0042): `docker/backup/fazer-backup.sh` tira a cópia com o
+  app no ar, criptografa com uma chave que o servidor não consegue abrir, envia para fora dele e avisa um
+  monitor, que alerta se o backup parar. As sessões ficam de fora. Guia para instalar, testar todo mês e
+  restaurar em `docs/guias/backup-e-restauracao.md`.
 - Imagens Docker publicadas a cada versão (#361, ADR-0042): a tag `v*` monta as imagens da API e do app e
   as guarda no GHCR, depois de conferir que a tag está na `main` e bate com a versão dos dois projetos.
   Guia novo para lançar, atualizar o servidor e voltar atrás em `docs/guias`.
