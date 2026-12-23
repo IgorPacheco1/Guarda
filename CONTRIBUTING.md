@@ -73,6 +73,8 @@ Mudança incompatível: use `!` (`feat!: ...`) e explique no corpo do PR.
 
 [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.PATCH`. Cada milestone fechado corresponde a
 uma versão (ver [roadmap](docs/roadmap.md)). O [CHANGELOG](CHANGELOG.md) é atualizado a cada release.
+A tag da versão publica as imagens Docker da produção: ver
+[lançar e atualizar](docs/guias/lancar-e-atualizar.md).
 
 ## Definition of Done
 
