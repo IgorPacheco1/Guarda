@@ -9,6 +9,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Imagens Docker publicadas a cada versão (#361, ADR-0042): a tag `v*` monta as imagens da API e do app e
+  as guarda no GHCR, depois de conferir que a tag está na `main` e bate com a versão dos dois projetos.
+  Guia novo para lançar, atualizar o servidor e voltar atrás em `docs/guias`.
 - IP real de cada pessoa atrás do proxy (#360, ADR-0035): na produção, os limites de requisições, de
   cadastros e de tentativas de login contam a pessoa, e não o Caddy, que é o mesmo para todos. Um IP
   inventado no cabeçalho não engana o limite, e a leitura só vale para conexões de redes privadas.
