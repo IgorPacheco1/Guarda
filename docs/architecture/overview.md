@@ -35,7 +35,8 @@ Guarda/
 ├── docs/       ADRs, arquitetura, design system, guias e roadmap
 ├── legacy/     protótipo SQLite congelado
 ├── tools/      scripts de configuração do GitHub (labels, milestones, issues)
-└── compose.yaml  PostgreSQL local
+├── compose.yaml       PostgreSQL local
+└── compose.prod.yaml  a produção: Caddy com o app, API e PostgreSQL
 ```
 
 ## Responsabilidade das camadas (backend)

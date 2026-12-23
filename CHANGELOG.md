@@ -9,6 +9,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Compose de produção (#359, ADR-0042): `compose.prod.yaml` sobe o PostgreSQL, a API e o Caddy com um
+  comando. O banco fica numa rede sem saída para a internet e sem porta publicada; memória e logs têm
+  limite, e os containers rodam com o mínimo de permissões. As senhas vêm de um `.env` que só existe no
+  servidor (modelo em `.env.prod.example`). O guia para testar no computador passou a usar o compose.
 - Imagem Docker do app para a produção (#358, ADR-0042): o PWA servido pelo Caddy, em HTTPS e sem root,
   com `/api` repassado para a API no mesmo endereço. Só aceita conexões do Cloudflare e entrega à API o
   IP real da pessoa. Traz os cabeçalhos de segurança pendentes desde o M7 (CSP, HSTS,

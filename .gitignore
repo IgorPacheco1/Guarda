@@ -44,12 +44,15 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.prod.example
 application-local.yml
 application-local.properties
 
 # Certificados de HTTPS locais (mkcert, docs/guias/celular-com-https.md). A chave privada
 # nunca vai para o Git.
 web/certificados/
+# Certificado de origem da produção (compose.prod.yaml): só existe no servidor.
+/certs/
 *.pem
 *.key
 
