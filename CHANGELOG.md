@@ -9,6 +9,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- IP real de cada pessoa atrás do proxy (#360, ADR-0035): na produção, os limites de requisições, de
+  cadastros e de tentativas de login contam a pessoa, e não o Caddy, que é o mesmo para todos. Um IP
+  inventado no cabeçalho não engana o limite, e a leitura só vale para conexões de redes privadas.
 - Compose de produção (#359, ADR-0042): `compose.prod.yaml` sobe o PostgreSQL, a API e o Caddy com um
   comando. O banco fica numa rede sem saída para a internet e sem porta publicada; memória e logs têm
   limite, e os containers rodam com o mínimo de permissões. As senhas vêm de um `.env` que só existe no
