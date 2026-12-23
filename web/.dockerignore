@@ -1,0 +1,14 @@
+# Fora do build da imagem (Dockerfile desta pasta).
+# Instalado e montado de novo dentro da imagem:
+node_modules/
+dist/
+dist-demonstracao/
+coverage/
+*.tsbuildinfo
+# Só do seu computador. O .env.local mudaria o build, e os certificados têm uma chave privada:
+.env*
+certificados/
+*.pem
+*.key
+.idea/
+.vscode/
