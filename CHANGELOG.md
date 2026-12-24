@@ -9,6 +9,10 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Proteção contra robôs no cadastro e no "esqueci a senha" (#366, ADR-0044), com o Cloudflare Turnstile. Na
+  maioria das vezes ninguém percebe; quando ele pede um toque, a tela explica. Se o serviço não responder,
+  o pedido é recusado, e entrar continua funcionando. A produção passa a exigir as variáveis
+  `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY`, e a CSP libera só o endereço do Turnstile.
 - "Esqueci a senha" (#365, ADR-0043): a pessoa recebe no e-mail um link para criar uma senha nova, válido
   por 30 minutos e uma vez só. Trocar por ele encerra todas as sessões da conta e manda um aviso por
   e-mail. O pedido responde igual tenha o e-mail conta ou não, com limite de 10 por hora por IP.

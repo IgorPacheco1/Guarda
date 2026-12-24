@@ -49,6 +49,10 @@ Na primeira vez leva alguns minutos, para montar as duas imagens.
    Abra o link, confirme, entre, lance e veja o Mês. No **Console** do navegador (F12) não pode aparecer
    erro com "Content Security Policy".
 
+   O cadastro passa pela proteção contra robôs com as chaves de teste do Cloudflare, que sempre aprovam (é
+   preciso internet). Para ver a tela pedindo um toque, troque o `TURNSTILE_SITE_KEY` do
+   `compose.prod.teste.yaml` por `3x00000000000000000000FF`, suba de novo e não faça commit da troca.
+
 3. O banco não tem saída para a internet:
 
    ```powershell

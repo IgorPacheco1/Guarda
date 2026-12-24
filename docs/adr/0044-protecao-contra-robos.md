@@ -43,3 +43,17 @@ Produção (seção do M7 no roadmap). Planejamento na #355.
   - Um script de fora roda nas telas de cadastro e de troca de senha.
   - Se o serviço do Turnstile cair, cadastrar e pedir troca de senha param até ele voltar (o login
     continua funcionando).
+
+## Notas
+
+- **2026-12-24 (#366):** detalhes decididos ao implementar.
+  - No **dev e nos testes**, a verificação fica **desligada**, e não com as chaves de teste: assim o cadastro
+    funciona sem internet. As chaves de teste entram no guia de testar a produção no computador, que usa o
+    serviço de verdade. Muda o item 4.
+  - A chave pública vem da API (`GET /auth/verificacao`), e não do build do app: a mesma imagem serve para o
+    teste e para a produção, e trocar as chaves não exige uma versão nova.
+  - A prova vai no cabeçalho `X-Turnstile-Token` e só é conferida depois da validação dos campos, porque
+    cada uma vale uma vez.
+  - Prova ruim: `400`. Turnstile fora do ar ou chave nossa errada: `503`, com o motivo no log. Nos dois
+    casos o pedido **não segue**.
+  - O IP da pessoa, opcional nessa conferência, não é enviado pela API.
