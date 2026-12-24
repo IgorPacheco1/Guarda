@@ -233,6 +233,10 @@ export function sessaoPadrao() {
         { status: 503 },
       ),
     ),
+    // Sem proteção contra robôs (#366): quem testa a verificação combina outra resposta.
+    http.get(`${API}/auth/verificacao`, () =>
+      HttpResponse.json({ chaveDoSite: null }),
+    ),
     http.get(`${API}/auth/csrf`, () =>
       HttpResponse.json({ token: 'token-de-teste', cabecalho: 'X-XSRF-TOKEN' }),
     ),

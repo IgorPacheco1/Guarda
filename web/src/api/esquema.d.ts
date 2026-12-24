@@ -600,6 +600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proteção contra robôs
+         * @description Diz se o cadastro e o "esqueci a senha" pedem a prova do Turnstile (ADR-0044) e com qual chave pública o app desenha o widget.
+         */
+        get: operations["verificacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1371,6 +1391,13 @@ export interface components {
             categoria: components["schemas"]["CategoriaResumo"];
             /** @description Só quando PAGA: o lançamento que o pagamento gerou. */
             pagamento: components["schemas"]["Pagamento"];
+        };
+        VerificacaoResponse: {
+            /**
+             * @description Chave pública do widget do Turnstile. É null com a verificação desligada: aí não há widget nem cabeçalho.
+             * @example 1x00000000000000000000AA
+             */
+            chaveDoSite: string | null;
         };
         CsrfResponse: {
             /** @description Token CSRF da sessão atual. Guarde só em memória. */
@@ -2656,7 +2683,10 @@ export interface operations {
     esqueciASenha: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A prova do widget do Turnstile. Obrigatória quando a verificação está ligada (ver `/auth/verificacao`); cada uma vale uma vez. */
+                "X-Turnstile-Token"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2673,7 +2703,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Dados inválidos (lista `erros`). */
+            /** @description Dados inválidos (lista `erros`) ou prova do Turnstile recusada (sem `erros`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2702,6 +2732,15 @@ export interface operations {
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Não deu para conferir a prova do Turnstile. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2859,7 +2898,10 @@ export interface operations {
     cadastrar: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A prova do widget do Turnstile. Obrigatória quando a verificação está ligada (ver `/auth/verificacao`); cada uma vale uma vez. */
+                "X-Turnstile-Token"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2876,7 +2918,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Dados inválidos (lista `erros`). */
+            /** @description Dados inválidos (lista `erros`) ou prova do Turnstile recusada (sem `erros`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2905,6 +2947,15 @@ export interface operations {
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Não deu para conferir a prova do Turnstile. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3494,6 +3545,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A chave, ou null com a verificação desligada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificacaoResponse"];
                 };
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */

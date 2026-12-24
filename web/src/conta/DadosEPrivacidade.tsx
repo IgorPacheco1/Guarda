@@ -22,6 +22,11 @@ export function DadosEPrivacidade() {
         últimos 12 meses (para ver o Mês, a Busca e as Contas sem internet).
         Tudo isso é apagado quando você sai.
       </p>
+      <p>
+        Ao criar a conta e ao pedir uma senha nova, o Cloudflare confere se quem
+        está pedindo é uma pessoa, e não um robô. Para isso, ele recebe dados do
+        navegador e o endereço de internet, mas não o que você digita.
+      </p>
       <p>Excluir a conta apaga tudo de uma vez, sem volta.</p>
     </div>
   )

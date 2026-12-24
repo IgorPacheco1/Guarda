@@ -42,8 +42,9 @@
 		defer
 		Strict-Transport-Security "{$HSTS:max-age=31536000}"
 		# Só o que o app usa. O "data:" das fontes é um trecho pequeno da Manrope que o Vite
-		# coloca dentro do CSS. O React muda estilos pelo JavaScript, o que a regra permite.
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		# coloca dentro do CSS. O challenges.cloudflare.com é a proteção contra robôs do
+		# cadastro e do "esqueci a senha" (ADR-0044). O React muda estilos pelo JavaScript, o que a regra permite.
+		Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self' data:; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer

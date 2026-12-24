@@ -204,6 +204,9 @@ export function respostasDaDemonstracao(
     // Aqui não sai e-mail nenhum: nada para confirmar nem recuperar.
     http.post(`${API}/auth/confirmar-email`, () => semConteudo()),
     http.post(`${API}/auth/reenviar-confirmacao`, () => semConteudo()),
+    http.get(`${API}/auth/verificacao`, () =>
+      HttpResponse.json({ chaveDoSite: null }),
+    ),
     http.post(`${API}/auth/esqueci-a-senha`, () => semConteudo()),
     http.post(`${API}/auth/nova-senha`, () => semConteudo()),
     http.post(`${API}/auth/sair`, () => {

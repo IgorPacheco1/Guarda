@@ -121,6 +121,8 @@ type Opcoes = {
   /** Vai em JSON; um `FormData` vai como está, em multipart (o upload da importação, #277). */
   corpo?: unknown
   parametros?: Parametros
+  /** Cabeçalhos a mais, como a prova da proteção contra robôs (#366). */
+  cabecalhos?: Record<string, string>
   /**
    * Desiste do pedido depois deste tempo (#100). Uma rede ruim às vezes nem falha nem
    * responde; sem um limite, a tela ficaria esperando para sempre.
@@ -178,7 +180,7 @@ function ehErroDeCsrf(erro: unknown): boolean {
 async function enviar<T>(
   metodo: Metodo,
   caminho: string,
-  { corpo, parametros, tempoLimiteMs }: Opcoes,
+  { corpo, parametros, cabecalhos, tempoLimiteMs }: Opcoes,
 ): Promise<T> {
   const temCorpo = corpo !== undefined
   // FormData: o navegador monta o multipart e põe o Content-Type com o separador certo.
@@ -195,6 +197,7 @@ async function enviar<T>(
           ? { 'Content-Type': 'application/json' }
           : {}),
         ...(csrf ? { [csrf.cabecalho]: csrf.token } : {}),
+        ...cabecalhos,
       },
       body: formulario ? corpo : temCorpo ? JSON.stringify(corpo) : undefined,
       signal:

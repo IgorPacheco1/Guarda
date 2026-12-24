@@ -6,6 +6,8 @@ import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
 import formulario from '../componentes/Formulario.module.css'
+import { LugarDaVerificacao } from '../robos/LugarDaVerificacao.tsx'
+import { useVerificacaoDeRobos } from '../robos/useVerificacaoDeRobos.ts'
 import autenticacao from '../sessao/Autenticacao.module.css'
 import { mensagemDeFalha } from '../sessao/mensagens.ts'
 import { useSessao } from '../sessao/useSessao.ts'
@@ -32,6 +34,7 @@ export function CriarContaPagina() {
   const [erroDaRepetida, setErroDaRepetida] = useState<string>()
   const [falha, setFalha] = useState<string>()
   const [enviando, setEnviando] = useState(false)
+  const { lugar, pedindo, obterProva } = useVerificacaoDeRobos('cadastro')
 
   if (estado.situacao === 'logado') {
     return <Navigate to="/" replace />
@@ -54,7 +57,7 @@ export function CriarContaPagina() {
     setEnviando(true)
     try {
       const conta = { email: email.trim(), senha }
-      await cadastrar({ nome: nome.trim(), ...conta })
+      await cadastrar({ nome: nome.trim(), ...conta }, await obterProva())
       if (import.meta.env.MODE === 'demonstracao') {
         await entrar(conta)
       } else {
@@ -130,6 +133,7 @@ export function CriarContaPagina() {
           erro={erroDaRepetida}
           autoComplete="new-password"
         />
+        <LugarDaVerificacao lugar={lugar} pedindo={pedindo} />
         {falha && (
           <p className={formulario.erro} role="alert">
             {falha}
