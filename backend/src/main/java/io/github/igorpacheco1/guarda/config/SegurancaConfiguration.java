@@ -78,7 +78,7 @@ public class SegurancaConfiguration {
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         // O que o app precisa antes de ter login.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/verificacao").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/cadastro", "/api/v1/auth/confirmar-email",
                                 "/api/v1/auth/reenviar-confirmacao", "/api/v1/auth/esqueci-a-senha",
                                 "/api/v1/auth/nova-senha", "/api/v1/auth/entrar",

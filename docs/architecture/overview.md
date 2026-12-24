@@ -90,6 +90,8 @@ Organizar por funcionalidade (e não por camada técnica) mantém o que muda jun
   único cujo hash fica em `token_de_email` (V13, [ADR-0043](../adr/0043-emails-transacionais.md)).
   O "esqueci a senha" usa o mesmo tipo de link (`auth/RecuperacaoDeSenhaService`) e encerra todas as
   sessões da conta.
+  O cadastro e o "esqueci a senha" passam antes pela proteção contra robôs (`robos/`, Cloudflare
+  Turnstile, [ADR-0044](../adr/0044-protecao-contra-robos.md)).
   O login tem limite de falhas por e-mail e por IP (`auth/LimiteDeTentativas`, tabela
   `tentativa_login` da V6, [ADR-0022](../adr/0022-limite-de-tentativas-de-login.md)): `429` com `Retry-After`.
   Toda a API tem um limite geral por IP (um filtro antes do Spring Security) e o cadastro, um

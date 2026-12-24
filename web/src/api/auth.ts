@@ -39,8 +39,16 @@ export async function entrar(credenciais: Credenciais): Promise<Usuario> {
  * Cria a conta e manda o link de confirmação (#364, ADR-0043). Não entra: a pessoa precisa abrir o
  * link antes. A resposta é a mesma se o e-mail já tem conta; quem fica sabendo é o dono dele.
  */
-export function cadastrar(dados: NovoCadastro): Promise<void> {
-  return requisicao('POST', '/auth/cadastro', { corpo: dados })
+export function cadastrar(dados: NovoCadastro, prova?: string): Promise<void> {
+  return requisicao('POST', '/auth/cadastro', {
+    corpo: dados,
+    cabecalhos: comAProva(prova),
+  })
+}
+
+/** O cabeçalho da proteção contra robôs (#366). Sem prova, a verificação está desligada. */
+function comAProva(prova: string | undefined) {
+  return prova === undefined ? undefined : { 'X-Turnstile-Token': prova }
 }
 
 /**
@@ -57,8 +65,11 @@ export function reenviarConfirmacao(email: string): Promise<void> {
 }
 
 /** Pede o link do "esqueci a senha" (#365). A resposta é a mesma tenha o e-mail conta ou não. */
-export function esqueciASenha(email: string): Promise<void> {
-  return requisicao('POST', '/auth/esqueci-a-senha', { corpo: { email } })
+export function esqueciASenha(email: string, prova?: string): Promise<void> {
+  return requisicao('POST', '/auth/esqueci-a-senha', {
+    corpo: { email },
+    cabecalhos: comAProva(prova),
+  })
 }
 
 /**

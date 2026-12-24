@@ -81,6 +81,13 @@ guarda:
     endereco-do-app: ${GUARDA_ENDERECO_DO_APP:https://guaraapp.com.br}
     validade-da-confirmacao: 24h
     validade-da-troca-de-senha: 30m
+  robos:
+    # Proteção contra robôs no cadastro e no "esqueci a senha" (ADR-0044): "turnstile" ou "desligada".
+    # O padrão é o da produção: sem as duas chaves, a aplicação não sobe.
+    verificacao: turnstile
+    chave-do-site: ${TURNSTILE_SITE_KEY:}
+    chave-secreta: ${TURNSTILE_SECRET_KEY:}
+    tempo-limite: 5s
   login:
     # Limite de falhas de login (ADR-0022). Cada falha conta durante a janela, que também é o
     # tempo de bloqueio. Por IP o limite é maior, para não travar uma rede compartilhada.

@@ -98,3 +98,13 @@
   padding: 0;
   font-size: var(--texto-medio);
 }
+
+/* Proteção contra robôs (#366). Vazia quase sempre: a margem desfaz o espaço que ela abriria no
+   formulário, e volta quando o widget aparece. */
+.verificacao {
+  margin-top: calc(var(--espaco-4) * -1);
+}
+
+.verificacao:has(iframe, p) {
+  margin-top: 0;
+}

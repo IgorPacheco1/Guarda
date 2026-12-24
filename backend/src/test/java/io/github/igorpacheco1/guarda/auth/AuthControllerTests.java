@@ -2,6 +2,8 @@ package io.github.igorpacheco1.guarda.auth;
 
 import io.github.igorpacheco1.guarda.ComoUsuarioDeTeste;
 import io.github.igorpacheco1.guarda.limites.LimiteExcedidoException;
+import io.github.igorpacheco1.guarda.robos.VerificacaoDeRobos;
+import io.github.igorpacheco1.guarda.robos.VerificacaoRecusadaException;
 import io.github.igorpacheco1.guarda.usuario.CredenciaisInvalidasException;
 import io.github.igorpacheco1.guarda.usuario.EmailNaoConfirmadoException;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
@@ -17,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +31,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -61,6 +65,9 @@ class AuthControllerTests {
 
     @MockitoBean
     private RecuperacaoDeSenhaService recuperacao;
+
+    @MockitoBean
+    private VerificacaoDeRobos robos;
 
     @MockitoBean
     private SessaoDoUsuario sessao;
@@ -225,6 +232,39 @@ class AuthControllerTests {
                 .andExpect(jsonPath("$.erros[0].campo").value("email"));
 
         verify(confirmacao, never()).reenviar(any());
+    }
+
+    @Test
+    void aProvaRecusadaBarraOCadastroEOEsqueciASenha() throws Exception {
+        doThrow(new VerificacaoRecusadaException()).when(robos).exigirPessoa("prova-ruim");
+
+        mockMvc.perform(post(URL).header("X-Turnstile-Token", "prova-ruim").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"ana@email.com\", \"senha\": \"uma senha longa\", \"nome\": \"Ana\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Verificação não concluída"));
+        mockMvc.perform(post("/api/v1/auth/esqueci-a-senha").header("X-Turnstile-Token", "prova-ruim")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"ana@email.com\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(cadastroService, never()).cadastrar(any(), any());
+        verify(recuperacao, never()).pedir(any(), any());
+    }
+
+    @Test
+    void umCampoErradoNaoGastaAProva() throws Exception {
+        cadastrar("isso-nao-e-email", "uma senha longa").andExpect(status().isBadRequest());
+
+        verify(robos, never()).exigirPessoa(any());
+    }
+
+    @Test
+    void verificacaoDizAChaveDoSiteOuNullSeDesligada() throws Exception {
+        when(robos.chaveDoSite()).thenReturn(Optional.of("chave-publica"), Optional.empty());
+
+        mockMvc.perform(get("/api/v1/auth/verificacao"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chaveDoSite").value("chave-publica"));
+        mockMvc.perform(get("/api/v1/auth/verificacao")).andExpect(content().string("{\"chaveDoSite\":null}"));
     }
 
     @Test

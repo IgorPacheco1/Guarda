@@ -11,6 +11,11 @@ services:
     environment:
       GUARDA_EMAIL_ENVIADOR: falso
       GUARDA_ENDERECO_DO_APP: https://localhost:8443
+      # Chaves públicas de teste do Cloudflare, que sempre passam e valem em qualquer endereço:
+      # https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+      # Para ver a verificação pedir um toque, use a do site 3x00000000000000000000FF.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
 
   web:
     build: ./web

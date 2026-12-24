@@ -188,6 +188,13 @@ class RecuperacaoDeSenhaApiTests {
                 .andExpect(jsonPath("$.title").value("Muitos pedidos"));
     }
 
+    @Test
+    void oAppPerguntaSemLoginSeHaVerificacaoDeRobos() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/verificacao"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chaveDoSite").isEmpty());
+    }
+
     // ------------------------------------------------------------------ auxiliares
 
     private void criarConta() throws Exception {

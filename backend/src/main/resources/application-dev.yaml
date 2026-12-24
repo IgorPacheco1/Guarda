@@ -38,6 +38,9 @@ guarda:
   email:
     # Nenhum e-mail sai do seu computador: o texto, com o link, aparece no log.
     enviador: falso
+  robos:
+    # O cadastro funciona sem internet e sem conta no Cloudflare.
+    verificacao: desligada
   links:
     # O app no "npm run dev".
     endereco-do-app: http://localhost:5173

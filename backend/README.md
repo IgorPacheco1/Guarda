@@ -49,6 +49,7 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 | Método e caminho | O que faz |
 |---|---|
 | `GET /auth/csrf` | Token CSRF da sessão (público) |
+| `GET /auth/verificacao` | Se há proteção contra robôs e com qual chave pública (público) |
 | `POST /auth/cadastro` | Cria a conta e manda o link de confirmação; responde igual se o e-mail já tem conta (público) |
 | `POST /auth/confirmar-email` | Confirma o e-mail com o token do link: `404` inválido, `409` já usado, `410` vencido (público) |
 | `POST /auth/reenviar-confirmacao` | Manda outro link; responde igual com ou sem conta (público) |
@@ -99,6 +100,14 @@ docker run --rm --name guarda-api -m 1g --cpus 1 -p 127.0.0.1:8080:8080 `
 Troque os `<...>` pelos valores do seu `.env`. Sem perfil, a API usa os padrões da produção (sem
 Swagger, health só com "UP" ou "DOWN"). Em outra janela, `docker ps` mostra a saúde do container
 (`starting`, depois `healthy`) e `curl http://localhost:8080/actuator/health` responde `{"status":"UP"}`.
+
+## Proteção contra robôs
+
+O cadastro e o "esqueci a senha" pedem uma prova do **Cloudflare Turnstile**
+([ADR-0044](../docs/adr/0044-protecao-contra-robos.md)), que o app manda no cabeçalho `X-Turnstile-Token` e a
+API confere (pacote `robos/`). No desenvolvimento e nos testes ela fica desligada
+(`guarda.robos.verificacao: desligada`). Para vê-la funcionando no computador, use o guia
+[Testar a produção no computador](../docs/guias/testar-a-imagem-de-producao.md), que liga as chaves de teste.
 
 ## E-mails
 
