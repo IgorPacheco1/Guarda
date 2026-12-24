@@ -262,6 +262,19 @@ class UsuarioServiceTests {
     }
 
     @Test
+    void definirSenhaGravaOHashEConfirmaOEmail() {
+        Usuario usuario = usuarioComId("{bcrypt}hashAntigo");
+        when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.encode("senha nova longa")).thenReturn("{bcrypt}hashNovo");
+        when(repository.saveAndFlush(usuario)).thenReturn(usuario);
+
+        service.definirSenha(usuario.getId(), "senha nova longa");
+
+        assertThat(usuario.getSenhaHash()).isEqualTo("{bcrypt}hashNovo");
+        assertThat(usuario.emailConfirmado()).isTrue();
+    }
+
+    @Test
     void excluirApagaOUsuarioDepoisDeConferirASenha() {
         Usuario usuario = usuarioComId("{bcrypt}hash");
         when(repository.findById(usuario.getId())).thenReturn(Optional.of(usuario));

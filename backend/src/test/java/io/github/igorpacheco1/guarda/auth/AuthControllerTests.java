@@ -6,6 +6,7 @@ import io.github.igorpacheco1.guarda.usuario.CredenciaisInvalidasException;
 import io.github.igorpacheco1.guarda.usuario.EmailNaoConfirmadoException;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
+import io.github.igorpacheco1.guarda.usuario.dto.NovaSenhaRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.UsuarioResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +58,9 @@ class AuthControllerTests {
 
     @MockitoBean
     private LoginService loginService;
+
+    @MockitoBean
+    private RecuperacaoDeSenhaService recuperacao;
 
     @MockitoBean
     private SessaoDoUsuario sessao;
@@ -221,6 +225,38 @@ class AuthControllerTests {
                 .andExpect(jsonPath("$.erros[0].campo").value("email"));
 
         verify(confirmacao, never()).reenviar(any());
+    }
+
+    @Test
+    void esqueciASenhaPassaOEmailEOIp() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/esqueci-a-senha").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \" ana@email.com \"}")
+                        .with(request -> {
+                            request.setRemoteAddr("203.0.113.7");
+                            return request;
+                        }))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(recuperacao).pedir("ana@email.com", "203.0.113.7");
+    }
+
+    @Test
+    void novaSenhaSegueARegraDoCadastro() throws Exception {
+        for (String senha : new String[]{"1234567", "        ", "ç".repeat(37)}) {
+            mockMvc.perform(post("/api/v1/auth/nova-senha").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"token\": \"abc\", \"novaSenha\": \"%s\"}".formatted(senha)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.erros[?(@.campo == 'novaSenha')]").exists());
+        }
+        verify(recuperacao, never()).trocar(any(), any());
+    }
+
+    @Test
+    void oTokenEASenhaNaoAparecemNoToStringDaNovaSenha() {
+        assertThat(new NovaSenhaRequest("o-token", "uma senha longa").toString())
+                .doesNotContain("o-token")
+                .doesNotContain("uma senha longa");
     }
 
     @Test

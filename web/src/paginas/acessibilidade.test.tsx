@@ -532,6 +532,29 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Esqueci a senha, com o aviso de enviado (#365)', async () => {
+    servidor.use(
+      http.post(
+        `${API}/auth/esqueci-a-senha`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+    const { usuario } = renderizarApp('/esqueci-a-senha', ANONIMO)
+    await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar link' }))
+    await screen.findByText(/Se houver uma conta/)
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Criar senha nova, com os erros na tela (#365)', async () => {
+    const { usuario } = renderizarApp('/nova-senha#abc', ANONIMO)
+    await usuario.click(screen.getByRole('button', { name: 'Trocar senha' }))
+    await screen.findByText('Use ao menos 8 caracteres.')
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   // Revisão do M9 (#312): as telas novas do calendário e o cartão do Mês.
   describe('contas no calendário e no Mês (#312)', () => {
     beforeEach(() => {

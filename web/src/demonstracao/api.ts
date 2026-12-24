@@ -201,9 +201,11 @@ export function respostasDaDemonstracao(
           : HttpResponse.json(banco.usuario)
       }),
     ),
-    // Aqui não sai e-mail nenhum: nada para confirmar.
+    // Aqui não sai e-mail nenhum: nada para confirmar nem recuperar.
     http.post(`${API}/auth/confirmar-email`, () => semConteudo()),
     http.post(`${API}/auth/reenviar-confirmacao`, () => semConteudo()),
+    http.post(`${API}/auth/esqueci-a-senha`, () => semConteudo()),
+    http.post(`${API}/auth/nova-senha`, () => semConteudo()),
     http.post(`${API}/auth/sair`, () => {
       banco.logado = false
       return semConteudo()

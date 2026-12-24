@@ -108,6 +108,16 @@ export function EntrarPagina() {
           erro={erroDaSenha}
           autoComplete="current-password"
         />
+        {/* A demonstração não tem senha de verdade nem manda e-mail (ADR-0030). */}
+        {import.meta.env.MODE !== 'demonstracao' && (
+          <Link
+            to="/esqueci-a-senha"
+            state={{ email: email.trim() }}
+            className={`${autenticacao.link} ${autenticacao.esqueci}`}
+          >
+            Esqueci a senha
+          </Link>
+        )}
         {falha && (
           <p className={formulario.erro} role="alert">
             {falha}

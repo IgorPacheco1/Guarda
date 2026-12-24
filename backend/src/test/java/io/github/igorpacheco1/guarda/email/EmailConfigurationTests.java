@@ -53,6 +53,6 @@ class EmailConfigurationTests {
     private static LimiteDeEmails limite() {
         Duration hora = Duration.ofHours(1);
         return new LimiteDeEmails(new LimitesProperties(120, Duration.ofMinutes(1), 3, hora, 10, hora, 30, hora,
-                5, hora), Clock.systemUTC());
+                5, hora, 10, hora), Clock.systemUTC());
     }
 }

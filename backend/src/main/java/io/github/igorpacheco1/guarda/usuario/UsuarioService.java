@@ -83,6 +83,23 @@ public class UsuarioService {
                 .map(UsuarioResponse::de);
     }
 
+    /** A conta deste e-mail, confirmada ou não. */
+    public Optional<UsuarioResponse> buscarPorEmail(String email) {
+        return repository.findByEmail(Usuario.normalizarEmail(email)).map(UsuarioResponse::de);
+    }
+
+    /**
+     * Grava a senha de quem abriu o link do "esqueci a senha", sem pedir a atual. Também confirma o
+     * e-mail: a pessoa provou que recebe nele.
+     */
+    @Transactional
+    public UsuarioResponse definirSenha(UUID id, String novaSenha) {
+        Usuario usuario = carregar(id);
+        usuario.trocarSenhaHash(passwordEncoder.encode(novaSenha));
+        usuario.confirmarEmail();
+        return UsuarioResponse.de(repository.saveAndFlush(usuario));
+    }
+
     @Transactional
     public void confirmarEmail(UUID id) {
         Usuario usuario = carregar(id);

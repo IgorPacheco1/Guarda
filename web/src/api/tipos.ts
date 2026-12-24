@@ -46,6 +46,8 @@ export type PerfilEditado = Esquemas['PerfilRequest']
 export type Estatisticas = Esquemas['EstatisticasResponse']
 export type Credenciais = Esquemas['EntrarRequest']
 export type TrocaDeSenha = Esquemas['TrocarSenhaRequest']
+/** A senha nova de quem abriu o link do "esqueci a senha" (#365), com o token do link. */
+export type NovaSenha = Esquemas['NovaSenhaRequest']
 export type ExclusaoDeConta = Esquemas['ExcluirContaRequest']
 /** O token CSRF da sessão e o nome do cabeçalho em que ele volta (ADR-0020). */
 export type TokenCsrf = Esquemas['CsrfResponse']

@@ -3,6 +3,8 @@ package io.github.igorpacheco1.guarda.auth;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.ConfirmarEmailRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
+import io.github.igorpacheco1.guarda.usuario.dto.EsqueciASenhaRequest;
+import io.github.igorpacheco1.guarda.usuario.dto.NovaSenhaRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.ReenviarConfirmacaoRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.UsuarioResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,14 +26,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Endpoints HTTP de autenticação (ADR-0020). Só cuida de HTTP; as regras ficam no
- * {@link CadastroService}, no {@link ConfirmacaoDeEmailService} e no {@link LoginService}, com os
- * limites de cadastro e de login.
+ * {@link CadastroService}, no {@link ConfirmacaoDeEmailService}, no {@link LoginService} e no
+ * {@link RecuperacaoDeSenhaService}, com os limites de cada um.
  *
  * <p>Só entrar deixa a pessoa logada (sessão no servidor, cookie {@code HttpOnly}): a conta nova espera
  * a confirmação do e-mail (ADR-0043). Os erros de login são sempre os mesmos, sem pista do que estava
- * errado, e cadastrar ou pedir outro link responde igual tenha o e-mail conta ou não.
+ * errado, e cadastrar ou pedir um link responde igual tenha o e-mail conta ou não.
  */
-@Tag(name = "Autenticação", description = "Criar conta, confirmar o e-mail, entrar e sair.")
+@Tag(name = "Autenticação", description = "Criar conta, confirmar o e-mail, entrar, sair e recuperar a senha.")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -40,6 +42,7 @@ public class AuthController {
     private final CadastroService cadastroService;
     private final ConfirmacaoDeEmailService confirmacao;
     private final LoginService loginService;
+    private final RecuperacaoDeSenhaService recuperacao;
     private final SessaoDoUsuario sessao;
 
     @Operation(summary = "Token CSRF",
@@ -114,6 +117,36 @@ public class AuthController {
         UsuarioResponse usuario = loginService.entrar(request, httpRequest.getRemoteAddr());
         sessao.iniciar(usuario.id(), httpRequest, httpResponse);
         return usuario;
+    }
+
+    @Operation(summary = "Esqueci a senha: manda o link",
+            description = "Manda para o e-mail um link para criar uma senha nova, válido por 30 minutos e uma vez "
+                    + "só. Um link novo substitui o anterior.")
+    @ApiResponse(responseCode = "204", description = "Pedido aceito. A resposta é a mesma se o e-mail não tem conta.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
+    @ApiResponse(responseCode = "429", description = "Pedidos demais a partir deste IP. "
+            + "O cabeçalho `Retry-After` diz em quantos segundos tentar de novo.")
+    @PostMapping("/esqueci-a-senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void esqueciASenha(@Valid @RequestBody EsqueciASenhaRequest request, HttpServletRequest httpRequest) {
+        recuperacao.pedir(request.email(), httpRequest.getRemoteAddr());
+    }
+
+    @Operation(summary = "Esqueci a senha: grava a senha nova",
+            description = "Recebe o token do link e a senha nova, com as mesmas regras do cadastro. Encerra todas "
+                    + "as sessões da conta e confirma o e-mail, se faltava. Não abre a sessão: depois, a pessoa "
+                    + "entra com a senha nova.")
+    @ApiResponse(responseCode = "204", description = "Senha trocada.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
+    @ApiResponse(responseCode = "404", description = "O link não existe ou foi substituído por um mais novo.")
+    @ApiResponse(responseCode = "409", description = "O link já foi usado.")
+    @ApiResponse(responseCode = "410", description = "O link venceu.")
+    @PostMapping("/nova-senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void novaSenha(@Valid @RequestBody NovaSenhaRequest request) {
+        recuperacao.trocar(request.token(), request.novaSenha());
     }
 
     @Operation(summary = "Sai da conta",

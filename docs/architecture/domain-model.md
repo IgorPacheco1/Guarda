@@ -230,7 +230,7 @@ Spring Session e não fazem parte do domínio.
 ## Tabela `token_de_email` (M11, V13 / #364)
 
 Os links de uso único mandados por e-mail ([ADR-0043](../adr/0043-emails-transacionais.md)): `usuario_id`,
-`tipo` (`CONFIRMAR_EMAIL`; `TROCAR_SENHA` é da #365), `token_hash`, `criado_em`, `expira_em` e `usado_em`.
+`tipo` (`CONFIRMAR_EMAIL` ou `TROCAR_SENHA`, #365), `token_hash`, `criado_em`, `expira_em` e `usado_em`.
 
 - **Só o hash** (SHA-256) do token é guardado: quem lê o banco não consegue montar o link.
 - **Um por pessoa e por tipo:** pedir outro link substitui a linha, e o anterior deixa de valer.
