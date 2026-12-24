@@ -41,6 +41,16 @@ public class LimitesConfiguration {
     }
 
     @Bean
+    LimiteDeEmails limiteDeEmails(LimitesProperties limites, Clock clock) {
+        return new LimiteDeEmails(limites, clock);
+    }
+
+    @Bean
+    LimiteDePedidosDeSenha limiteDePedidosDeSenha(LimitesProperties limites, Clock clock) {
+        return new LimiteDePedidosDeSenha(limites, clock);
+    }
+
+    @Bean
     FilterRegistrationBean<LimiteDeRequisicoesFilter> filtroDoLimiteDeRequisicoes(
             LimiteDeRequisicoes limite,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {

@@ -17,6 +17,10 @@ import java.time.Duration;
  * @param janelaDasPrevias     duração da janela do limite de prévias
  * @param maxCopias            cópias para usar sem internet aceitas por pessoa dentro da janela (#333)
  * @param janelaDasCopias      duração da janela do limite de cópias
+ * @param maxEmails            e-mails aceitos para o mesmo endereço dentro da janela (#363)
+ * @param janelaDosEmails      duração da janela do limite de e-mails
+ * @param maxPedidosDeSenha    pedidos de "esqueci a senha" aceitos por IP dentro da janela (#365)
+ * @param janelaDosPedidosDeSenha duração da janela do limite de pedidos de senha
  */
 @ConfigurationProperties("guarda.limites")
 public record LimitesProperties(
@@ -27,6 +31,10 @@ public record LimitesProperties(
         @DefaultValue("10") int maxPrevias,
         @DefaultValue("1h") Duration janelaDasPrevias,
         @DefaultValue("30") int maxCopias,
-        @DefaultValue("1h") Duration janelaDasCopias
+        @DefaultValue("1h") Duration janelaDasCopias,
+        @DefaultValue("5") int maxEmails,
+        @DefaultValue("1h") Duration janelaDosEmails,
+        @DefaultValue("10") int maxPedidosDeSenha,
+        @DefaultValue("1h") Duration janelaDosPedidosDeSenha
 ) {
 }

@@ -1,0 +1,76 @@
+/* Política de privacidade e termos de uso (#367): texto corrido, numa coluna boa de ler. */
+
+.pagina {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(var(--espaco-5) + env(safe-area-inset-top)) var(--espaco-pagina)
+    calc(var(--espaco-10) + env(safe-area-inset-bottom));
+}
+
+.data {
+  margin: var(--espaco-2) 0 var(--espaco-6);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+}
+
+.texto {
+  color: var(--cor-texto);
+  font-size: var(--texto-corpo);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.texto h2 {
+  margin: var(--espaco-8) 0 var(--espaco-2);
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1.3;
+}
+
+.texto p,
+.texto ul {
+  margin: 0 0 var(--espaco-3);
+}
+
+.texto ul {
+  padding-left: var(--espaco-5);
+}
+
+.texto li {
+  margin-bottom: var(--espaco-2);
+}
+
+.texto a,
+.links a {
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  text-underline-offset: 4px;
+}
+
+/* "Privacidade · Termos" no pé da tela de entrar. */
+.links {
+  display: flex;
+  justify-content: center;
+  gap: var(--espaco-5);
+  margin: 0;
+  font-size: var(--texto-pequeno);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--altura-toque);
+}
+
+.concordancia {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  line-height: 1.5;
+}
+
+.concordancia a {
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  text-underline-offset: 4px;
+}

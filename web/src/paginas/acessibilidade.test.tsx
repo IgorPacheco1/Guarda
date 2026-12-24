@@ -508,6 +508,63 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Confira seu e-mail, pedindo o e-mail (#364)', async () => {
+    renderizarApp('/confira-seu-email', ANONIMO)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Confirmar e-mail, com o link vencido (#364)', async () => {
+    servidor.use(
+      http.post(`${API}/auth/confirmar-email`, () =>
+        HttpResponse.json({ title: 'Link vencido' }, { status: 410 }),
+      ),
+    )
+    const { usuario } = renderizarApp('/confirmar-email#abc', ANONIMO)
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Confirmar meu e-mail' }),
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Link vencido' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Esqueci a senha, com o aviso de enviado (#365)', async () => {
+    servidor.use(
+      http.post(
+        `${API}/auth/esqueci-a-senha`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    )
+    const { usuario } = renderizarApp('/esqueci-a-senha', ANONIMO)
+    await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
+    await usuario.click(screen.getByRole('button', { name: 'Enviar link' }))
+    await screen.findByText(/Se houver uma conta/)
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Criar senha nova, com os erros na tela (#365)', async () => {
+    const { usuario } = renderizarApp('/nova-senha#abc', ANONIMO)
+    await usuario.click(screen.getByRole('button', { name: 'Trocar senha' }))
+    await screen.findByText('Use ao menos 8 caracteres.')
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it.each(['/privacidade', '/termos'])(
+    '%s, sem login (#367)',
+    async (endereco) => {
+      renderizarApp(endereco, ANONIMO)
+      await screen.findByRole('heading', { level: 1 })
+
+      expect(await violacoesDeAcessibilidade()).toEqual([])
+    },
+  )
+
   // Revisão do M9 (#312): as telas novas do calendário e o cartão do Mês.
   describe('contas no calendário e no Mês (#312)', () => {
     beforeEach(() => {

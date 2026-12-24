@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { cadastrar } from '../api/auth.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
+import documentos from '../documentos/Documento.module.css'
 import formulario from '../componentes/Formulario.module.css'
+import { LugarDaVerificacao } from '../robos/LugarDaVerificacao.tsx'
+import { useVerificacaoDeRobos } from '../robos/useVerificacaoDeRobos.ts'
 import autenticacao from '../sessao/Autenticacao.module.css'
 import { mensagemDeFalha } from '../sessao/mensagens.ts'
 import { useSessao } from '../sessao/useSessao.ts'
@@ -14,9 +18,13 @@ import {
   validarSenhaNova,
 } from '../sessao/validacao.ts'
 
-/** Tela de criar conta. Ao dar certo, a pessoa já entra (o servidor abre a sessão). */
+/**
+ * Tela de criar conta. Ao dar certo, leva para "Confira seu e-mail": a conta só entra depois de abrir
+ * o link (#364, ADR-0043). A demonstração não manda e-mail, então lá a pessoa já entra (ADR-0030).
+ */
 export function CriarContaPagina() {
-  const { estado, cadastrar } = useSessao()
+  const { estado, entrar } = useSessao()
+  const navegar = useNavigate()
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -27,6 +35,7 @@ export function CriarContaPagina() {
   const [erroDaRepetida, setErroDaRepetida] = useState<string>()
   const [falha, setFalha] = useState<string>()
   const [enviando, setEnviando] = useState(false)
+  const { lugar, pedindo, obterProva } = useVerificacaoDeRobos('cadastro')
 
   if (estado.situacao === 'logado') {
     return <Navigate to="/" replace />
@@ -48,7 +57,17 @@ export function CriarContaPagina() {
 
     setEnviando(true)
     try {
-      await cadastrar({ nome: nome.trim(), email: email.trim(), senha })
+      const conta = { email: email.trim(), senha }
+      await cadastrar({ nome: nome.trim(), ...conta }, await obterProva())
+      if (import.meta.env.MODE === 'demonstracao') {
+        await entrar(conta)
+      } else {
+        // `replace`: o "voltar" não reabre o formulário de uma conta que já foi criada.
+        await navegar('/confira-seu-email', {
+          replace: true,
+          state: { email: conta.email },
+        })
+      }
     } catch (erro) {
       // 400 com erros por campo (o servidor recusou algo que o app deixou passar).
       if (erro instanceof ErroDaApi && erro.erros.length > 0) {
@@ -115,6 +134,19 @@ export function CriarContaPagina() {
           erro={erroDaRepetida}
           autoComplete="new-password"
         />
+        {/* Em outra aba, para não perder o que já foi digitado. */}
+        <p className={documentos.concordancia}>
+          Ao criar a conta, você concorda com os{' '}
+          <Link to="/termos" target="_blank">
+            Termos de uso
+          </Link>{' '}
+          e confirma que leu a{' '}
+          <Link to="/privacidade" target="_blank">
+            Política de privacidade
+          </Link>{' '}
+          (abrem em outra aba).
+        </p>
+        <LugarDaVerificacao lugar={lugar} pedindo={pedindo} />
         {falha && (
           <p className={formulario.erro} role="alert">
             {falha}

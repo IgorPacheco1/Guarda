@@ -19,6 +19,11 @@ public class SessoesDaConta {
 
     private final FindByIndexNameSessionRepository<?> sessoes;
 
+    /** Apaga todas as sessões da conta, em qualquer aparelho. */
+    public int encerrarTodas(UUID usuarioId) {
+        return encerrarOutras(usuarioId, null);
+    }
+
     /**
      * Apaga todas as sessões da conta, menos a informada (a de quem está fazendo o pedido).
      *

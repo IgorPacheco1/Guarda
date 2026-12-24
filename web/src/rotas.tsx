@@ -4,23 +4,29 @@ import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagi
 import { AparelhoPagina } from './paginas/AparelhoPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
+import { ConfiraSeuEmailPagina } from './paginas/ConfiraSeuEmailPagina.tsx'
+import { ConfirmarEmailPagina } from './paginas/ConfirmarEmailPagina.tsx'
 import { ContaPagina } from './paginas/ContaPagina.tsx'
 import { ContasPagina } from './paginas/ContasPagina.tsx'
 import { CriarContaPagina } from './paginas/CriarContaPagina.tsx'
 import { EditarLancamentoPagina } from './paginas/EditarLancamentoPagina.tsx'
 import { EntrarPagina } from './paginas/EntrarPagina.tsx'
+import { EsqueciASenhaPagina } from './paginas/EsqueciASenhaPagina.tsx'
 import { ExportarPagina } from './paginas/ExportarPagina.tsx'
 import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
+import { NovaSenhaPagina } from './paginas/NovaSenhaPagina.tsx'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada.tsx'
+import { PoliticaDePrivacidadePagina } from './paginas/PoliticaDePrivacidadePagina.tsx'
 import { PrivacidadePagina } from './paginas/PrivacidadePagina.tsx'
+import { TermosDeUsoPagina } from './paginas/TermosDeUsoPagina.tsx'
 import { TrocarSenhaPagina } from './paginas/TrocarSenhaPagina.tsx'
 import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 
 /**
- * Mapa de endereços do app. As telas de entrar e criar conta ficam de fora; todas as outras
+ * Mapa de endereços do app. As telas de antes do login (entrar, criar conta, confirmar o e-mail, senha nova) ficam de fora; as outras
  * ficam atrás da RotaProtegida (só quem está logado vê) e dentro do Layout, que desenha a
  * navegação inferior; o conteúdo de cada uma aparece no lugar do <Outlet /> do Layout (ADR-0027).
  *
@@ -33,6 +39,14 @@ import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 export const rotas: RouteObject[] = [
   { path: '/entrar', element: <EntrarPagina /> },
   { path: '/criar-conta', element: <CriarContaPagina /> },
+  { path: '/confira-seu-email', element: <ConfiraSeuEmailPagina /> },
+  // /confirmar-email e /nova-senha vão nos e-mails (pacote auth do backend): mudou aqui, muda lá.
+  { path: '/confirmar-email', element: <ConfirmarEmailPagina /> },
+  { path: '/esqueci-a-senha', element: <EsqueciASenhaPagina /> },
+  { path: '/nova-senha', element: <NovaSenhaPagina /> },
+  // Abrem com ou sem login (#367).
+  { path: '/privacidade', element: <PoliticaDePrivacidadePagina /> },
+  { path: '/termos', element: <TermosDeUsoPagina /> },
   {
     path: '/',
     element: (

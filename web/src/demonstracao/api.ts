@@ -195,11 +195,20 @@ export function respostasDaDemonstracao(
           nome: nome ?? banco.usuario.nome,
         }
         banco.logado = true
-        return HttpResponse.json(banco.usuario, {
-          status: rota === 'cadastro' ? 201 : 200,
-        })
+        // Como na API, o cadastro responde sem corpo (#364); o app entra em seguida.
+        return rota === 'cadastro'
+          ? semConteudo()
+          : HttpResponse.json(banco.usuario)
       }),
     ),
+    // Aqui não sai e-mail nenhum: nada para confirmar nem recuperar.
+    http.post(`${API}/auth/confirmar-email`, () => semConteudo()),
+    http.post(`${API}/auth/reenviar-confirmacao`, () => semConteudo()),
+    http.get(`${API}/auth/verificacao`, () =>
+      HttpResponse.json({ chaveDoSite: null }),
+    ),
+    http.post(`${API}/auth/esqueci-a-senha`, () => semConteudo()),
+    http.post(`${API}/auth/nova-senha`, () => semConteudo()),
     http.post(`${API}/auth/sair`, () => {
       banco.logado = false
       return semConteudo()

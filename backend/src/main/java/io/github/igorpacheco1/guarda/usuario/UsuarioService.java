@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,7 +22,9 @@ import java.util.UUID;
  * <ul>
  *   <li>O e-mail é guardado sem espaços nas pontas e em minúsculas: "Ana@x.com" e "ana@x.com" são
  *       a mesma conta.</li>
- *   <li>E-mail repetido: 409.</li>
+ *   <li>Cadastrar um e-mail que já tem conta confirmada não muda nada; se ela não foi confirmada, vale
+ *       o último cadastro. Quem chamou não fica sabendo (ADR-0043).</li>
+ *   <li>A conta só entra depois de confirmar o e-mail (#364).</li>
  *   <li>A senha vira hash (BCrypt) antes de qualquer gravação e nunca é guardada nem registrada
  *       em log (ADR-0020).</li>
  *   <li>Trocar a senha e excluir a conta pedem a senha atual (confirmação); senha errada é 400,
@@ -35,6 +39,9 @@ public class UsuarioService {
 
     /** Nome definido na migration V4. Aparece na mensagem de erro do PostgreSQL. */
     private static final String RESTRICAO_EMAIL_UNICO = "uk_usuario_email";
+
+    /** Bem mais que as 24 horas do link: dá tempo de pedir outro. */
+    private static final Duration PRAZO_PARA_CONFIRMAR = Duration.ofDays(7);
 
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder;
@@ -52,19 +59,73 @@ public class UsuarioService {
         this.hashParaEqualizarTempo = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    /**
+     * Cria a conta, ainda sem o e-mail confirmado.
+     *
+     * @throws EmailJaCadastradoException outro cadastro do mesmo e-mail foi gravado neste instante
+     */
     @Transactional
-    public UsuarioResponse cadastrar(CadastroRequest request) {
+    public ContaCadastrada cadastrar(CadastroRequest request) {
         String email = Usuario.normalizarEmail(request.email());
-        if (repository.existsByEmail(email)) {
-            throw new EmailJaCadastradoException();
+        // Sempre calculado, mesmo quando não vai ser usado: o BCrypt é a parte lenta, e uma resposta mais
+        // rápida entregaria que o e-mail já tem conta.
+        String senhaHash = passwordEncoder.encode(request.senha());
+        Usuario usuario = repository.findByEmail(email).orElse(null);
+        if (usuario == null) {
+            usuario = new Usuario(email, senhaHash, request.nome());
+        } else if (usuario.emailConfirmado()) {
+            return new ContaCadastrada(usuario.getId(), email, true);
+        } else {
+            usuario.refazerCadastro(senhaHash, request.nome());
         }
-        Usuario usuario = new Usuario(email, passwordEncoder.encode(request.senha()), request.nome());
-        return UsuarioResponse.de(salvar(usuario));
+        return new ContaCadastrada(salvar(usuario).getId(), email, false);
+    }
+
+    /**
+     * Apaga as contas que nunca foram confirmadas. Guardar o e-mail de alguém que talvez nem tenha se
+     * cadastrado não tem finalidade (LGPD). Quem ainda quiser a conta se cadastra de novo.
+     */
+    @Transactional
+    public void apagarNaoConfirmadas() {
+        repository.apagarNaoConfirmadasAntesDe(Instant.now().minus(PRAZO_PARA_CONFIRMAR));
+    }
+
+    /** A conta deste e-mail, só se ela existir e ainda não estiver confirmada. */
+    public Optional<UsuarioResponse> buscarSemConfirmacao(String email) {
+        return repository.findByEmail(Usuario.normalizarEmail(email))
+                .filter(usuario -> !usuario.emailConfirmado())
+                .map(UsuarioResponse::de);
+    }
+
+    /** A conta deste e-mail, confirmada ou não. */
+    public Optional<UsuarioResponse> buscarPorEmail(String email) {
+        return repository.findByEmail(Usuario.normalizarEmail(email)).map(UsuarioResponse::de);
+    }
+
+    /**
+     * Grava a senha de quem abriu o link do "esqueci a senha", sem pedir a atual. Também confirma o
+     * e-mail: a pessoa provou que recebe nele.
+     */
+    @Transactional
+    public UsuarioResponse definirSenha(UUID id, String novaSenha) {
+        Usuario usuario = carregar(id);
+        usuario.trocarSenhaHash(passwordEncoder.encode(novaSenha));
+        usuario.confirmarEmail();
+        return UsuarioResponse.de(repository.saveAndFlush(usuario));
+    }
+
+    @Transactional
+    public void confirmarEmail(UUID id) {
+        Usuario usuario = carregar(id);
+        usuario.confirmarEmail();
+        repository.saveAndFlush(usuario);
     }
 
     /**
      * Confere e-mail e senha. Qualquer falha lança {@link CredenciaisInvalidasException}, sem
      * dizer qual das duas coisas estava errada.
+     *
+     * @throws EmailNaoConfirmadoException a senha está certa, mas o e-mail ainda não foi confirmado
      */
     public UsuarioResponse autenticar(EntrarRequest request) {
         Optional<Usuario> usuario = repository.findByEmail(Usuario.normalizarEmail(request.email()));
@@ -72,6 +133,9 @@ public class UsuarioService {
         boolean senhaConfere = senhaConfere(request.senha(), hash);
         if (usuario.isEmpty() || !senhaConfere) {
             throw new CredenciaisInvalidasException();
+        }
+        if (!usuario.get().emailConfirmado()) {
+            throw new EmailNaoConfirmadoException();
         }
         return UsuarioResponse.de(usuario.get());
     }
@@ -148,7 +212,7 @@ public class UsuarioService {
     /**
      * Salva e já envia ao banco (saveAndFlush). A verificação feita antes cobre o caso comum;
      * a restrição única do banco é a garantia final quando dois cadastros do mesmo e-mail chegam
-     * ao mesmo tempo. Nesse caso a resposta continua sendo 409, e não um erro 500.
+     * ao mesmo tempo. Nesse caso o cadastro responde como sempre, e não com um erro 500.
      */
     private Usuario salvar(Usuario usuario) {
         try {

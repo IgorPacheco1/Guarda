@@ -1,9 +1,11 @@
 import {
   CalendarClock,
   Download,
+  FileText,
   HardDrive,
   Info,
   KeyRound,
+  Scale,
   ShieldCheck,
   Upload,
 } from 'lucide-react'
@@ -124,6 +126,19 @@ export function ContaPagina() {
         </section>
 
         <section className={styles.lista} aria-label="Sobre o Guardá">
+          <LinhaDaConta
+            icone={Scale}
+            cor="roxo"
+            titulo="Política de privacidade"
+            subtitulo="Quais dados guardamos, para quê e por quanto tempo"
+            para="/privacidade"
+          />
+          <LinhaDaConta
+            icone={FileText}
+            cor="turquesa"
+            titulo="Termos de uso"
+            para="/termos"
+          />
           <LinhaDaConta
             icone={Info}
             cor="cinza"

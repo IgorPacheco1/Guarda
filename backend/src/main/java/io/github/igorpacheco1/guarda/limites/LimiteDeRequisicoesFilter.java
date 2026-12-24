@@ -22,8 +22,8 @@ import java.util.Optional;
  * <p>A recusa (429) é entregue ao mecanismo de erros do Spring MVC, como no
  * {@code RespostasDeSegurancaHandler}, para sair no mesmo formato ProblemDetail dos demais erros.
  *
- * <p>O IP é o da conexão ({@code getRemoteAddr()}). Atrás do proxy da hospedagem, o Spring passa a
- * devolver ali o IP real quando a leitura dos cabeçalhos do proxy for ligada (M11).
+ * <p>O IP vem de {@link IpDeOrigem}. Na produção a conexão é do Caddy, e o Tomcat já troca ali o
+ * endereço dele pelo da pessoa ({@code server.request.header.forwarded}, #360).
  */
 public class LimiteDeRequisicoesFilter extends OncePerRequestFilter {
 
@@ -43,7 +43,7 @@ public class LimiteDeRequisicoesFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        Optional<Duration> espera = limite.contar(request.getRemoteAddr());
+        Optional<Duration> espera = limite.contar(IpDeOrigem.de(request));
         if (espera.isEmpty()) {
             chain.doFilter(request, response);
             return;

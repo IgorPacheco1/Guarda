@@ -8,11 +8,57 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 
 ## [Não lançado]
 
+### Adicionado
+- Política de privacidade e termos de uso (#367), em linguagem simples: quais dados o Guardá guarda, para
+  quê, por quanto tempo, com quem são divididos e quais são os direitos da pessoa (LGPD). Abrem sem login,
+  com links na tela de entrar, no cadastro e na Conta, e trazem o e-mail de contato do projeto.
+- Proteção contra robôs no cadastro e no "esqueci a senha" (#366, ADR-0044), com o Cloudflare Turnstile. Na
+  maioria das vezes ninguém percebe; quando ele pede um toque, a tela explica. Se o serviço não responder,
+  o pedido é recusado, e entrar continua funcionando. A produção passa a exigir as variáveis
+  `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY`, e a CSP libera só o endereço do Turnstile.
+- "Esqueci a senha" (#365, ADR-0043): a pessoa recebe no e-mail um link para criar uma senha nova, válido
+  por 30 minutos e uma vez só. Trocar por ele encerra todas as sessões da conta e manda um aviso por
+  e-mail. O pedido responde igual tenha o e-mail conta ou não, com limite de 10 por hora por IP.
+- Confirmação de e-mail no cadastro (#364, ADR-0043): a conta nova só entra depois que a pessoa abre o
+  link que chegou no e-mail dela. O link vale por 24 horas e uma vez só, dá para pedir outro, e o banco
+  guarda só o hash dele. Telas novas: "Confira seu e-mail" e a do link (confirmado, vencido, já usado).
+- Envio de e-mails pela Brevo (#363, ADR-0043), base da confirmação de e-mail e do "esqueci a senha":
+  modelo único em HTML e texto, envio em segundo plano, limite de 5 por hora para o mesmo endereço e
+  falhas que vão para o log sem nenhum dado da pessoa. No desenvolvimento e nos testes, nada é enviado. A
+  produção passa a exigir a variável `BREVO_API_KEY`.
+- Backup diário do banco da produção (#362, ADR-0042): `docker/backup/fazer-backup.sh` tira a cópia com o
+  app no ar, criptografa com uma chave que o servidor não consegue abrir, envia para fora dele e avisa um
+  monitor, que alerta se o backup parar. As sessões ficam de fora. Guia para instalar, testar todo mês e
+  restaurar em `docs/guias/backup-e-restauracao.md`.
+- Imagens Docker publicadas a cada versão (#361, ADR-0042): a tag `v*` monta as imagens da API e do app e
+  as guarda no GHCR, depois de conferir que a tag está na `main` e bate com a versão dos dois projetos.
+  Guia novo para lançar, atualizar o servidor e voltar atrás em `docs/guias`.
+- IP real de cada pessoa atrás do proxy (#360, ADR-0035): na produção, os limites de requisições, de
+  cadastros e de tentativas de login contam a pessoa, e não o Caddy, que é o mesmo para todos. Um IP
+  inventado no cabeçalho não engana o limite, e a leitura só vale para conexões de redes privadas.
+- Compose de produção (#359, ADR-0042): `compose.prod.yaml` sobe o PostgreSQL, a API e o Caddy com um
+  comando. O banco fica numa rede sem saída para a internet e sem porta publicada; memória e logs têm
+  limite, e os containers rodam com o mínimo de permissões. As senhas vêm de um `.env` que só existe no
+  servidor (modelo em `.env.prod.example`). O guia para testar no computador passou a usar o compose.
+- Imagem Docker do app para a produção (#358, ADR-0042): o PWA servido pelo Caddy, em HTTPS e sem root,
+  com `/api` repassado para a API no mesmo endereço. Só aceita conexões do Cloudflare e entrega à API o
+  IP real da pessoa. Traz os cabeçalhos de segurança pendentes desde o M7 (CSP, HSTS,
+  `Referrer-Policy`, `Permissions-Policy` e outros), inclusive nos erros, e o cache de cada tipo de
+  arquivo. Guia para testar as imagens no computador em `docs/guias`.
+
 ### Alterado
+- **API:** `POST /auth/cadastro` responde `204` sem corpo e não abre mais a sessão (#364). A resposta é a
+  mesma se o e-mail já tem conta (antes, `409`): só o dono do e-mail recebe um aviso. `POST /auth/entrar`
+  responde `403` a quem acerta a senha sem ter confirmado o e-mail.
 - Imagem Docker da API pronta para a produção (#357, ADR-0042): Java 21 sobre o Ubuntu 24.04 com a
   versão fixada, ajustes da JVM para um container de 1 GB sempre ligado, porta fixa 8080, healthcheck
   pelo `/actuator/health` e etiquetas que ligam a imagem ao repositório. O Dependabot passa a
   acompanhar as imagens base.
+
+### Segurança
+- Revisão do M11 (#368): no IPv6, os limites contam a rede inteira da conexão, e não cada endereço; trocar
+  a senha invalida os links de "esqueci a senha" que ainda valiam; e os cadastros sem o e-mail confirmado
+  são apagados depois de 7 dias.
 
 ## [0.12.0] - 2026-12-15
 

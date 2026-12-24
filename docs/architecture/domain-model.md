@@ -227,6 +227,17 @@ a cada nova falha, então a tabela fica pequena. Índice em `(tipo, chave_hash, 
 contagem e em `criada_em` para a limpeza. As tabelas da sessão (`spring_session*`, V5) são do
 Spring Session e não fazem parte do domínio.
 
+## Tabela `token_de_email` (M11, V13 / #364)
+
+Os links de uso único mandados por e-mail ([ADR-0043](../adr/0043-emails-transacionais.md)): `usuario_id`,
+`tipo` (`CONFIRMAR_EMAIL` ou `TROCAR_SENHA`, #365), `token_hash`, `criado_em`, `expira_em` e `usado_em`.
+
+- **Só o hash** (SHA-256) do token é guardado: quem lê o banco não consegue montar o link.
+- **Um por pessoa e por tipo:** pedir outro link substitui a linha, e o anterior deixa de valer.
+- O link usado continua na tabela, para o app dizer "já confirmado" em vez de "inválido".
+- Tem RLS, mas quem abre o link não está logado. A função `achar_token_de_email` (`SECURITY DEFINER`) acha
+  a linha pelo hash e é a única passagem; o resto segue o filtro por pessoa (ADR-0034).
+
 ## Índices
 
 | Índice | Por quê |
@@ -296,6 +307,8 @@ erDiagram
 - Na V8 (M6, #193), `usuario` ganhou `nome` (até 60 caracteres; `NULL` nas contas de antes, até a
   pessoa preencher) e `avatar` (`iniciais:<cor>`, com as 12 cores das categorias; sem foto,
   [ADR-0032](../adr/0032-nome-e-avatar-do-usuario.md)).
+- Na V13 (M11, #364), `usuario` ganhou `email_confirmado_em`: `NULL` até a pessoa abrir o link, e até lá a
+  conta não entra. As contas que já existiam foram marcadas como confirmadas.
 - `transacao.usuario_id UUID NOT NULL`: toda transação tem dono. **Toda consulta filtra por ele**
   (o filtro entra nas issues de categorias e transações por usuário; até lá, ver ADR-0021).
 - `transacao_excluida.usuario_id UUID NOT NULL`, como a transação.

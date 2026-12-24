@@ -256,6 +256,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/reenviar-confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manda outro link de confirmação
+         * @description O link novo substitui o anterior. Há um limite de e-mails por hora para o mesmo endereço; acima dele, nada é enviado e o último link continua valendo.
+         */
+        post: operations["reenviarConfirmacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/nova-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Esqueci a senha: grava a senha nova
+         * @description Recebe o token do link e a senha nova, com as mesmas regras do cadastro. Encerra todas as sessões da conta e confirma o e-mail, se faltava. Não abre a sessão: depois, a pessoa entra com a senha nova.
+         */
+        post: operations["novaSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/esqueci-a-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Esqueci a senha: manda o link
+         * @description Manda para o e-mail um link para criar uma senha nova, válido por 30 minutos e uma vez só. Um link novo substitui o anterior.
+         */
+        post: operations["esqueciASenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/entrar": {
         parameters: {
             query?: never;
@@ -276,6 +336,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/confirmar-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma o e-mail
+         * @description Recebe o token do link mandado no cadastro, válido por 24 horas e uma vez só. Não abre a sessão: depois de confirmar, a pessoa entra com a senha.
+         */
+        post: operations["confirmarEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -287,7 +367,7 @@ export interface paths {
         put?: never;
         /**
          * Cria uma conta
-         * @description O e-mail é único sem diferenciar maiúsculas. A senha tem de 8 caracteres a 72 bytes e é guardada só como hash. A resposta nunca leva a senha.
+         * @description Cria a conta e manda um link de confirmação para o e-mail; a pessoa só entra depois de abri-lo. O e-mail é único sem diferenciar maiúsculas. A senha tem de 8 caracteres a 72 bytes e é guardada só como hash.
          */
         post: operations["cadastrar"];
         delete?: never;
@@ -512,6 +592,26 @@ export interface paths {
          * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as parceladas, só com as parcelas que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na hora e não guardado no servidor.
          */
         get: operations["calendario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Proteção contra robôs
+         * @description Diz se o cadastro e o "esqueci a senha" pedem a prova do Turnstile (ADR-0044) e com qual chave pública o app desenha o widget.
+         */
+        get: operations["verificacao"];
         put?: never;
         post?: never;
         delete?: never;
@@ -967,6 +1067,35 @@ export interface components {
              */
             cor?: string;
         };
+        ReenviarConfirmacaoRequest: {
+            /**
+             * Format: email
+             * @description E-mail usado no cadastro.
+             * @example ana@email.com
+             */
+            email: string;
+        };
+        NovaSenhaRequest: {
+            /**
+             * @description O token do link que chegou no e-mail (a parte depois do #).
+             * @example Zk3vXo0T1c9bq5mYw7RrLh2sUeJd8aFgKpNiQtVxB4M
+             */
+            token: string;
+            /**
+             * Format: password
+             * @description Nova senha, de 8 caracteres a 72 bytes.
+             * @example outra senha bem longa
+             */
+            novaSenha: string;
+        };
+        EsqueciASenhaRequest: {
+            /**
+             * Format: email
+             * @description E-mail da conta.
+             * @example ana@email.com
+             */
+            email: string;
+        };
         EntrarRequest: {
             /**
              * @description E-mail da conta. Não diferencia maiúsculas.
@@ -1002,6 +1131,13 @@ export interface components {
              * @example iniciais:verde
              */
             avatar: string;
+        };
+        ConfirmarEmailRequest: {
+            /**
+             * @description O token do link que chegou no e-mail (a parte depois do #).
+             * @example Zk3vXo0T1c9bq5mYw7RrLh2sUeJd8aFgKpNiQtVxB4M
+             */
+            token: string;
         };
         CadastroRequest: {
             /**
@@ -1255,6 +1391,13 @@ export interface components {
             categoria: components["schemas"]["CategoriaResumo"];
             /** @description Só quando PAGA: o lançamento que o pagamento gerou. */
             pagamento: components["schemas"]["Pagamento"];
+        };
+        VerificacaoResponse: {
+            /**
+             * @description Chave pública do widget do Turnstile. É null com a verificação desligada: aí não há widget nem cabeçalho.
+             * @example 1x00000000000000000000AA
+             */
+            chaveDoSite: string | null;
         };
         CsrfResponse: {
             /** @description Token CSRF da sessão atual. Guarde só em memória. */
@@ -2412,6 +2555,201 @@ export interface operations {
             };
         };
     };
+    reenviarConfirmacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReenviarConfirmacaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito. A resposta é a mesma se o e-mail não tem conta ou já foi confirmado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    novaSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Senha trocada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link não existe ou foi substituído por um mais novo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link já foi usado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link venceu. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    esqueciASenha: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A prova do widget do Turnstile. Obrigatória quando a verificação está ligada (ver `/auth/verificacao`); cada uma vale uma vez. */
+                "X-Turnstile-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EsqueciASenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito. A resposta é a mesma se o e-mail não tem conta. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`) ou prova do Turnstile recusada (sem `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Pedidos demais a partir deste IP. O cabeçalho `Retry-After` diz em quantos segundos tentar de novo. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Não deu para conferir a prova do Turnstile. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     entrar: {
         parameters: {
             query?: never;
@@ -2452,7 +2790,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description Token CSRF ausente ou inválido. */
+            /** @description E-mail ainda não confirmado (só com a senha certa), ou token CSRF ausente ou inválido. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2481,7 +2819,7 @@ export interface operations {
             };
         };
     };
-    cadastrar: {
+    confirmarEmail: {
         parameters: {
             query?: never;
             header?: never;
@@ -2490,18 +2828,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CadastroRequest"];
+                "application/json": components["schemas"]["ConfirmarEmailRequest"];
             };
         };
         responses: {
-            /** @description Conta criada e pessoa já logada (cookie de sessão). */
-            201: {
+            /** @description E-mail confirmado. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["UsuarioResponse"];
-                };
+                content?: never;
             };
             /** @description Dados inválidos (lista `erros`). */
             400: {
@@ -2521,8 +2857,78 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
-            /** @description Já existe uma conta com esse e-mail. */
+            /** @description O link não existe ou foi substituído por um mais novo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link já foi usado. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link venceu. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    cadastrar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A prova do widget do Turnstile. Obrigatória quando a verificação está ligada (ver `/auth/verificacao`); cada uma vale uma vez. */
+                "X-Turnstile-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito. A resposta é a mesma se o e-mail já tem conta: nesse caso, quem recebe um aviso é o dono dele. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`) ou prova do Turnstile recusada (sem `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2541,6 +2947,15 @@ export interface operations {
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Não deu para conferir a prova do Turnstile. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3130,6 +3545,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    verificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A chave, ou null com a verificação desligada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VerificacaoResponse"];
                 };
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */

@@ -1,8 +1,10 @@
 package io.github.igorpacheco1.guarda.isolamento;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.igorpacheco1.guarda.LinkDoEmail;
 import io.github.igorpacheco1.guarda.PessoaNoBanco;
 import io.github.igorpacheco1.guarda.TestcontainersConfiguration;
+import io.github.igorpacheco1.guarda.email.EnviadorFalso;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,6 +86,9 @@ class IsolamentoEntreUsuariosApiTests {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private EnviadorFalso caixa;
 
     /** Substitui o Clock da aplicação pelo que o método {@link #clock()} devolve. */
     @TestBean
@@ -421,11 +426,13 @@ class IsolamentoEntreUsuariosApiTests {
     /** Cadastra a pessoa de verdade e cria os dados dela pela API. */
     private Pessoa criarPessoa(String nome, String valorNaCategoria, String valorNoSistema) throws Exception {
         String email = nome + "@email.com";
-        Sessao anonima = anonima();
-        MvcResult cadastro = como(anonima, post("/api/v1/auth/cadastro"), cadastro(email, SENHA, nome))
-                .andExpect(status().isCreated()).andReturn();
-        UUID id = UUID.fromString(JsonPath.read(cadastro.getResponse().getContentAsString(), "$.id"));
-        Sessao sessao = sessaoDe(cadastro.getResponse().getCookie("SESSION"));
+        como(anonima(), post("/api/v1/auth/cadastro"), cadastro(email, SENHA, nome))
+                .andExpect(status().isNoContent());
+        como(anonima(), post("/api/v1/auth/confirmar-email"),
+                "{\"token\": \"%s\"}".formatted(LinkDoEmail.tokenDeConfirmacao(caixa, email)))
+                .andExpect(status().isNoContent());
+        Sessao sessao = entrar(email, SENHA);
+        UUID id = idDe(como(sessao, get("/api/v1/eu")).andExpect(status().isOk()));
 
         String marcador = "marcador-" + nome;
         UUID categoria = idDe(como(sessao, post(CATEGORIAS), "{\"nome\": \"cat-%s\", \"tipo\": \"DESPESA\"}"

@@ -78,3 +78,28 @@ senha. Planejamento na #355.
   - Depende da Brevo: se ela cair, ninguém confirma nem recupera a conta até voltar.
   - Com mais de 300 e-mails por dia, é preciso o plano pago.
   - A Brevo passa a tratar o e-mail das pessoas: entra na política de privacidade como operador.
+
+## Notas
+
+- **2026-12-23 (#364, confirmação de e-mail):** detalhes decididos ao implementar.
+  - O **cadastro também deixa de revelar** quem tem conta: responde `204` sempre e gasta a cota da rede do
+    mesmo jeito. Se o e-mail já tem conta confirmada, nada muda nela e o dono recebe um aviso.
+  - Cadastrar de novo um e-mail **ainda não confirmado** troca a senha e o nome: vale o último cadastro.
+    Assim, quem usa o e-mail de outra pessoa não deixa a própria senha na conta dela.
+  - Confirmar **não abre a sessão**: a pessoa entra com a senha.
+  - A tela do link pede **um toque** para confirmar, porque alguns programas de e-mail abrem os links
+    sozinhos. O token vai depois do `#`, parte do endereço que o navegador não manda ao servidor.
+  - Acima do limite de e-mails, pedir outro link não faz nada, para o último que chegou continuar valendo.
+  - Os e-mails de confirmação não levam o nome digitado no cadastro, que poderia virar um recado para um
+    desconhecido.
+- **2026-12-24 (#365, esqueci a senha):** detalhes decididos ao implementar.
+  - Os links que ainda valiam são **marcados como usados** na troca, em vez de apagados: quem abrir o de
+    confirmação depois vê "e-mail já confirmado", e não "link inválido".
+  - Trocar pelo link **não abre a sessão** e zera as falhas de login do e-mail: quem foi bloqueado por errar
+    a senha entra logo com a nova.
+- **2026-12-24 (#368, revisão do M11):**
+  - As contas que ninguém confirmou em **7 dias** são apagadas, no próximo cadastro que chegar (LGPD: sem
+    finalidade, não se guarda).
+  - Trocar a senha pela tela Conta também invalida um link de "esqueci a senha" que ainda valia.
+  - Risco aceito: pedir a senha de um e-mail com conta leva alguns milissegundos a mais, porque grava o
+    token. Medir isso pela internet é difícil, e o limite de pedidos por IP atrapalha quem tentar.

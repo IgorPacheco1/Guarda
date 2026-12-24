@@ -1,8 +1,10 @@
 package io.github.igorpacheco1.guarda.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.igorpacheco1.guarda.LinkDoEmail;
 import io.github.igorpacheco1.guarda.PessoaNoBanco;
 import io.github.igorpacheco1.guarda.TestcontainersConfiguration;
+import io.github.igorpacheco1.guarda.email.EnviadorFalso;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,9 @@ class ContaApiTests {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private EnviadorFalso caixa;
 
     // ------------------------------------------------------------------ perfil (#193)
 
@@ -171,6 +176,21 @@ class ContaApiTests {
         assertThat(atual).isNotNull();
         assertThat(atual.getValue()).isNotEqualTo(noCelular.cookie().getValue());
         mockMvc.perform(get(URL_EU).cookie(atual)).andExpect(status().isOk());
+    }
+
+    @Test
+    void trocarASenhaInvalidaOLinkDeEsqueciASenha() throws Exception {
+        Sessao ana = criarConta("ana@email.com");
+        enviarCorpo(post("/api/v1/auth/esqueci-a-senha"), anonima(), "{\"email\": \"ana@email.com\"}")
+                .andExpect(status().isNoContent());
+        String token = LinkDoEmail.tokenDaSenha(caixa, "ana@email.com");
+
+        trocarSenha(ana, SENHA, NOVA_SENHA).andExpect(status().isNoContent());
+
+        enviarCorpo(post("/api/v1/auth/nova-senha"), anonima(),
+                "{\"token\": \"%s\", \"novaSenha\": \"senha de um invasor\"}".formatted(token))
+                .andExpect(status().isConflict());
+        assertThat(entrarComStatus("ana@email.com", NOVA_SENHA)).isEqualTo(200);
     }
 
     @Test
@@ -323,11 +343,14 @@ class ContaApiTests {
     // ------------------------------------------------------------------ auxiliares ("o navegador")
 
     /** Cria a conta (que já deixa a pessoa logada) e devolve a sessão, com o token CSRF atual. */
+    /** Cadastra, abre o link que chegou no e-mail e entra. */
     private Sessao criarConta(String email) throws Exception {
-        Sessao anonima = anonima();
-        MvcResult resultado = enviarCorpo(post("/api/v1/auth/cadastro"), anonima, corpoDoCadastro(email, SENHA))
-                .andExpect(status().isCreated()).andReturn();
-        return sessaoDe(resultado.getResponse().getCookie("SESSION"));
+        enviarCorpo(post("/api/v1/auth/cadastro"), anonima(), corpoDoCadastro(email, SENHA))
+                .andExpect(status().isNoContent());
+        enviarCorpo(post("/api/v1/auth/confirmar-email"), anonima(),
+                "{\"token\": \"%s\"}".formatted(LinkDoEmail.tokenDeConfirmacao(caixa, email)))
+                .andExpect(status().isNoContent());
+        return entrar(email, SENHA);
     }
 
     private Sessao entrar(String email, String senha) throws Exception {

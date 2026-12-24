@@ -8,7 +8,9 @@ Telas: **Lançar** (valor com o teclado do celular, categorias mais usadas e con
 sem internet), **Mês** (saldo, comparação, gasto por dia, rosca por categoria e lançamentos por dia),
 **Buscar** (texto e filtros), **Editar lançamento**, **Categorias** (com ícone e cor) e **Conta**
 (perfil, preferências do aparelho, instalar o app, trocar senha, privacidade e excluir a conta),
-além de **Entrar** e **Criar conta**. Imagens no [README principal](../README.md).
+além de **Entrar**, **Criar conta**, as telas de confirmar o e-mail e recuperar a senha,
+**Política de privacidade** e **Termos de uso** (textos em `src/paginas/`; ao mudar um deles, mude a data em
+`src/documentos/contato.ts`). Imagens no [README principal](../README.md).
 
 ## Pré-requisito
 
@@ -79,19 +81,22 @@ web/
 
 ## Telas e endereços
 
-| Endereço                  | Tela                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `/`                       | Lançar (tela inicial)                                                          |
-| `/mes`                    | Mês atual: saldo, resumo e transações                                          |
-| `/mes?m=AAAA-MM`          | Um mês específico (ex.: `/mes?m=2026-10`)                                      |
-| `/buscar`                 | Busca, com os filtros no endereço (ex.: `/buscar?descricao=uber&tipo=DESPESA`) |
-| `/lancamentos/ID`         | Editar ou excluir um lançamento                                                |
-| `/categorias`             | Categorias                                                                     |
-| `/conta`                  | Conta: perfil, preferências do aparelho, instalar o app e sair                 |
-| `/conta/senha`            | Trocar senha                                                                   |
-| `/conta/privacidade`      | Seus dados e privacidade, com excluir a conta no fim                           |
-| `/entrar`, `/criar-conta` | Entrar e criar conta (as outras telas pedem login)                             |
-| outro                     | Página não encontrada, com link de volta                                       |
+| Endereço                                 | Tela                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `/`                                      | Lançar (tela inicial)                                                          |
+| `/mes`                                   | Mês atual: saldo, resumo e transações                                          |
+| `/mes?m=AAAA-MM`                         | Um mês específico (ex.: `/mes?m=2026-10`)                                      |
+| `/buscar`                                | Busca, com os filtros no endereço (ex.: `/buscar?descricao=uber&tipo=DESPESA`) |
+| `/lancamentos/ID`                        | Editar ou excluir um lançamento                                                |
+| `/categorias`                            | Categorias                                                                     |
+| `/conta`                                 | Conta: perfil, preferências do aparelho, instalar o app e sair                 |
+| `/conta/senha`                           | Trocar senha                                                                   |
+| `/conta/privacidade`                     | Seus dados e privacidade, com excluir a conta no fim                           |
+| `/entrar`, `/criar-conta`                | Entrar e criar conta                                                           |
+| `/confira-seu-email`, `/confirmar-email` | Confirmar o e-mail                                                             |
+| `/esqueci-a-senha`, `/nova-senha`        | Recuperar a senha                                                              |
+| `/privacidade`, `/termos`                | Política de privacidade e Termos de uso, com ou sem login                      |
+| outro                                    | Página não encontrada, com link de volta                                       |
 
 ## Conversa com a API
 
@@ -136,6 +141,15 @@ CSS e ícones) e **nunca** respostas da API. Versão nova aparece como aviso com
 `npm run build` + `npm run preview`. Passo a passo em
 [instalar o app](../docs/guias/instalar-o-app.md) e decisões no
 [ADR-0015](../docs/adr/0015-pwa-instalavel.md).
+
+### Imagem da produção
+
+O [`Dockerfile`](Dockerfile) monta o PWA e o entrega pelo **Caddy** ([`Caddyfile`](Caddyfile)): HTTPS,
+cabeçalhos de segurança, cache e o repasse de `/api` para a API
+([ADR-0042](../docs/adr/0042-hospedagem-em-vps.md)). Se uma tela passar a usar algo de fora (um script,
+uma imagem, uma fonte), a `Content-Security-Policy` do `Caddyfile` precisa liberar, ou o navegador
+bloqueia só na produção. Para conferir:
+[testar a imagem no computador](../docs/guias/testar-a-imagem-de-producao.md).
 
 ### Lançamento offline
 

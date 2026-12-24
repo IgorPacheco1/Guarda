@@ -1,0 +1,11 @@
+# Modelo da configuração do backup. No servidor: copie para backup.conf, preencha e rode
+# "chmod 600 backup.conf". O backup.conf nunca vai para o Git.
+
+# Chave PÚBLICA do age (começa com age1). A chave privada nunca fica no servidor.
+CHAVE_PUBLICA=age1...
+
+# Destino no formato do rclone: <nome da conexão>:<bucket>
+DESTINO=r2:nome-do-bucket
+
+# Endereço do monitor que avisa se o backup não rodar (Healthchecks.io ou parecido). Pode ficar vazio.
+AVISO_URL=

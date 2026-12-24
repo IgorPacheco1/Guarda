@@ -34,6 +34,17 @@ spring:
     user: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
 
+guarda:
+  email:
+    # Nenhum e-mail sai do seu computador: o texto, com o link, aparece no log.
+    enviador: falso
+  robos:
+    # O cadastro funciona sem internet e sem conta no Cloudflare.
+    verificacao: desligada
+  links:
+    # O app no "npm run dev".
+    endereco-do-app: http://localhost:5173
+
 springdoc:
   # No seu computador: especificação em http://localhost:8080/v3/api-docs (JSON) e
   # /v3/api-docs.yaml (YAML, para exportar), e Swagger UI em http://localhost:8080/swagger-ui.html

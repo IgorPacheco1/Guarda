@@ -54,3 +54,19 @@ updates:
     ignore:
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
+
+
+  # Imagens base do Dockerfile do app. A versão do Node muda junto com o .nvmrc e o CI, numa issue.
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "build"
+    labels:
+      - "type: chore"
+      - "area: devops"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

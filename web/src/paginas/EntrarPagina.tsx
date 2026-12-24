@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { faltaConfirmarOEmail } from '../api/auth.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
+import documentos from '../documentos/Documento.module.css'
 import formulario from '../componentes/Formulario.module.css'
 import autenticacao from '../sessao/Autenticacao.module.css'
 import type { MotivoDoLogin } from '../sessao/contexto.ts'
@@ -23,6 +25,7 @@ const MENSAGEM_DA_COPIA_APAGADA =
 /** Tela de entrar. Quem já está logado é levado para a tela inicial. */
 export function EntrarPagina() {
   const { estado, entrar } = useSessao()
+  const navegar = useNavigate()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erroDoEmail, setErroDoEmail] = useState<string>()
@@ -47,6 +50,10 @@ export function EntrarPagina() {
     try {
       await entrar({ email: email.trim(), senha })
     } catch (erro) {
+      if (faltaConfirmarOEmail(erro)) {
+        await navegar('/confira-seu-email', { state: { email: email.trim() } })
+        return
+      }
       setFalha(mensagemDeFalha(erro))
       setEnviando(false)
     }
@@ -102,6 +109,16 @@ export function EntrarPagina() {
           erro={erroDaSenha}
           autoComplete="current-password"
         />
+        {/* A demonstração não tem senha de verdade nem manda e-mail (ADR-0030). */}
+        {import.meta.env.MODE !== 'demonstracao' && (
+          <Link
+            to="/esqueci-a-senha"
+            state={{ email: email.trim() }}
+            className={`${autenticacao.link} ${autenticacao.esqueci}`}
+          >
+            Esqueci a senha
+          </Link>
+        )}
         {falha && (
           <p className={formulario.erro} role="alert">
             {falha}
@@ -122,6 +139,10 @@ export function EntrarPagina() {
         <Link to="/criar-conta" className={autenticacao.link}>
           Criar conta
         </Link>
+      </p>
+      <p className={documentos.links}>
+        <Link to="/privacidade">Privacidade</Link>
+        <Link to="/termos">Termos de uso</Link>
       </p>
     </main>
   )

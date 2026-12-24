@@ -1,8 +1,12 @@
 package io.github.igorpacheco1.guarda.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.igorpacheco1.guarda.LinkDoEmail;
+import io.github.igorpacheco1.guarda.PessoaNoBanco;
 import io.github.igorpacheco1.guarda.TestcontainersConfiguration;
+import io.github.igorpacheco1.guarda.email.EnviadorFalso;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -32,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Testa cadastro, entrar, sair e a sessão de ponta a ponta, com PostgreSQL real (Testcontainers).
+ * Testa cadastro, confirmação de e-mail, entrar, sair e a sessão de ponta a ponta, com PostgreSQL real (Testcontainers).
  *
  * <p>Aqui o MockMvc é o "navegador": guarda o cookie de sessão e o token CSRF de cada etapa e os
  * devolve como o app faria. Não há usuário simulado: o login é o de verdade.
@@ -48,6 +53,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthApiTests {
 
     private static final String URL = "/api/v1/auth/cadastro";
+    private static final String URL_CONFIRMAR = "/api/v1/auth/confirmar-email";
+    private static final String URL_REENVIAR = "/api/v1/auth/reenviar-confirmacao";
     private static final String URL_ENTRAR = "/api/v1/auth/entrar";
     private static final String URL_SAIR = "/api/v1/auth/sair";
     private static final String URL_EU = "/api/v1/eu";
@@ -70,20 +77,30 @@ class AuthApiTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    /** A caixa de entrada de todo mundo. */
+    @Autowired
+    private EnviadorFalso caixa;
+
+    @BeforeEach
+    void esvaziarACaixa() {
+        caixa.limpar();
+    }
+
     @Test
-    void cadastrarRetorna201SemDevolverASenha() throws Exception {
-        cadastrar("ana@email.com", "uma senha longa")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.email").value("ana@email.com"))
-                .andExpect(jsonPath("$.senha").doesNotExist())
-                .andExpect(content().string(not(containsString("bcrypt"))))
-                .andExpect(content().string(not(containsString("uma senha longa"))));
+    void cadastrarRetorna204SemCorpoENaoAbreSessao() throws Exception {
+        Sessao anonima = anonima();
+
+        enviar(anonima, URL, "ana@email.com", SENHA)
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(contas("ana@email.com")).isEqualTo(1);
+        mockMvc.perform(get(URL_EU).cookie(anonima.cookie())).andExpect(status().isUnauthorized());
     }
 
     @Test
     void cadastrarGuardaSoOHashBCryptENuncaASenha() throws Exception {
-        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isCreated());
+        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isNoContent());
 
         String hash = jdbc.queryForObject(
                 "SELECT senha_hash FROM usuario WHERE email = 'ana@email.com'", String.class);
@@ -96,21 +113,11 @@ class AuthApiTests {
     @Test
     void cadastrarGuardaOEmailEmMinusculasSemEspacosNasPontas() throws Exception {
         cadastrar("  Ana.Silva@Email.COM ", "uma senha longa")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.email").value("ana.silva@email.com"));
+                .andExpect(status().isNoContent());
 
         Integer contas = jdbc.queryForObject(
                 "SELECT count(*) FROM usuario WHERE email = 'ana.silva@email.com'", Integer.class);
         assertThat(contas).isEqualTo(1);
-    }
-
-    @Test
-    void cadastrarComEmailRepetidoRetorna409MesmoComOutrasMaiusculas() throws Exception {
-        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isCreated());
-
-        cadastrar("ANA@Email.com", "outra senha longa")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("E-mail já cadastrado"));
     }
 
     @Test
@@ -128,13 +135,165 @@ class AuthApiTests {
 
     @Test
     void duasContasPodemTerAMesmaSenhaComHashesDiferentes() throws Exception {
-        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isCreated());
-        cadastrar("bia@email.com", "uma senha longa").andExpect(status().isCreated());
+        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isNoContent());
+        cadastrar("bia@email.com", "uma senha longa").andExpect(status().isNoContent());
 
         Integer hashesDistintos = jdbc.queryForObject(
                 "SELECT count(DISTINCT senha_hash) FROM usuario WHERE email IN ('ana@email.com', 'bia@email.com')",
                 Integer.class);
         assertThat(hashesDistintos).isEqualTo(2);
+    }
+
+    // ------------------------------------------------------------------ confirmação de e-mail (#364)
+
+    @Test
+    void aContaNovaSoEntraDepoisDeConfirmarOEmail() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+
+        MvcResult recusado = enviar(anonima(), URL_ENTRAR, "ana@email.com", SENHA)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("E-mail não confirmado"))
+                .andReturn();
+        assertThat(recusado.getResponse().getCookie("SESSION")).isNull();
+
+        confirmar(LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com")).andExpect(status().isNoContent());
+        entrar("ana@email.com", SENHA);
+    }
+
+    @Test
+    void comASenhaErradaAContaSemConfirmarRespondeComoQualquerOutra() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+
+        enviar(anonima(), URL_ENTRAR, "ana@email.com", "senha errada qualquer")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+    }
+
+    @Test
+    void confirmarNaoDeixaAPessoaLogada() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        Sessao anonima = anonima();
+
+        enviarCorpo(anonima, URL_CONFIRMAR,
+                jsonDoToken(LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com"))).andExpect(status().isNoContent());
+
+        mockMvc.perform(get(URL_EU).cookie(anonima.cookie())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void oLinkSoFuncionaUmaVez() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        String token = LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com");
+        confirmar(token).andExpect(status().isNoContent());
+
+        confirmar(token).andExpect(status().isConflict()).andExpect(jsonPath("$.title").value("Link já usado"));
+    }
+
+    @Test
+    void oLinkVencidoRetorna410EAContaContinuaSemEntrar() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        PessoaNoBanco.definir(jdbc, idDe("ana@email.com"));
+        jdbc.update("UPDATE token_de_email SET criado_em = now() - interval '25 hours', expira_em = now() - interval '1 hour'");
+
+        confirmar(LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.title").value("Link vencido"));
+        enviar(anonima(), URL_ENTRAR, "ana@email.com", SENHA).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void umTokenInventadoRetorna404() throws Exception {
+        confirmar("inventado").andExpect(status().isNotFound()).andExpect(jsonPath("$.title").value("Link inválido"));
+        confirmar("").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void oBancoGuardaSoOHashDoToken() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        String token = LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com");
+        PessoaNoBanco.definir(jdbc, idDe("ana@email.com"));
+
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM token_de_email", String.class))
+                .isEqualTo(sha256(token));
+    }
+
+    @Test
+    void pedirOutroLinkInvalidaOAnterior() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        String primeiro = LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com");
+
+        reenviar(" ANA@email.com").andExpect(status().isNoContent());
+        String segundo = LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com");
+
+        assertThat(segundo).isNotEqualTo(primeiro);
+        confirmar(primeiro).andExpect(status().isNotFound());
+        confirmar(segundo).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void reenviarRespondeIgualComOuSemContaESoMandaParaQuemFaltaConfirmar() throws Exception {
+        criarConta("ana@email.com");
+        caixa.limpar();
+
+        reenviar("ana@email.com").andExpect(status().isNoContent()).andExpect(content().string(""));
+        reenviar("ninguem@email.com").andExpect(status().isNoContent()).andExpect(content().string(""));
+
+        assertThat(caixa.enviadosPara("ana@email.com")).isEmpty();
+        assertThat(caixa.enviadosPara("ninguem@email.com")).isEmpty();
+    }
+
+    @Test
+    void passandoDoLimiteDeEmailsOUltimoLinkContinuaValendo() throws Exception {
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+        for (int i = 0; i < 6; i++) {
+            reenviar("ana@email.com").andExpect(status().isNoContent());
+        }
+
+        assertThat(caixa.enviadosPara("ana@email.com")).hasSize(5);
+        confirmar(LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void cadastrarUmEmailQueJaTemContaRespondeIgualENaoMudaASenha() throws Exception {
+        criarConta("ana@email.com");
+
+        cadastrar("ANA@Email.com", "outra senha longa")
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(contas("ana@email.com")).isEqualTo(1);
+        assertThat(caixa.enviadosPara("ana@email.com").getLast().assunto()).isEqualTo("Você já tem uma conta no Guardá");
+        entrar("ana@email.com", SENHA);
+        enviar(anonima(), URL_ENTRAR, "ana@email.com", "outra senha longa").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void umCadastroNovoApagaAsContasQueNinguemConfirmouEmSeteDias() throws Exception {
+        jdbc.update("""
+                INSERT INTO usuario (email, senha_hash, criado_em, atualizado_em, email_confirmado_em) VALUES
+                ('esquecida@email.com', '!', now() - interval '8 days', now() - interval '8 days', NULL),
+                ('recente@email.com', '!', now() - interval '6 days', now() - interval '6 days', NULL),
+                ('antiga@email.com', '!', now() - interval '8 days', now() - interval '8 days', now() - interval '8 days')
+                """);
+
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+
+        assertThat(contas("esquecida@email.com")).isZero();
+        assertThat(contas("recente@email.com")).isEqualTo(1);
+        assertThat(contas("antiga@email.com")).isEqualTo(1);
+    }
+
+    @Test
+    void cadastrarDeNovoSemTerConfirmadoValeOUltimoCadastro() throws Exception {
+        // Alguém usou o e-mail da Ana. Quando ela mesma se cadastra, a senha da outra pessoa não vale mais.
+        cadastrar("ana@email.com", "senha de outra pessoa").andExpect(status().isNoContent());
+        String linkAntigo = LinkDoEmail.tokenDeConfirmacao(caixa, "ana@email.com");
+
+        criarConta("ana@email.com");
+
+        confirmar(linkAntigo).andExpect(status().isNotFound());
+        entrar("ana@email.com", SENHA);
+        enviar(anonima(), URL_ENTRAR, "ana@email.com", "senha de outra pessoa").andExpect(status().isUnauthorized());
     }
 
     // ------------------------------------------------------------------ sessão, CSRF, entrar e sair
@@ -177,7 +336,7 @@ class AuthApiTests {
 
     @Test
     void entrarComTokenCsrfInvalidoRetorna403() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         Sessao anonima = anonima();
 
         mockMvc.perform(post(URL_ENTRAR).cookie(anonima.cookie()).header(CABECALHO_CSRF, "token-inventado")
@@ -186,23 +345,8 @@ class AuthApiTests {
     }
 
     @Test
-    void cadastrarJaDeixaAPessoaLogada() throws Exception {
-        Sessao anonima = anonima();
-
-        MvcResult resultado = enviar(anonima, URL, "ana@email.com", SENHA)
-                .andExpect(status().isCreated())
-                .andReturn();
-        Cookie logada = resultado.getResponse().getCookie("SESSION");
-
-        mockMvc.perform(get(URL_EU).cookie(logada))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("ana@email.com"))
-                .andExpect(jsonPath("$.senha").doesNotExist());
-    }
-
-    @Test
     void entrarComSenhaCertaAbreASessaoEEuMostraQuemEstaLogado() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
 
         Cookie logada = entrar("ANA@email.com ", SENHA).getResponse().getCookie("SESSION");
 
@@ -214,7 +358,7 @@ class AuthApiTests {
 
     @Test
     void entrarTrocaOIdDaSessaoEOTokenCsrfEOIdAntigoDeixaDeValer() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         Sessao anonima = anonima();
 
         MvcResult resultado = enviar(anonima, URL_ENTRAR, "ana@email.com", SENHA)
@@ -236,9 +380,8 @@ class AuthApiTests {
 
     @Test
     void asSessoesGuardamOIdDoUsuarioComoPrincipal() throws Exception {
-        MvcResult resultado = enviar(anonima(), URL, "ana@email.com", SENHA)
-                .andExpect(status().isCreated())
-                .andReturn();
+        criarConta("ana@email.com");
+        MvcResult resultado = entrar("ana@email.com", SENHA);
         String id = JsonPath.read(resultado.getResponse().getContentAsString(), "$.id");
 
         Integer sessoesDoUsuario = jdbc.queryForObject(
@@ -249,7 +392,7 @@ class AuthApiTests {
 
     @Test
     void entrarComSenhaErradaEComEmailInexistenteDaoARespostaIdentica() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
 
         MvcResult senhaErrada = enviar(anonima(), URL_ENTRAR, "ana@email.com", "senha errada qualquer")
                 .andExpect(status().isUnauthorized())
@@ -276,7 +419,7 @@ class AuthApiTests {
 
     @Test
     void sairEncerraASessaoNoServidor() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         Cookie logada = entrar("ana@email.com", SENHA).getResponse().getCookie("SESSION");
         Sessao sessao = sessaoDe(logada);
 
@@ -333,7 +476,7 @@ class AuthApiTests {
 
     @Test
     void depoisDeCincoFalhasOEmailFicaBloqueadoMesmoComASenhaCerta() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         falhar("ana@email.com", 5);
 
         MvcResult bloqueado = enviar(anonima(), URL_ENTRAR, "ana@email.com", SENHA)
@@ -350,7 +493,7 @@ class AuthApiTests {
 
     @Test
     void emailSemContaTambemEBloqueadoComAMesmaRespostaDeQuemTemConta() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         falhar("ana@email.com", 5);
         falhar("ninguem@email.com", 5);
 
@@ -365,8 +508,8 @@ class AuthApiTests {
 
     @Test
     void oBloqueioVaiPorEmailEOutraContaContinuaEntrando() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
-        cadastrar("bia@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
+        criarConta("bia@email.com");
         falhar("ana@email.com", 5);
 
         enviar(anonima(), URL_ENTRAR, "bia@email.com", SENHA).andExpect(status().isOk());
@@ -374,7 +517,7 @@ class AuthApiTests {
 
     @Test
     void oEmailContaEmQualquerGrafia() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         falhar("ana@email.com", 3);
         falhar("  ANA@Email.COM ", 2);
 
@@ -383,7 +526,7 @@ class AuthApiTests {
 
     @Test
     void loginCertoZeraAsFalhasDoEmail() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         falhar("ana@email.com", 4);
         enviar(anonima(), URL_ENTRAR, "ana@email.com", SENHA).andExpect(status().isOk());
         falhar("ana@email.com", 4);
@@ -394,7 +537,7 @@ class AuthApiTests {
 
     @Test
     void falhasForaDaJanelaNaoContamEViramLixoApagado() throws Exception {
-        cadastrar("ana@email.com", SENHA).andExpect(status().isCreated());
+        criarConta("ana@email.com");
         for (int i = 0; i < 5; i++) {
             jdbc.update("INSERT INTO tentativa_login (tipo, chave_hash, criada_em) VALUES ('EMAIL', ?, now() - interval '20 minutes')",
                     sha256("ana@email.com"));
@@ -455,6 +598,24 @@ class AuthApiTests {
 
     // ------------------------------------------------------------------ auxiliares ("o navegador")
 
+    /** Conta pronta para entrar: cadastra e abre o link que chegou no e-mail. */
+    private void criarConta(String email) throws Exception {
+        cadastrar(email, SENHA).andExpect(status().isNoContent());
+        confirmar(LinkDoEmail.tokenDeConfirmacao(caixa, email)).andExpect(status().isNoContent());
+    }
+
+    private ResultActions confirmar(String token) throws Exception {
+        return enviarCorpo(anonima(), URL_CONFIRMAR, jsonDoToken(token));
+    }
+
+    private ResultActions reenviar(String email) throws Exception {
+        return enviarCorpo(anonima(), URL_REENVIAR, "{\"email\": \"%s\"}".formatted(email));
+    }
+
+    private UUID idDe(String email) {
+        return jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", UUID.class, email);
+    }
+
     private int contas(String email) {
         Integer total = jdbc.queryForObject("SELECT count(*) FROM usuario WHERE email = ?", Integer.class, email);
         return total == null ? 0 : total;
@@ -476,7 +637,10 @@ class AuthApiTests {
 
     private ResultActions enviar(Sessao sessao, String url, String email, String senha) throws Exception {
         // O cadastro também pede o nome (#193); o login, só e-mail e senha.
-        String corpo = URL.equals(url) ? jsonDoCadastro(email, senha) : json(email, senha);
+        return enviarCorpo(sessao, url, URL.equals(url) ? jsonDoCadastro(email, senha) : json(email, senha));
+    }
+
+    private ResultActions enviarCorpo(Sessao sessao, String url, String corpo) throws Exception {
         return mockMvc.perform(post(url).cookie(sessao.cookie()).header(CABECALHO_CSRF, sessao.token())
                 .contentType(MediaType.APPLICATION_JSON).content(corpo));
     }
@@ -500,6 +664,10 @@ class AuthApiTests {
     private static String sha256(String texto) throws Exception {
         byte[] resumo = MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(resumo);
+    }
+
+    private static String jsonDoToken(String token) {
+        return "{\"token\": \"%s\"}".formatted(token);
     }
 
     private static String jsonDoCadastro(String email, String senha) {

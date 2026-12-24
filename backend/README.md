@@ -29,9 +29,9 @@ de problemas em [Rodar o projeto](../docs/guias/rodar-o-projeto.md).
 
 | Perfil | Quando usar | Banco | O que muda |
 |---|---|---|---|
-| `dev` | No seu computador | Docker Compose, credenciais do `.env` | Swagger UI e detalhes do health ligados; a API só aceita conexões do próprio computador (`127.0.0.1`) |
-| `test` | Testes automatizados | Testcontainers (PostgreSQL descartável) | Menos log |
-| nenhum | Produção | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Padrões mais seguros: sem Swagger, health sem detalhes |
+| `dev` | No seu computador | Docker Compose, credenciais do `.env` | Swagger UI e detalhes do health ligados; a API só aceita conexões do próprio computador (`127.0.0.1`); os e-mails só aparecem no log |
+| `test` | Testes automatizados | Testcontainers (PostgreSQL descartável) | Menos log; os e-mails ficam na memória |
+| nenhum | Produção | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Precisa também da `BREVO_API_KEY`. Padrões mais seguros: sem Swagger, health sem detalhes |
 
 Não existe perfil padrão de propósito: sem perfil e sem variáveis, a aplicação não sobe, em vez de
 tentar se conectar a um banco errado.
@@ -49,8 +49,13 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 | Método e caminho | O que faz |
 |---|---|
 | `GET /auth/csrf` | Token CSRF da sessão (público) |
-| `POST /auth/cadastro` | Cria a conta e já entra (público) |
-| `POST /auth/entrar` | Entra na conta, com limite de tentativas por e-mail e por IP: `429` com `Retry-After` (público) |
+| `GET /auth/verificacao` | Se há proteção contra robôs e com qual chave pública (público) |
+| `POST /auth/cadastro` | Cria a conta e manda o link de confirmação; responde igual se o e-mail já tem conta (público) |
+| `POST /auth/confirmar-email` | Confirma o e-mail com o token do link: `404` inválido, `409` já usado, `410` vencido (público) |
+| `POST /auth/reenviar-confirmacao` | Manda outro link; responde igual com ou sem conta (público) |
+| `POST /auth/esqueci-a-senha` | Manda o link para criar uma senha nova; responde igual com ou sem conta, com limite por IP (público) |
+| `POST /auth/nova-senha` | Troca a senha com o token do link e encerra todas as sessões: `404`, `409` e `410` como na confirmação (público) |
+| `POST /auth/entrar` | Entra na conta, com limite de tentativas por e-mail e por IP: `429` com `Retry-After`; `403` se falta confirmar o e-mail (público) |
 | `POST /auth/sair` | Sai da conta (público) |
 | `GET /eu` | Quem está logado: e-mail, nome e avatar |
 | `PATCH /eu/perfil` | Muda o nome e o avatar |
@@ -89,12 +94,34 @@ docker run --rm --name guarda-api -m 1g --cpus 1 -p 127.0.0.1:8080:8080 `
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:<POSTGRES_PORT>/<POSTGRES_DB> `
   -e SPRING_DATASOURCE_USERNAME=guarda_app -e SPRING_DATASOURCE_PASSWORD=<GUARDA_APP_PASSWORD> `
   -e SPRING_FLYWAY_USER=<POSTGRES_USER> -e SPRING_FLYWAY_PASSWORD=<POSTGRES_PASSWORD> `
-  guarda-api
+  -e GUARDA_EMAIL_ENVIADOR=falso guarda-api
 ```
 
 Troque os `<...>` pelos valores do seu `.env`. Sem perfil, a API usa os padrões da produção (sem
 Swagger, health só com "UP" ou "DOWN"). Em outra janela, `docker ps` mostra a saúde do container
 (`starting`, depois `healthy`) e `curl http://localhost:8080/actuator/health` responde `{"status":"UP"}`.
+
+## Proteção contra robôs
+
+O cadastro e o "esqueci a senha" pedem uma prova do **Cloudflare Turnstile**
+([ADR-0044](../docs/adr/0044-protecao-contra-robos.md)), que o app manda no cabeçalho `X-Turnstile-Token` e a
+API confere (pacote `robos/`). No desenvolvimento e nos testes ela fica desligada
+(`guarda.robos.verificacao: desligada`). Para vê-la funcionando no computador, use o guia
+[Testar a produção no computador](../docs/guias/testar-a-imagem-de-producao.md), que liga as chaves de teste.
+
+## E-mails
+
+A API manda e-mails pela **Brevo** ([ADR-0043](../docs/adr/0043-emails-transacionais.md)), só na produção. No
+desenvolvimento, o e-mail aparece inteiro no log: para abrir um link de confirmação, copie de lá.
+
+Para mandar um de verdade e conferir a chave e a aparência (PowerShell, nesta pasta):
+
+```powershell
+$env:BREVO_API_KEY = Read-Host "Chave da Brevo"
+$env:GUARDA_EMAIL_DE_TESTE = "seu-email@exemplo.com"
+./mvnw -B test "-Dtest=EnvioDeVerdadeTests"
+Remove-Item Env:BREVO_API_KEY, Env:GUARDA_EMAIL_DE_TESTE
+```
 
 ## Organização do código
 
