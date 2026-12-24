@@ -97,3 +97,9 @@ senha. Planejamento na #355.
     confirmação depois vê "e-mail já confirmado", e não "link inválido".
   - Trocar pelo link **não abre a sessão** e zera as falhas de login do e-mail: quem foi bloqueado por errar
     a senha entra logo com a nova.
+- **2026-12-24 (#368, revisão do M11):**
+  - As contas que ninguém confirmou em **7 dias** são apagadas, no próximo cadastro que chegar (LGPD: sem
+    finalidade, não se guarda).
+  - Trocar a senha pela tela Conta também invalida um link de "esqueci a senha" que ainda valia.
+  - Risco aceito: pedir a senha de um e-mail com conta leva alguns milissegundos a mais, porque grava o
+    token. Medir isso pela internet é difícil, e o limite de pedidos por IP atrapalha quem tentar.

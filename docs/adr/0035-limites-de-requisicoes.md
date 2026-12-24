@@ -89,3 +89,6 @@ para contar. Em memória, o custo é desprezível, e as duas limitações da mem
   e-mail para contas ainda não confirmadas, que já são limitadas a 3 por hora por IP, até 5 por endereço.
 - **2026-12-24 (#365):** "esqueci a senha" aceita 10 pedidos por IP a cada hora. Todo pedido conta, tenha o
   e-mail conta ou não, para a resposta `429` também não revelar nada.
+- **2026-12-24 (#368, revisão do M11):** no IPv6, os limites contam a **rede /64**, e não o endereço
+  (`limites/IpDeOrigem`). Uma conexão comum recebe pelo menos um bloco desses, e trocar de endereço dentro
+  dele escaparia de todos os limites por IP, inclusive o de login (ADR-0022).
