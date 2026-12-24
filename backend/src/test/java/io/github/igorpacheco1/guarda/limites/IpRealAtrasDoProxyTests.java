@@ -34,6 +34,8 @@ class IpRealAtrasDoProxyTests extends ApiNoTomcatDeVerdade {
         gastarACota("2001:db8::7");
 
         assertThat(pedir("2001:db8::7")).isEqualTo(429);
+        // Outro endereço da mesma rede /64 é a mesma conexão; outra rede, não.
+        assertThat(pedir("2001:db8::1:2:3:4")).isEqualTo(429);
         assertThat(pedir("2001:db8:1::8")).isEqualTo(200);
     }
 

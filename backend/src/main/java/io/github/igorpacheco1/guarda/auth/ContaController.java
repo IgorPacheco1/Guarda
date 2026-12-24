@@ -1,5 +1,6 @@
 package io.github.igorpacheco1.guarda.auth;
 
+import io.github.igorpacheco1.guarda.limites.IpDeOrigem;
 import io.github.igorpacheco1.guarda.usuario.dto.ExcluirContaRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.TrocarSenhaRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,7 +43,7 @@ public class ContaController {
     @PutMapping("/senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void trocarSenha(@Valid @RequestBody TrocarSenhaRequest request, HttpServletRequest httpRequest) {
-        conta.trocarSenha(request, httpRequest.getRemoteAddr(), httpRequest.getSession().getId());
+        conta.trocarSenha(request, IpDeOrigem.de(httpRequest), httpRequest.getSession().getId());
         // Depois de uma mudança de credencial, a sessão ganha um id novo.
         httpRequest.changeSessionId();
     }
@@ -59,7 +60,7 @@ public class ContaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@Valid @RequestBody ExcluirContaRequest request,
                         HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        conta.excluir(request, httpRequest.getRemoteAddr(), httpRequest.getSession().getId());
+        conta.excluir(request, IpDeOrigem.de(httpRequest), httpRequest.getSession().getId());
         sessao.encerrar(httpRequest, httpResponse);
     }
 }

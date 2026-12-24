@@ -55,6 +55,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   pelo `/actuator/health` e etiquetas que ligam a imagem ao repositório. O Dependabot passa a
   acompanhar as imagens base.
 
+### Segurança
+- Revisão do M11 (#368): no IPv6, os limites contam a rede inteira da conexão, e não cada endereço; trocar
+  a senha invalida os links de "esqueci a senha" que ainda valiam; e os cadastros sem o e-mail confirmado
+  são apagados depois de 7 dias.
+
 ## [0.12.0] - 2026-12-15
 
 Offline seguro (M10): sem internet, dá para ver o Mês, a Busca e as Contas, a partir de uma cópia dos

@@ -104,6 +104,10 @@ export function PoliticaDePrivacidadePagina() {
           Excluir a conta apaga tudo do banco de dados na hora.
         </li>
         <li>
+          <strong>Cadastro sem o e-mail confirmado:</strong> depois de 7 dias, é
+          apagado na próxima limpeza.
+        </li>
+        <li>
           <strong>Cópias de segurança:</strong> cada uma é apagada em até 35
           dias. É o tempo que uma conta excluída ainda pode existir nelas.
         </li>

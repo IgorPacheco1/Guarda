@@ -74,6 +74,7 @@ class CadastroServiceTests {
                 .isInstanceOf(LimiteExcedidoException.class);
         // Só as duas primeiras chegaram ao cadastro.
         verify(usuarioService, times(2)).cadastrar(any());
+        verify(usuarioService, times(2)).apagarNaoConfirmadas();
     }
 
     @Test

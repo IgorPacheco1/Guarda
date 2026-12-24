@@ -179,6 +179,21 @@ class ContaApiTests {
     }
 
     @Test
+    void trocarASenhaInvalidaOLinkDeEsqueciASenha() throws Exception {
+        Sessao ana = criarConta("ana@email.com");
+        enviarCorpo(post("/api/v1/auth/esqueci-a-senha"), anonima(), "{\"email\": \"ana@email.com\"}")
+                .andExpect(status().isNoContent());
+        String token = LinkDoEmail.tokenDaSenha(caixa, "ana@email.com");
+
+        trocarSenha(ana, SENHA, NOVA_SENHA).andExpect(status().isNoContent());
+
+        enviarCorpo(post("/api/v1/auth/nova-senha"), anonima(),
+                "{\"token\": \"%s\", \"novaSenha\": \"senha de um invasor\"}".formatted(token))
+                .andExpect(status().isConflict());
+        assertThat(entrarComStatus("ana@email.com", NOVA_SENHA)).isEqualTo(200);
+    }
+
+    @Test
     void senhaAtualErradaRetorna400NoCampoENaoTrocaNada() throws Exception {
         Sessao ana = criarConta("ana@email.com");
         String antes = hashDe("ana@email.com");

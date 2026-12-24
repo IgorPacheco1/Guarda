@@ -1,5 +1,6 @@
 package io.github.igorpacheco1.guarda.auth;
 
+import io.github.igorpacheco1.guarda.limites.IpDeOrigem;
 import io.github.igorpacheco1.guarda.robos.VerificacaoDeRobos;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.ConfirmarEmailRequest;
@@ -90,7 +91,7 @@ public class AuthController {
             @Valid @RequestBody CadastroRequest request, HttpServletRequest httpRequest) {
         // Depois da validação: um campo errado não gasta a prova.
         robos.exigirPessoa(prova);
-        cadastroService.cadastrar(request, httpRequest.getRemoteAddr());
+        cadastroService.cadastrar(request, IpDeOrigem.de(httpRequest));
     }
 
     @Operation(summary = "Confirma o e-mail",
@@ -134,7 +135,7 @@ public class AuthController {
     @PostMapping("/entrar")
     public UsuarioResponse entrar(@Valid @RequestBody EntrarRequest request,
                                   HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        UsuarioResponse usuario = loginService.entrar(request, httpRequest.getRemoteAddr());
+        UsuarioResponse usuario = loginService.entrar(request, IpDeOrigem.de(httpRequest));
         sessao.iniciar(usuario.id(), httpRequest, httpResponse);
         return usuario;
     }
@@ -157,7 +158,7 @@ public class AuthController {
             @RequestHeader(name = VerificacaoDeRobos.CABECALHO, required = false) String prova,
             @Valid @RequestBody EsqueciASenhaRequest request, HttpServletRequest httpRequest) {
         robos.exigirPessoa(prova);
-        recuperacao.pedir(request.email(), httpRequest.getRemoteAddr());
+        recuperacao.pedir(request.email(), IpDeOrigem.de(httpRequest));
     }
 
     @Operation(summary = "Esqueci a senha: grava a senha nova",

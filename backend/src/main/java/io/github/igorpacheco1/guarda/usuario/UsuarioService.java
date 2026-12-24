@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,6 +39,9 @@ public class UsuarioService {
 
     /** Nome definido na migration V4. Aparece na mensagem de erro do PostgreSQL. */
     private static final String RESTRICAO_EMAIL_UNICO = "uk_usuario_email";
+
+    /** Bem mais que as 24 horas do link: dá tempo de pedir outro. */
+    private static final Duration PRAZO_PARA_CONFIRMAR = Duration.ofDays(7);
 
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder;
@@ -74,6 +79,15 @@ public class UsuarioService {
             usuario.refazerCadastro(senhaHash, request.nome());
         }
         return new ContaCadastrada(salvar(usuario).getId(), email, false);
+    }
+
+    /**
+     * Apaga as contas que nunca foram confirmadas. Guardar o e-mail de alguém que talvez nem tenha se
+     * cadastrado não tem finalidade (LGPD). Quem ainda quiser a conta se cadastra de novo.
+     */
+    @Transactional
+    public void apagarNaoConfirmadas() {
+        repository.apagarNaoConfirmadasAntesDe(Instant.now().minus(PRAZO_PARA_CONFIRMAR));
     }
 
     /** A conta deste e-mail, só se ela existir e ainda não estiver confirmada. */

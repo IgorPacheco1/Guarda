@@ -27,10 +27,12 @@ public class ContaService {
     private final UsuarioAtual usuarioAtual;
     private final LimiteDeTentativas limite;
     private final SessoesDaConta sessoes;
+    private final TokensDeEmail tokens;
 
     /**
      * Troca a senha e encerra as <b>outras</b> sessões da conta (a atual continua): se a senha foi
-     * trocada porque alguém a descobriu, essa pessoa cai junto.
+     * trocada porque alguém a descobriu, essa pessoa cai junto. Um link de "esqueci a senha" que ainda
+     * valia também deixa de valer: senão, ele desfaria a troca.
      *
      * @param sessaoAtualId id da sessão de quem fez o pedido, que não é encerrada
      */
@@ -45,6 +47,7 @@ public class ContaService {
             throw e;
         }
         limite.registrarSucesso(email);
+        tokens.invalidarTodos(id);
         sessoes.encerrarOutras(id, sessaoAtualId);
     }
 

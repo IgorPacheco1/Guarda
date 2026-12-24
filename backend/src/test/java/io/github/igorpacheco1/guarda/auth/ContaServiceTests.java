@@ -44,12 +44,15 @@ class ContaServiceTests {
     @Mock
     private SessoesDaConta sessoes;
 
+    @Mock
+    private TokensDeEmail tokens;
+
     private ContaService service;
 
     @BeforeEach
     void montar() {
         UsuarioAtual usuarioAtual = () -> ID;
-        service = new ContaService(usuarioService, usuarioAtual, limite, sessoes);
+        service = new ContaService(usuarioService, usuarioAtual, limite, sessoes, tokens);
     }
 
     private void usuarioExiste() {
@@ -65,6 +68,7 @@ class ContaServiceTests {
         InOrder ordem = inOrder(limite, usuarioService, sessoes);
         ordem.verify(limite).verificar("ana@email.com", IP);
         ordem.verify(usuarioService).trocarSenha(ID, "senha atual", "senha nova longa");
+        verify(tokens).invalidarTodos(ID);
         ordem.verify(limite).registrarSucesso("ana@email.com");
         ordem.verify(sessoes).encerrarOutras(ID, SESSAO_ATUAL);
     }
