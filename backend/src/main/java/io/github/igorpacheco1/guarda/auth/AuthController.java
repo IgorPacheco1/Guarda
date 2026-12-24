@@ -1,5 +1,6 @@
 package io.github.igorpacheco1.guarda.auth;
 
+import io.github.igorpacheco1.guarda.robos.VerificacaoDeRobos;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.ConfirmarEmailRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
@@ -20,6 +21,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,6 +46,7 @@ public class AuthController {
     private final LoginService loginService;
     private final RecuperacaoDeSenhaService recuperacao;
     private final SessaoDoUsuario sessao;
+    private final VerificacaoDeRobos robos;
 
     @Operation(summary = "Token CSRF",
             description = "Devolve o token CSRF da sessão (criando uma sessão anônima se preciso). "
@@ -57,19 +60,36 @@ public class AuthController {
         return new CsrfResponse(token.getToken(), token.getHeaderName());
     }
 
+    @Operation(summary = "Proteção contra robôs",
+            description = "Diz se o cadastro e o \"esqueci a senha\" pedem a prova do Turnstile (ADR-0044) e com "
+                    + "qual chave pública o app desenha o widget.")
+    @ApiResponse(responseCode = "200", description = "A chave, ou null com a verificação desligada.")
+    @GetMapping("/verificacao")
+    public VerificacaoResponse verificacao() {
+        return new VerificacaoResponse(robos.chaveDoSite().orElse(null));
+    }
+
     @Operation(summary = "Cria uma conta",
             description = "Cria a conta e manda um link de confirmação para o e-mail; a pessoa só entra depois de "
                     + "abri-lo. O e-mail é único sem diferenciar maiúsculas. A senha tem de 8 caracteres a "
                     + "72 bytes e é guardada só como hash.")
     @ApiResponse(responseCode = "204", description = "Pedido aceito. A resposta é a mesma se o e-mail já tem "
             + "conta: nesse caso, quem recebe um aviso é o dono dele.")
-    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`) ou prova do Turnstile "
+            + "recusada (sem `erros`).")
     @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
     @ApiResponse(responseCode = "429", description = "Contas novas demais a partir deste IP. "
             + "O cabeçalho `Retry-After` diz em quantos segundos tentar de novo.")
+    @ApiResponse(responseCode = "503", description = "Não deu para conferir a prova do Turnstile.")
     @PostMapping("/cadastro")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void cadastrar(@Valid @RequestBody CadastroRequest request, HttpServletRequest httpRequest) {
+    public void cadastrar(
+            @Parameter(description = "A prova do widget do Turnstile. Obrigatória quando a verificação está ligada "
+                    + "(ver `/auth/verificacao`); cada uma vale uma vez.")
+            @RequestHeader(name = VerificacaoDeRobos.CABECALHO, required = false) String prova,
+            @Valid @RequestBody CadastroRequest request, HttpServletRequest httpRequest) {
+        // Depois da validação: um campo errado não gasta a prova.
+        robos.exigirPessoa(prova);
         cadastroService.cadastrar(request, httpRequest.getRemoteAddr());
     }
 
@@ -123,13 +143,20 @@ public class AuthController {
             description = "Manda para o e-mail um link para criar uma senha nova, válido por 30 minutos e uma vez "
                     + "só. Um link novo substitui o anterior.")
     @ApiResponse(responseCode = "204", description = "Pedido aceito. A resposta é a mesma se o e-mail não tem conta.")
-    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`).")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`) ou prova do Turnstile "
+            + "recusada (sem `erros`).")
     @ApiResponse(responseCode = "403", description = "Token CSRF ausente ou inválido.")
     @ApiResponse(responseCode = "429", description = "Pedidos demais a partir deste IP. "
             + "O cabeçalho `Retry-After` diz em quantos segundos tentar de novo.")
+    @ApiResponse(responseCode = "503", description = "Não deu para conferir a prova do Turnstile.")
     @PostMapping("/esqueci-a-senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void esqueciASenha(@Valid @RequestBody EsqueciASenhaRequest request, HttpServletRequest httpRequest) {
+    public void esqueciASenha(
+            @Parameter(description = "A prova do widget do Turnstile. Obrigatória quando a verificação está ligada "
+                    + "(ver `/auth/verificacao`); cada uma vale uma vez.")
+            @RequestHeader(name = VerificacaoDeRobos.CABECALHO, required = false) String prova,
+            @Valid @RequestBody EsqueciASenhaRequest request, HttpServletRequest httpRequest) {
+        robos.exigirPessoa(prova);
         recuperacao.pedir(request.email(), httpRequest.getRemoteAddr());
     }
 

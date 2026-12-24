@@ -10,6 +10,9 @@ guarda:
   email:
     # Nenhum teste manda e-mail: eles ficam na memória, e o teste os lê pelo EnviadorFalso.
     enviador: falso
+  robos:
+    # Nenhum teste fala com o Turnstile: a conversa com ele é testada com um servidor falso.
+    verificacao: desligada
 
 logging:
   level:
