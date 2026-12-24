@@ -1,79 +1,91 @@
-# Testar as imagens de produção no computador
+# Testar a produção no computador
 
-Este guia sobe o app do jeito que ele roda na produção ([ADR-0042](../adr/0042-hospedagem-em-vps.md)):
-o Caddy serve o app em HTTPS e repassa `/api` para a API, tudo em containers. Serve para conferir uma
-mudança no `web/Dockerfile`, no `web/Caddyfile` ou no `backend/Dockerfile` antes de lançar. No dia a
-dia, use o [Rodar o projeto](rodar-o-projeto.md).
+Este guia sobe o Guardá do jeito que ele roda na produção ([ADR-0042](../adr/0042-hospedagem-em-vps.md)),
+com o [`compose.prod.yaml`](../../compose.prod.yaml): o Caddy serve o app em HTTPS e repassa `/api` para
+a API, que fala com um PostgreSQL que ninguém de fora alcança. Serve para conferir uma mudança no
+compose, no `Caddyfile` ou nos `Dockerfile` antes de lançar. No dia a dia, use o
+[Rodar o projeto](rodar-o-projeto.md).
+
+O [`compose.prod.teste.yaml`](../../compose.prod.teste.yaml) ajusta só o que muda no computador: monta as
+imagens a partir do código, usa o certificado local e abre o app na porta 8443. O banco deste teste é
+**novo e separado** do banco do desenvolvimento, que não é tocado.
 
 ## Antes de começar
 
-- Docker Desktop aberto e o banco local no ar (`docker compose up -d`, na raiz do repositório).
+- Docker Desktop aberto.
+- O arquivo `.env` na raiz do repositório (o mesmo do desenvolvimento).
 - O certificado do computador em `web/certificados/` (Parte 1 do guia
   [Abrir o app no celular](celular-com-https.md)). Ele precisa valer para `localhost`.
 
-Os comandos são do PowerShell e rodam na raiz do repositório.
+Os comandos são do PowerShell e rodam na raiz do repositório, todos na mesma janela.
 
-## 1. Montar as imagens
-
-```powershell
-docker build -t guarda-api ./backend
-docker build -t guarda-web ./web
-```
-
-## 2. Subir a API
-
-O primeiro trecho lê o `.env` sem mostrar as senhas na tela.
+## 1. Subir
 
 ```powershell
-Get-Content .env | Where-Object { $_ -match '^\s*[A-Z_]+=' } | ForEach-Object {
-  $k, $v = $_ -split '=', 2
-  Set-Variable -Name "env_$($k.Trim())" -Value $v.Trim().Trim('"')
-}
-$porta = if ($env_POSTGRES_PORT) { $env_POSTGRES_PORT } else { 5432 }
-
-docker network create guarda-teste
-docker run -d --rm --name guarda-api --network guarda-teste -m 1g `
-  -e SPRING_DATASOURCE_URL="jdbc:postgresql://host.docker.internal:${porta}/${env_POSTGRES_DB}" `
-  -e SPRING_DATASOURCE_USERNAME=guarda_app `
-  -e SPRING_DATASOURCE_PASSWORD="$env_GUARDA_APP_PASSWORD" `
-  -e SPRING_FLYWAY_USER="$env_POSTGRES_USER" `
-  -e SPRING_FLYWAY_PASSWORD="$env_POSTGRES_PASSWORD" `
-  guarda-api
+$env:GUARDA_VERSAO = "teste"
+docker compose -f compose.prod.yaml -f compose.prod.teste.yaml up -d --build
 ```
 
-## 3. Subir o app
+Na primeira vez leva alguns minutos, para montar as duas imagens.
 
-```powershell
-docker run -d --rm --name guarda-web --network guarda-teste -p 127.0.0.1:8443:443 `
-  -v "${PWD}/web/certificados/certificado.pem:/certs/origem.pem:ro" `
-  -v "${PWD}/web/certificados/chave.pem:/certs/origem.key:ro" `
-  -e DOMINIO=localhost `
-  -e ENDERECO_DA_API=guarda-api:8080 `
-  -e PROXIES_CONFIAVEIS=private_ranges `
-  -e HSTS="max-age=0" `
-  guarda-web
-```
+## 2. Conferir
 
-As quatro variáveis existem só para o teste. Na produção valem os padrões do `Caddyfile`: o domínio do
-app, só conexões do Cloudflare e o navegador preso ao HTTPS por um ano. Com `HSTS="max-age=0"` o
-navegador não passa a exigir HTTPS no `localhost`, o que atrapalharia o `npm run dev`.
+1. A situação dos três serviços:
 
-## 4. Conferir
+   ```powershell
+   docker compose -f compose.prod.yaml -f compose.prod.teste.yaml ps
+   ```
 
-1. `docker ps`: os dois containers ficam `(healthy)` em até um minuto e meio.
-2. Abra <https://localhost:8443>, entre, lance e veja o Mês. No **Console** do navegador (F12) não pode
-   aparecer erro com "Content Security Policy".
-3. Os cabeçalhos: `curl.exe -k -I https://localhost:8443`. Devem aparecer
+   Em até um minuto e meio, os três ficam `(healthy)`. Na coluna **PORTS**, só o `web` tem um endereço
+   (`127.0.0.1:8443->443/tcp`): o banco e a API não ficam abertos.
+
+2. Abra <https://localhost:8443> e **crie uma conta** (o banco começa vazio). Nenhum e-mail sai do
+   computador: o link de confirmação aparece no log da API.
+
+   ```powershell
+   docker compose -f compose.prod.yaml -f compose.prod.teste.yaml logs api | Select-String "confirmar-email#"
+   ```
+
+   Abra o link, confirme, entre, lance e veja o Mês. No **Console** do navegador (F12) não pode aparecer
+   erro com "Content Security Policy".
+
+3. O banco não tem saída para a internet:
+
+   ```powershell
+   docker compose -f compose.prod.yaml -f compose.prod.teste.yaml exec postgres wget -T 5 -O- https://example.com
+   ```
+
+   Tem que falhar (`bad address` ou `timed out`).
+
+4. Os cabeçalhos: `curl.exe -k -I https://localhost:8443`. Devem aparecer
    `content-security-policy`, `strict-transport-security`, `x-content-type-options`,
    `x-frame-options`, `referrer-policy` e `permissions-policy`, e **não** pode aparecer `server`.
-4. A recusa de quem não vem do Cloudflare: pare o app (`docker stop guarda-web`) e suba de novo sem a
-   linha do `PROXIES_CONFIAVEIS`. O mesmo `curl.exe` tem que falhar, sem resposta.
 
-Se o app não subir, `docker logs guarda-web` e `docker logs guarda-api` dizem o motivo.
+5. Os dados sobrevivem a uma atualização: rode o `up -d --build` de novo com `--force-recreate` no fim e
+   confira que a conta e o lançamento continuam lá.
 
-## 5. Encerrar
+6. Os limites contam cada pessoa, e não o Caddy. Aqui o seu computador faz o papel do Cloudflare e
+   inventa dois endereços:
+
+   ```powershell
+   1..121 | ForEach-Object { curl.exe -sk -o NUL -w "%{http_code} " -H "CF-Connecting-IP: 203.0.113.7" https://localhost:8443/api/v1/auth/csrf }
+   curl.exe -sk -o NUL -w "%{http_code}" -H "CF-Connecting-IP: 203.0.113.8" https://localhost:8443/api/v1/auth/csrf
+   ```
+
+   O primeiro endereço recebe `200` e termina em `429` (o limite é de 120 por minuto). O segundo,
+   logo em seguida, recebe `200`.
+
+Se algo não subir, o motivo aparece em:
 
 ```powershell
-docker stop guarda-web guarda-api
-docker network rm guarda-teste
+docker compose -f compose.prod.yaml -f compose.prod.teste.yaml logs api web postgres
 ```
+
+## 3. Encerrar
+
+```powershell
+docker compose -f compose.prod.yaml -f compose.prod.teste.yaml down -v
+```
+
+O `-v` apaga também o banco **deste teste**. No servidor, nunca use o `-v`: ele apagaria os dados de
+verdade.

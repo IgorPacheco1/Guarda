@@ -22,8 +22,8 @@ import java.util.Optional;
  * <p>A recusa (429) é entregue ao mecanismo de erros do Spring MVC, como no
  * {@code RespostasDeSegurancaHandler}, para sair no mesmo formato ProblemDetail dos demais erros.
  *
- * <p>O IP é o da conexão ({@code getRemoteAddr()}). Atrás do proxy da hospedagem, o Spring passa a
- * devolver ali o IP real quando a leitura dos cabeçalhos do proxy for ligada (M11).
+ * <p>O IP vem de {@code getRemoteAddr()}. Na produção a conexão é do Caddy, e o Tomcat já troca ali o
+ * endereço dele pelo da pessoa ({@code server.request.header.forwarded}, #360).
  */
 public class LimiteDeRequisicoesFilter extends OncePerRequestFilter {
 

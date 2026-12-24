@@ -49,6 +49,8 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.paths['/api/v1/saldo']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/resumo']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/cadastro']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/confirmar-email']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/reenviar-confirmacao']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/entrar']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/sair']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/csrf']").exists())

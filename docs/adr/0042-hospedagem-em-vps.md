@@ -47,9 +47,9 @@ decisões e os arquivos sem segredos.
 5. Entre o Cloudflare e o servidor, HTTPS com o **certificado de origem do Cloudflare**, no modo que
    confere o certificado ("Full (strict)").
 6. O Caddy **recusa conexões que não vêm do Cloudflare** e lê o IP real da pessoa no cabeçalho do
-   Cloudflare. A API lê o IP real que o Caddy repassa (`server.forward-headers-strategy`), confiando só
-   na rede interna do Docker. Assim os limites por IP (ADR-0022 e ADR-0035) contam cada pessoa, e não o
-   proxy.
+   Cloudflare. A API lê o IP real que o Caddy repassa (`server.request.header.forwarded.strategy`),
+   confiando só em redes privadas, como a do Docker. Assim os limites por IP (ADR-0022 e ADR-0035)
+   contam cada pessoa, e não o proxy.
 7. O firewall do servidor só deixa entrar SSH (só por chave) e HTTP/HTTPS.
 
 ### Como uma versão chega ao servidor

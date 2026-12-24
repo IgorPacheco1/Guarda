@@ -1,0 +1,111 @@
+# Produção do Guardá (ADR-0042, #359): o banco, a API e o servidor web num servidor só.
+#
+# Não há segredo aqui. As senhas e a versão vêm de um .env que só existe no servidor (modelo em
+# .env.prod.example), e o certificado, da pasta certs/ ao lado deste arquivo.
+#
+# No servidor:     docker compose -f compose.prod.yaml up -d
+# No computador:   docs/guias/testar-a-imagem-de-producao.md
+#
+# Cuidado: "docker compose down -v" apaga o volume do banco, com todos os dados. No servidor, nunca use
+# o "-v".
+
+# Nome diferente do compose.yaml do desenvolvimento: containers, redes e volumes nunca se misturam.
+name: guarda-producao
+
+# Vale para os três serviços.
+x-comum: &comum
+  # Volta sozinho depois de uma falha ou de o servidor reiniciar.
+  restart: unless-stopped
+  # Nenhum processo ganha mais permissões do que já tem.
+  security_opt:
+    - no-new-privileges:true
+  # Sem limite, os logs do Docker crescem até encher o disco.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *comum
+    image: postgres:18-alpine
+    # Dois usuários (ADR-0034): POSTGRES_USER é o dono das tabelas, usado só pelas migrations; o
+    # guarda_app, criado pelo script na primeira subida, é o que a API usa e só lê e grava dados.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      GUARDA_APP_PASSWORD: ${GUARDA_APP_PASSWORD:?defina GUARDA_APP_PASSWORD no .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/criar-usuario-do-app.sh:/docker-entrypoint-initdb.d/criar-usuario-do-app.sh:ro
+    # Só a rede interna, e nenhuma porta publicada: ninguém de fora chega ao banco.
+    networks:
+      - interna
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    # Tempo para o banco gravar tudo antes de parar.
+    stop_grace_period: 1m
+
+  api:
+    <<: *comum
+    image: ghcr.io/igorpacheco1/guarda-api:${GUARDA_VERSAO:?defina GUARDA_VERSAO no .env}
+    # Sem perfil do Spring: valem os padrões mais seguros do application.yaml.
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: guarda_app
+      SPRING_DATASOURCE_PASSWORD: ${GUARDA_APP_PASSWORD}
+      SPRING_FLYWAY_USER: ${POSTGRES_USER}
+      SPRING_FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
+      # Envio de e-mails (ADR-0043). Sem a chave, a API não sobe e o log diz o que falta.
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+    # O banco precisa estar pronto: as migrations rodam assim que a API sobe.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A única nas duas redes: fala com o banco (interna) e com o Caddy e os serviços de fora (externa).
+    networks:
+      - interna
+      - externa
+    # O heap é calculado a partir deste limite (backend/Dockerfile).
+    mem_limit: 1g
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+
+  web:
+    <<: *comum
+    image: ghcr.io/igorpacheco1/guarda-web:${GUARDA_VERSAO}
+    ports:
+      - "80:80"
+      - "443:443"
+    # Certificado de origem do Cloudflare: origem.pem e origem.key.
+    volumes:
+      - ./certs:/certs:ro
+    # Não espera a API ficar pronta: numa atualização, quem já tem o app instalado consegue abrir.
+    depends_on:
+      - api
+    networks:
+      - externa
+    mem_limit: 256m
+    # A única permissão que o Caddy precisa: escutar nas portas 80 e 443 sem ser root.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+
+networks:
+  # Sem saída para a internet: nem que alguém invada o banco ele manda os dados para fora.
+  interna:
+    internal: true
+  externa:
+
+volumes:
+  postgres-data:
+    name: guarda-producao-postgres-data

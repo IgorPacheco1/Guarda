@@ -96,9 +96,9 @@ class LimitesApiTests {
 
     @Test
     void depoisDeTresContasOQuartoCadastroDoMesmoIpRecebe429() throws Exception {
-        cadastrar("ana@email.com").andExpect(status().isCreated());
-        cadastrar("bia@email.com").andExpect(status().isCreated());
-        cadastrar("caio@email.com").andExpect(status().isCreated());
+        cadastrar("ana@email.com").andExpect(status().isNoContent());
+        cadastrar("bia@email.com").andExpect(status().isNoContent());
+        cadastrar("caio@email.com").andExpect(status().isNoContent());
 
         MvcResult recusado = cadastrar("davi@email.com")
                 .andExpect(status().isTooManyRequests())
@@ -112,26 +112,27 @@ class LimitesApiTests {
     }
 
     @Test
-    void cadastrosQueFalhamNaoGastamACota() throws Exception {
-        cadastrar("ana@email.com").andExpect(status().isCreated());
+    void umFormularioComErroNaoGastaACotaMasRepetirOEmailSim() throws Exception {
+        cadastrar("ana@email.com").andExpect(status().isNoContent());
         for (int i = 0; i < 3; i++) {
             cadastrar("isso-nao-e-email").andExpect(status().isBadRequest());
-            cadastrar("ana@email.com").andExpect(status().isConflict());
         }
 
-        cadastrar("bia@email.com").andExpect(status().isCreated());
-        cadastrar("caio@email.com").andExpect(status().isCreated());
+        // Se o e-mail repetido não gastasse a cota, daria para descobrir por ela quem tem conta.
+        cadastrar("ana@email.com").andExpect(status().isNoContent());
+        cadastrar("bia@email.com").andExpect(status().isNoContent());
+        cadastrar("caio@email.com").andExpect(status().isTooManyRequests());
     }
 
     @Test
     void oLimiteDeCadastrosDeUmIpNaoBarraOutro() throws Exception {
-        cadastrar("ana@email.com").andExpect(status().isCreated());
-        cadastrar("bia@email.com").andExpect(status().isCreated());
-        cadastrar("caio@email.com").andExpect(status().isCreated());
+        cadastrar("ana@email.com").andExpect(status().isNoContent());
+        cadastrar("bia@email.com").andExpect(status().isNoContent());
+        cadastrar("caio@email.com").andExpect(status().isNoContent());
 
         mockMvc.perform(post(URL_CADASTRO).with(doIp("198.51.100.9"))
                         .contentType(MediaType.APPLICATION_JSON).content(jsonDoCadastro("davi@email.com")))
-                .andExpect(status().isCreated());
+                .andExpect(status().isNoContent());
     }
 
     /** Faz as 120 requisições permitidas no minuto, conferindo que todas passaram. */

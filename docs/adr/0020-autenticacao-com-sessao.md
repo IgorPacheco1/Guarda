@@ -237,3 +237,5 @@ sequenceDiagram
   atual). Uma conta só entra depois de
   confirmar o e-mail. O app continua na mesma origem da API (ADR-0042), então o cookie segue
   `SameSite=Strict`.
+- **2026-12-23 (#364, confirmação de e-mail):** o cadastro não deixa mais a pessoa logada nem revela se o
+  e-mail tem conta (ADR-0043). O risco aceito acima deixa de existir.

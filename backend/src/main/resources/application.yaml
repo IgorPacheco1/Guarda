@@ -32,6 +32,13 @@ spring:
       max-file-size: 2MB
       max-request-size: 3MB
 
+  task:
+    execution:
+      # Ao parar, espera os e-mails que ainda estão saindo (#363).
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
+
   session:
     # Sessão no PostgreSQL (ADR-0020). As tabelas vêm da migration V5, nunca do script automático.
     jdbc:
@@ -40,6 +47,15 @@ spring:
     timeout: 30d
 
 server:
+  request:
+    header:
+      forwarded:
+        # Na produção a API fica atrás do Caddy (ADR-0042, #360). Com "web-server", o Tomcat lê no
+        # X-Forwarded-For o IP da pessoa, usado nos limites por IP, e no X-Forwarded-Proto que o
+        # acesso é HTTPS. Só vale se a conexão vier de uma rede privada (o padrão do Tomcat), como a
+        # do Docker: o cabeçalho de quem conecta de fora é ignorado. Por isso a porta da API nunca é
+        # publicada no servidor.
+        strategy: web-server
   servlet:
     session:
       cookie:
@@ -51,6 +67,19 @@ server:
         secure: true
 
 guarda:
+  email:
+    # Quem envia os e-mails (ADR-0043): "brevo" ou "falso", que só guarda na memória e mostra no log.
+    # O padrão é o da produção: sem a chave da Brevo, a aplicação não sobe.
+    enviador: brevo
+    chave-da-brevo: ${BREVO_API_KEY:}
+    # O domínio do remetente é autenticado na Brevo; trocar aqui exige autenticar o novo lá.
+    remetente: nao-responda@guaraapp.com.br
+    nome-do-remetente: Guardá
+    tempo-limite: 5s
+  links:
+    # Links mandados por e-mail (#364): o começo do endereço, sem barra no fim, e por quanto tempo valem.
+    endereco-do-app: ${GUARDA_ENDERECO_DO_APP:https://guaraapp.com.br}
+    validade-da-confirmacao: 24h
   login:
     # Limite de falhas de login (ADR-0022). Cada falha conta durante a janela, que também é o
     # tempo de bloqueio. Por IP o limite é maior, para não travar uma rede compartilhada.
@@ -72,8 +101,10 @@ guarda:
     # de dados. O app pede no máximo uma a cada poucos minutos.
     max-copias: 30
     janela-das-copias: 1h
-    # O IP é o da conexão. Atrás do proxy da hospedagem (M11), ligar a leitura do IP real com
-    # server.forward-headers-strategy, junto com a lista de proxies confiáveis.
+    # E-mails para o mesmo endereço por janela (#363, ADR-0043). Acima disso, são descartados.
+    max-emails: 5
+    janela-dos-emails: 1h
+    # O IP é o da pessoa, e não o do Caddy: ver server.request.header.forwarded, no começo do arquivo.
 
 springdoc:
   # Especificação OpenAPI (/v3/api-docs) e Swagger UI desligados por padrão: em produção,

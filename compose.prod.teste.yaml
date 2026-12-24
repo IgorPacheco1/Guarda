@@ -1,0 +1,28 @@
+# Ajustes para testar o compose.prod.yaml no computador. Nunca vai para o servidor.
+# Uso: docs/guias/testar-a-imagem-de-producao.md
+#
+# O "!override" troca a lista do compose.prod.yaml em vez de somar a ela.
+
+services:
+  api:
+    # Monta a imagem a partir do código, em vez de baixar a publicada.
+    build: ./backend
+    # Nenhum e-mail sai do computador: o texto, com o link, aparece no log da API.
+    environment:
+      GUARDA_EMAIL_ENVIADOR: falso
+      GUARDA_ENDERECO_DO_APP: https://localhost:8443
+
+  web:
+    build: ./web
+    ports: !override
+      - "127.0.0.1:8443:443"
+    # O certificado do mkcert (docs/guias/celular-com-https.md).
+    volumes: !override
+      - ./web/certificados/certificado.pem:/certs/origem.pem:ro
+      - ./web/certificados/chave.pem:/certs/origem.key:ro
+    environment:
+      DOMINIO: localhost
+      # Aqui não há Cloudflare: aceita as conexões que chegam pela rede do Docker.
+      PROXIES_CONFIAVEIS: private_ranges
+      # Não prende o navegador ao HTTPS no localhost, o que atrapalharia o "npm run dev".
+      HSTS: max-age=0

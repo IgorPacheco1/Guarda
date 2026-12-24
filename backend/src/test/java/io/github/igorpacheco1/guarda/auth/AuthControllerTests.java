@@ -3,7 +3,7 @@ package io.github.igorpacheco1.guarda.auth;
 import io.github.igorpacheco1.guarda.ComoUsuarioDeTeste;
 import io.github.igorpacheco1.guarda.limites.LimiteExcedidoException;
 import io.github.igorpacheco1.guarda.usuario.CredenciaisInvalidasException;
-import io.github.igorpacheco1.guarda.usuario.EmailJaCadastradoException;
+import io.github.igorpacheco1.guarda.usuario.EmailNaoConfirmadoException;
 import io.github.igorpacheco1.guarda.usuario.dto.CadastroRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.UsuarioResponse;
@@ -23,6 +23,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,31 +53,29 @@ class AuthControllerTests {
     private CadastroService cadastroService;
 
     @MockitoBean
+    private ConfirmacaoDeEmailService confirmacao;
+
+    @MockitoBean
     private LoginService loginService;
 
     @MockitoBean
     private SessaoDoUsuario sessao;
 
     @Test
-    void cadastrarRetorna201SoComIdEEmail() throws Exception {
-        when(cadastroService.cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana")), any()))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana", "iniciais:cinza"));
-
+    void cadastrarRetorna204SemCorpoENaoAbreSessao() throws Exception {
         cadastrar("ana@email.com", "uma senha longa")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(ID.toString()))
-                .andExpect(jsonPath("$.email").value("ana@email.com"))
-                .andExpect(jsonPath("$.senha").doesNotExist())
-                .andExpect(jsonPath("$.senhaHash").doesNotExist())
-                .andExpect(content().string(not(containsString("uma senha longa"))));
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(cadastroService).cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana")), any());
+        verify(sessao, never()).iniciar(any(), any(), any());
     }
 
     @Test
     void cadastrarTiraOsEspacosDasPontasDoEmail() throws Exception {
-        when(cadastroService.cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana")), any()))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana", "iniciais:cinza"));
+        cadastrar("  ana@email.com ", "uma senha longa").andExpect(status().isNoContent());
 
-        cadastrar("  ana@email.com ", "uma senha longa").andExpect(status().isCreated());
+        verify(cadastroService).cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana")), any());
     }
 
     @Test
@@ -117,10 +116,7 @@ class AuthControllerTests {
     @Test
     void cadastrarAceitaSenhaDeExatamente72Bytes() throws Exception {
         String senha = "a".repeat(72);
-        when(cadastroService.cadastrar(eq(new CadastroRequest("ana@email.com", senha, "Ana")), any()))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana", "iniciais:cinza"));
-
-        cadastrar("ana@email.com", senha).andExpect(status().isCreated());
+        cadastrar("ana@email.com", senha).andExpect(status().isNoContent());
     }
 
     @Test
@@ -141,32 +137,22 @@ class AuthControllerTests {
     }
 
     @Test
-    void cadastrarComEmailExistenteRetorna409() throws Exception {
-        when(cadastroService.cadastrar(any(), any())).thenThrow(new EmailJaCadastradoException());
-
-        cadastrar("ana@email.com", "uma senha longa")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("E-mail já cadastrado"));
-    }
-
-    @Test
     void cadastrarPassaOIpDeQuemChamouParaOLimiteDeCadastros() throws Exception {
-        when(cadastroService.cadastrar(any(), eq("203.0.113.7")))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana", "iniciais:cinza"));
-
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"ana@email.com\", \"senha\": \"uma senha longa\", \"nome\": \"Ana\"}")
                         .with(request -> {
                             request.setRemoteAddr("203.0.113.7");
                             return request;
                         }))
-                .andExpect(status().isCreated());
+                .andExpect(status().isNoContent());
+
+        verify(cadastroService).cadastrar(any(), eq("203.0.113.7"));
     }
 
     @Test
     void cadastrarAlemDoLimiteRetorna429ComRetryAfter() throws Exception {
-        when(cadastroService.cadastrar(any(), any()))
-                .thenThrow(LimiteExcedidoException.deCadastros(Duration.ofMinutes(42)));
+        doThrow(LimiteExcedidoException.deCadastros(Duration.ofMinutes(42)))
+                .when(cadastroService).cadastrar(any(), any());
 
         cadastrar("ana@email.com", "uma senha longa")
                 .andExpect(status().isTooManyRequests())
@@ -203,12 +189,10 @@ class AuthControllerTests {
 
     @Test
     void cadastrarTiraOsEspacosDasPontasDoNome() throws Exception {
-        when(cadastroService.cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana Souza")), any()))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana Souza", "iniciais:cinza"));
+        cadastrarComNome("  Ana Souza ").andExpect(status().isNoContent());
 
-        cadastrarComNome("  Ana Souza ").andExpect(status().isCreated())
-                .andExpect(jsonPath("$.nome").value("Ana Souza"))
-                .andExpect(jsonPath("$.avatar").value("iniciais:cinza"));
+        verify(cadastroService)
+                .cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana Souza")), any());
     }
 
     @Test
@@ -220,13 +204,34 @@ class AuthControllerTests {
     }
 
     @Test
-    void cadastrarAbreASessaoDoNovoUsuario() throws Exception {
-        when(cadastroService.cadastrar(eq(new CadastroRequest("ana@email.com", "uma senha longa", "Ana")), any()))
-                .thenReturn(new UsuarioResponse(ID, "ana@email.com", "Ana", "iniciais:cinza"));
+    void confirmarEmailPassaOTokenEDevolve204() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/confirmar-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\": \"abc\"}"))
+                .andExpect(status().isNoContent());
 
-        cadastrar("ana@email.com", "uma senha longa").andExpect(status().isCreated());
+        verify(confirmacao).confirmar("abc");
+        verify(sessao, never()).iniciar(any(), any(), any());
+    }
 
-        verify(sessao).iniciar(eq(ID), any(), any());
+    @Test
+    void reenviarConfirmacaoComEmailInvalidoRetorna400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/reenviar-confirmacao").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"isso-nao-e-email\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("email"));
+
+        verify(confirmacao, never()).reenviar(any());
+    }
+
+    @Test
+    void entrarSemTerConfirmadoOEmailRetorna403ENaoAbreSessao() throws Exception {
+        when(loginService.entrar(any(), any())).thenThrow(new EmailNaoConfirmadoException());
+
+        entrar("ana@email.com", "uma senha longa")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("E-mail não confirmado"));
+
+        verify(sessao, never()).iniciar(any(), any(), any());
     }
 
     @Test

@@ -48,6 +48,10 @@ public class Usuario {
     @Column(nullable = false, length = 40)
     private String avatar;
 
+    /** Quando a pessoa provou que o e-mail é dela (#364). {@code null}: ainda não, e a conta não entra. */
+    @Column(name = "email_confirmado_em")
+    private Instant emailConfirmadoEm;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
 
@@ -79,6 +83,31 @@ public class Usuario {
         if (novoAvatar != null) {
             this.avatar = novoAvatar;
         }
+        this.atualizadoEm = Instant.now();
+    }
+
+    public boolean emailConfirmado() {
+        return emailConfirmadoEm != null;
+    }
+
+    /** Confirmar de novo não muda a data da primeira vez. */
+    public void confirmarEmail() {
+        if (emailConfirmadoEm == null) {
+            this.emailConfirmadoEm = Instant.now();
+            this.atualizadoEm = this.emailConfirmadoEm;
+        }
+    }
+
+    /**
+     * Cadastro repetido de uma conta que ninguém confirmou: vale o último. Sem isso, quem usasse o
+     * e-mail de outra pessoa deixaria a própria senha na conta dela.
+     */
+    public void refazerCadastro(String novoSenhaHash, String novoNome) {
+        if (emailConfirmado()) {
+            throw new IllegalStateException("Uma conta confirmada não é cadastrada de novo.");
+        }
+        this.senhaHash = novoSenhaHash;
+        this.nome = novoNome;
         this.atualizadoEm = Instant.now();
     }
 

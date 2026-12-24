@@ -1,6 +1,7 @@
 package io.github.igorpacheco1.guarda.auth;
 
 import io.github.igorpacheco1.guarda.usuario.CredenciaisInvalidasException;
+import io.github.igorpacheco1.guarda.usuario.EmailNaoConfirmadoException;
 import io.github.igorpacheco1.guarda.usuario.UsuarioService;
 import io.github.igorpacheco1.guarda.usuario.dto.EntrarRequest;
 import io.github.igorpacheco1.guarda.usuario.dto.UsuarioResponse;
@@ -62,6 +63,15 @@ class LoginServiceTests {
 
         verify(limite).registrarFalha("ana@email.com", IP);
         verify(limite, never()).registrarSucesso(any());
+    }
+
+    @Test
+    void emailSemConfirmarNaoContaComoFalha() {
+        when(usuarioService.autenticar(REQUEST)).thenThrow(new EmailNaoConfirmadoException());
+
+        assertThatThrownBy(() -> service.entrar(REQUEST, IP)).isInstanceOf(EmailNaoConfirmadoException.class);
+
+        verify(limite, never()).registrarFalha(any(), any());
     }
 
     @Test

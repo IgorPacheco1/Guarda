@@ -10,6 +10,4 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
     /** O e-mail precisa já estar normalizado ({@link Usuario#normalizarEmail}). */
     Optional<Usuario> findByEmail(String email);
-
-    boolean existsByEmail(String email);
 }

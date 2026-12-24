@@ -1,0 +1,93 @@
+name: Publicar imagens
+
+# Ao publicar a tag de uma versão (v1.0.0), monta as imagens Docker da produção e as guarda no GHCR, o
+# registro de imagens do GitHub (ADR-0042, #361). O servidor não compila nada: só baixa daqui. Publicar
+# não atualiza o servidor, o que é sempre um passo manual (docs/guias/lancar-e-atualizar.md).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# Se a mesma tag for enviada de novo, espera a publicação anterior terminar.
+concurrency:
+  group: publicar-imagens-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Só este job pode gravar pacotes. O token é o da própria execução e vale só enquanto ela roda.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+      IMAGEM_DA_API: ghcr.io/igorpacheco1/guarda-api
+      IMAGEM_DO_APP: ghcr.io/igorpacheco1/guarda-web
+    steps:
+      # Com o histórico inteiro, para conferir se a tag está na main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Uma tag no lugar errado publicaria uma imagem com o nome de uma versão e o código de outra.
+      - name: Conferir a tag
+        id: versao
+        run: |
+          erro() { echo "::error::$1"; exit 1; }
+
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] \
+            || erro "A tag $TAG não está no formato v1.2.3."
+          versao="${TAG#v}"
+
+          git merge-base --is-ancestor HEAD origin/main \
+            || erro "A tag $TAG aponta para um commit que não está na main."
+
+          # Em minúsculas: o pom.xml usa -SNAPSHOT e o package.json, -snapshot.
+          api=$(python3 -c "import xml.etree.ElementTree as x; print(x.parse('backend/pom.xml').getroot().find('{*}version').text.lower())")
+          app=$(jq -r .version web/package.json)
+          [ "$api" = "$versao" ] || erro "A tag é $TAG, mas o backend/pom.xml está na versão $api."
+          [ "$app" = "$versao" ] || erro "A tag é $TAG, mas o web/package.json está na versão $app."
+
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+
+      # Monta as duas antes de publicar qualquer uma: se uma falhar, nada é publicado.
+      - name: Montar a imagem da API
+        env:
+          VERSAO: ${{ steps.versao.outputs.versao }}
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.version=$VERSAO" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGEM_DA_API:$VERSAO" ./backend
+
+      - name: Montar a imagem do app
+        env:
+          VERSAO: ${{ steps.versao.outputs.versao }}
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.version=$VERSAO" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGEM_DO_APP:$VERSAO" ./web
+
+      # Só o docker que já vem na máquina do GitHub: nenhuma action de terceiros vê o token que grava
+      # os pacotes. Sem a tag "latest": o servidor sempre pede uma versão exata.
+      - name: Publicar no GHCR
+        env:
+          VERSAO: ${{ steps.versao.outputs.versao }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGEM_DA_API:$VERSAO"
+          docker push "$IMAGEM_DO_APP:$VERSAO"
+          docker logout ghcr.io
+          {
+            echo "## Imagens publicadas"
+            echo
+            echo "- \`$IMAGEM_DA_API:$VERSAO\`"
+            echo "- \`$IMAGEM_DO_APP:$VERSAO\`"
+          } >> "$GITHUB_STEP_SUMMARY"
