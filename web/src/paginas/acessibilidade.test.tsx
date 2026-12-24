@@ -555,6 +555,16 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it.each(['/privacidade', '/termos'])(
+    '%s, sem login (#367)',
+    async (endereco) => {
+      renderizarApp(endereco, ANONIMO)
+      await screen.findByRole('heading', { level: 1 })
+
+      expect(await violacoesDeAcessibilidade()).toEqual([])
+    },
+  )
+
   // Revisão do M9 (#312): as telas novas do calendário e o cartão do Mês.
   describe('contas no calendário e no Mês (#312)', () => {
     beforeEach(() => {

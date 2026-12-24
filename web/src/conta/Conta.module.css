@@ -486,6 +486,12 @@ button.linha {
   margin: 0;
 }
 
+.linkNoTexto {
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  text-underline-offset: 4px;
+}
+
 /* Excluir a conta: no fim da tela, separado do texto e discreto até ser aberto. */
 .zonaDeExcluir {
   display: flex;

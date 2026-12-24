@@ -9,6 +9,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- Política de privacidade e termos de uso (#367), em linguagem simples: quais dados o Guardá guarda, para
+  quê, por quanto tempo, com quem são divididos e quais são os direitos da pessoa (LGPD). Abrem sem login,
+  com links na tela de entrar, no cadastro e na Conta, e trazem o e-mail de contato do projeto.
 - Proteção contra robôs no cadastro e no "esqueci a senha" (#366, ADR-0044), com o Cloudflare Turnstile. Na
   maioria das vezes ninguém percebe; quando ele pede um toque, a tela explica. Se o serviço não responder,
   o pedido é recusado, e entrar continua funcionando. A produção passa a exigir as variáveis
