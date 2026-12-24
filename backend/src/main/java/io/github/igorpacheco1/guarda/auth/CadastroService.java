@@ -31,6 +31,8 @@ public class CadastroService {
         limite.esperaSeCheio(ip).ifPresent(espera -> {
             throw LimiteExcedidoException.deCadastros(espera);
         });
+        // Aproveita para limpar, como o limite de login faz com as falhas vencidas.
+        usuarioService.apagarNaoConfirmadas();
         ContaCadastrada conta;
         try {
             conta = usuarioService.cadastrar(request);

@@ -268,6 +268,22 @@ class AuthApiTests {
     }
 
     @Test
+    void umCadastroNovoApagaAsContasQueNinguemConfirmouEmSeteDias() throws Exception {
+        jdbc.update("""
+                INSERT INTO usuario (email, senha_hash, criado_em, atualizado_em, email_confirmado_em) VALUES
+                ('esquecida@email.com', '!', now() - interval '8 days', now() - interval '8 days', NULL),
+                ('recente@email.com', '!', now() - interval '6 days', now() - interval '6 days', NULL),
+                ('antiga@email.com', '!', now() - interval '8 days', now() - interval '8 days', now() - interval '8 days')
+                """);
+
+        cadastrar("ana@email.com", SENHA).andExpect(status().isNoContent());
+
+        assertThat(contas("esquecida@email.com")).isZero();
+        assertThat(contas("recente@email.com")).isEqualTo(1);
+        assertThat(contas("antiga@email.com")).isEqualTo(1);
+    }
+
+    @Test
     void cadastrarDeNovoSemTerConfirmadoValeOUltimoCadastro() throws Exception {
         // Alguém usou o e-mail da Ana. Quando ela mesma se cadastra, a senha da outra pessoa não vale mais.
         cadastrar("ana@email.com", "senha de outra pessoa").andExpect(status().isNoContent());
