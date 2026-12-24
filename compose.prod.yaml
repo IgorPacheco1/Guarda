@@ -65,6 +65,9 @@ services:
       SPRING_FLYWAY_PASSWORD: ${POSTGRES_PASSWORD}
       # Envio de e-mails (ADR-0043). Sem a chave, a API não sobe e o log diz o que falta.
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      # Proteção contra robôs (ADR-0044). Também obrigatórias; a do site é pública, a outra não.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     # O banco precisa estar pronto: as migrations rodam assim que a API sobe.
     depends_on:
       postgres:
