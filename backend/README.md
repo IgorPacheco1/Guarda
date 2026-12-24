@@ -52,6 +52,8 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 | `POST /auth/cadastro` | Cria a conta e manda o link de confirmação; responde igual se o e-mail já tem conta (público) |
 | `POST /auth/confirmar-email` | Confirma o e-mail com o token do link: `404` inválido, `409` já usado, `410` vencido (público) |
 | `POST /auth/reenviar-confirmacao` | Manda outro link; responde igual com ou sem conta (público) |
+| `POST /auth/esqueci-a-senha` | Manda o link para criar uma senha nova; responde igual com ou sem conta, com limite por IP (público) |
+| `POST /auth/nova-senha` | Troca a senha com o token do link e encerra todas as sessões: `404`, `409` e `410` como na confirmação (público) |
 | `POST /auth/entrar` | Entra na conta, com limite de tentativas por e-mail e por IP: `429` com `Retry-After`; `403` se falta confirmar o e-mail (público) |
 | `POST /auth/sair` | Sai da conta (público) |
 | `GET /eu` | Quem está logado: e-mail, nome e avatar |

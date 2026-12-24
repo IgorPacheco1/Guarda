@@ -83,11 +83,13 @@ Organizar por funcionalidade (e não por camada técnica) mantém o que muda jun
   [ADR-0020](../adr/0020-autenticacao-com-sessao.md). Dado de outro usuário responde `404`.
   Implementado em `config/SegurancaConfiguration` (API fechada por padrão) e `auth/`: endpoints
   próprios `GET /auth/csrf`, `POST /auth/cadastro`, `/auth/confirmar-email`,
-  `/auth/reenviar-confirmacao`, `/auth/entrar`, `/auth/sair` e `GET /eu`. O dono
+  `/auth/reenviar-confirmacao`, `/auth/esqueci-a-senha`, `/auth/nova-senha`, `/auth/entrar`, `/auth/sair` e `GET /eu`. O dono
   dos dados vem da sessão (`UsuarioAtual`), nunca do cliente. Erros `401` e `403` saem no mesmo
   `ProblemDetail` dos demais. As tabelas da sessão vêm da migration V5.
   A conta só entra depois de confirmar o e-mail (`auth/ConfirmacaoDeEmailService`), por um link de uso
   único cujo hash fica em `token_de_email` (V13, [ADR-0043](../adr/0043-emails-transacionais.md)).
+  O "esqueci a senha" usa o mesmo tipo de link (`auth/RecuperacaoDeSenhaService`) e encerra todas as
+  sessões da conta.
   O login tem limite de falhas por e-mail e por IP (`auth/LimiteDeTentativas`, tabela
   `tentativa_login` da V6, [ADR-0022](../adr/0022-limite-de-tentativas-de-login.md)): `429` com `Retry-After`.
   Toda a API tem um limite geral por IP (um filtro antes do Spring Security) e o cadastro, um

@@ -87,3 +87,5 @@ para contar. Em memória, o custo é desprezível, e as duas limitações da mem
 - **2026-12-23 (#364):** cadastrar um e-mail que já tem conta também gasta a cota, porque a resposta não
   mostra mais essa diferença (ADR-0043). O reenvio do link não tem um limite próprio por IP: ele só manda
   e-mail para contas ainda não confirmadas, que já são limitadas a 3 por hora por IP, até 5 por endereço.
+- **2026-12-24 (#365):** "esqueci a senha" aceita 10 pedidos por IP a cada hora. Todo pedido conta, tenha o
+  e-mail conta ou não, para a resposta `429` também não revelar nada.

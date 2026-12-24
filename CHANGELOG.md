@@ -9,6 +9,9 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
 ## [Não lançado]
 
 ### Adicionado
+- "Esqueci a senha" (#365, ADR-0043): a pessoa recebe no e-mail um link para criar uma senha nova, válido
+  por 30 minutos e uma vez só. Trocar por ele encerra todas as sessões da conta e manda um aviso por
+  e-mail. O pedido responde igual tenha o e-mail conta ou não, com limite de 10 por hora por IP.
 - Confirmação de e-mail no cadastro (#364, ADR-0043): a conta nova só entra depois que a pessoa abre o
   link que chegou no e-mail dela. O link vale por 24 horas e uma vez só, dá para pedir outro, e o banco
   guarda só o hash dele. Telas novas: "Confira seu e-mail" e a do link (confirmado, vencido, já usado).

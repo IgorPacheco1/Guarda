@@ -92,3 +92,8 @@ senha. Planejamento na #355.
   - Acima do limite de e-mails, pedir outro link não faz nada, para o último que chegou continuar valendo.
   - Os e-mails de confirmação não levam o nome digitado no cadastro, que poderia virar um recado para um
     desconhecido.
+- **2026-12-24 (#365, esqueci a senha):** detalhes decididos ao implementar.
+  - Os links que ainda valiam são **marcados como usados** na troca, em vez de apagados: quem abrir o de
+    confirmação depois vê "e-mail já confirmado", e não "link inválido".
+  - Trocar pelo link **não abre a sessão** e zera as falhas de login do e-mail: quem foi bloqueado por errar
+    a senha entra logo com a nova.
