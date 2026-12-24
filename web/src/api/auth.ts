@@ -2,6 +2,7 @@ import { descartarTokenCsrf, ErroDaApi, requisicao } from './cliente.ts'
 import type {
   Credenciais,
   ExclusaoDeConta,
+  NovaSenha,
   NovoCadastro,
   TrocaDeSenha,
   Usuario,
@@ -53,6 +54,21 @@ export function confirmarEmail(token: string): Promise<void> {
 /** Pede outro link de confirmação. A resposta é a mesma tenha o e-mail conta ou não. */
 export function reenviarConfirmacao(email: string): Promise<void> {
   return requisicao('POST', '/auth/reenviar-confirmacao', { corpo: { email } })
+}
+
+/** Pede o link do "esqueci a senha" (#365). A resposta é a mesma tenha o e-mail conta ou não. */
+export function esqueciASenha(email: string): Promise<void> {
+  return requisicao('POST', '/auth/esqueci-a-senha', { corpo: { email } })
+}
+
+/**
+ * Troca a senha com o token do link. Encerra todas as sessões da conta e não abre outra. Quando não dá,
+ * os status são os de `confirmarEmail`, e 400 no campo `novaSenha` se a senha não serve.
+ */
+export async function criarNovaSenha(nova: NovaSenha): Promise<void> {
+  await requisicao<void>('POST', '/auth/nova-senha', { corpo: nova })
+  // Se este navegador estava na conta, a sessão dele também acabou, e o token CSRF com ela.
+  descartarTokenCsrf()
 }
 
 /** A senha está certa, mas falta confirmar o e-mail? O título é o de `EmailNaoConfirmadoException`. */

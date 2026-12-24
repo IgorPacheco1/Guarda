@@ -276,6 +276,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/nova-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Esqueci a senha: grava a senha nova
+         * @description Recebe o token do link e a senha nova, com as mesmas regras do cadastro. Encerra todas as sessões da conta e confirma o e-mail, se faltava. Não abre a sessão: depois, a pessoa entra com a senha nova.
+         */
+        post: operations["novaSenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/esqueci-a-senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Esqueci a senha: manda o link
+         * @description Manda para o e-mail um link para criar uma senha nova, válido por 30 minutos e uma vez só. Um link novo substitui o anterior.
+         */
+        post: operations["esqueciASenha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/entrar": {
         parameters: {
             query?: never;
@@ -1011,6 +1051,27 @@ export interface components {
             /**
              * Format: email
              * @description E-mail usado no cadastro.
+             * @example ana@email.com
+             */
+            email: string;
+        };
+        NovaSenhaRequest: {
+            /**
+             * @description O token do link que chegou no e-mail (a parte depois do #).
+             * @example Zk3vXo0T1c9bq5mYw7RrLh2sUeJd8aFgKpNiQtVxB4M
+             */
+            token: string;
+            /**
+             * Format: password
+             * @description Nova senha, de 8 caracteres a 72 bytes.
+             * @example outra senha bem longa
+             */
+            novaSenha: string;
+        };
+        EsqueciASenhaRequest: {
+            /**
+             * Format: email
+             * @description E-mail da conta.
              * @example ana@email.com
              */
             email: string;
@@ -2498,6 +2559,140 @@ export interface operations {
             };
             /** @description Token CSRF ausente ou inválido. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    novaSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaSenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Senha trocada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link não existe ou foi substituído por um mais novo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link já foi usado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O link venceu. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    esqueciASenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EsqueciASenhaRequest"];
+            };
+        };
+        responses: {
+            /** @description Pedido aceito. A resposta é a mesma se o e-mail não tem conta. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dados inválidos (lista `erros`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Token CSRF ausente ou inválido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Pedidos demais a partir deste IP. O cabeçalho `Retry-After` diz em quantos segundos tentar de novo. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

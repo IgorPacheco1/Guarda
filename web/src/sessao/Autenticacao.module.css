@@ -91,3 +91,10 @@
   justify-content: center;
   text-decoration: none;
 }
+
+/* "Esqueci a senha": logo abaixo do campo, alinhado com ele. */
+.esqueci {
+  align-self: flex-start;
+  padding: 0;
+  font-size: var(--texto-medio);
+}
