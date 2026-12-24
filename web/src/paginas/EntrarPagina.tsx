@@ -4,6 +4,7 @@ import { faltaConfirmarOEmail } from '../api/auth.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
+import documentos from '../documentos/Documento.module.css'
 import formulario from '../componentes/Formulario.module.css'
 import autenticacao from '../sessao/Autenticacao.module.css'
 import type { MotivoDoLogin } from '../sessao/contexto.ts'
@@ -138,6 +139,10 @@ export function EntrarPagina() {
         <Link to="/criar-conta" className={autenticacao.link}>
           Criar conta
         </Link>
+      </p>
+      <p className={documentos.links}>
+        <Link to="/privacidade">Privacidade</Link>
+        <Link to="/termos">Termos de uso</Link>
       </p>
     </main>
   )

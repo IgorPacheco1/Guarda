@@ -19,7 +19,9 @@ import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
 import { NovaSenhaPagina } from './paginas/NovaSenhaPagina.tsx'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada.tsx'
+import { PoliticaDePrivacidadePagina } from './paginas/PoliticaDePrivacidadePagina.tsx'
 import { PrivacidadePagina } from './paginas/PrivacidadePagina.tsx'
+import { TermosDeUsoPagina } from './paginas/TermosDeUsoPagina.tsx'
 import { TrocarSenhaPagina } from './paginas/TrocarSenhaPagina.tsx'
 import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 
@@ -42,6 +44,9 @@ export const rotas: RouteObject[] = [
   { path: '/confirmar-email', element: <ConfirmarEmailPagina /> },
   { path: '/esqueci-a-senha', element: <EsqueciASenhaPagina /> },
   { path: '/nova-senha', element: <NovaSenhaPagina /> },
+  // Abrem com ou sem login (#367).
+  { path: '/privacidade', element: <PoliticaDePrivacidadePagina /> },
+  { path: '/termos', element: <TermosDeUsoPagina /> },
   {
     path: '/',
     element: (

@@ -5,6 +5,7 @@ import { ErroDaApi } from '../api/cliente.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { Logo } from '../componentes/Logo.tsx'
 import { CampoDeTexto } from '../componentes/CampoDeTexto.tsx'
+import documentos from '../documentos/Documento.module.css'
 import formulario from '../componentes/Formulario.module.css'
 import { LugarDaVerificacao } from '../robos/LugarDaVerificacao.tsx'
 import { useVerificacaoDeRobos } from '../robos/useVerificacaoDeRobos.ts'
@@ -133,6 +134,18 @@ export function CriarContaPagina() {
           erro={erroDaRepetida}
           autoComplete="new-password"
         />
+        {/* Em outra aba, para não perder o que já foi digitado. */}
+        <p className={documentos.concordancia}>
+          Ao criar a conta, você concorda com os{' '}
+          <Link to="/termos" target="_blank">
+            Termos de uso
+          </Link>{' '}
+          e confirma que leu a{' '}
+          <Link to="/privacidade" target="_blank">
+            Política de privacidade
+          </Link>{' '}
+          (abrem em outra aba).
+        </p>
         <LugarDaVerificacao lugar={lugar} pedindo={pedindo} />
         {falha && (
           <p className={formulario.erro} role="alert">
