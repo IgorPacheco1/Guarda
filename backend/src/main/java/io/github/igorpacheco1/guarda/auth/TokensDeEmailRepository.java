@@ -60,6 +60,12 @@ class TokensDeEmailRepository {
                 Timestamp.from(quando), hash) == 1;
     }
 
+    void marcarTodosComoUsados(UUID dono, Instant quando) {
+        agirComo(dono);
+        jdbc.update("UPDATE token_de_email SET usado_em = ? WHERE usuario_id = ? AND usado_em IS NULL",
+                Timestamp.from(quando), dono);
+    }
+
     private void agirComo(UUID pessoa) {
         UsuarioNoBanco.informarNaTransacao(entityManagerFactory, Optional.of(pessoa));
     }

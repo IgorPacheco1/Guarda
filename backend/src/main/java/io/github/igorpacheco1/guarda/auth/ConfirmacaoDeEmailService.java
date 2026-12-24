@@ -63,7 +63,7 @@ public class ConfirmacaoDeEmailService {
     public void avisarQueJaTemConta(String email) {
         envio.enviar(ModeloDeEmail.comBotao(email, "Você já tem uma conta no Guardá", null,
                 List.of("Tentaram criar uma conta com este e-mail, mas ele já tem uma. Se foi você, é só entrar "
-                        + "com a senha que já usa."),
+                        + "com a senha que já usa. Não lembra dela? Toque em \"Esqueci a senha\" na tela de entrar."),
                 new Botao("Entrar no Guardá", links.enderecoDoApp() + "/entrar"),
                 List.of("Se não foi você, pode ignorar este e-mail: nada mudou na sua conta.")));
     }

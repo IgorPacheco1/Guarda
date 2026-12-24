@@ -34,6 +34,12 @@ public class LimiteExcedidoException extends ErrorResponseException {
                 "Muitas contas criadas a partir desta rede.", espera);
     }
 
+    /** O limite de pedidos de "esqueci a senha" por IP (#365). */
+    public static LimiteExcedidoException dePedidosDeSenha(Duration espera) {
+        return new LimiteExcedidoException("Muitos pedidos",
+                "Muitos pedidos de senha nova a partir desta rede.", espera);
+    }
+
     /** O limite de prévias de importação por pessoa (#275). */
     public static LimiteExcedidoException dePrevias(Duration espera) {
         return new LimiteExcedidoException("Muitas importações",

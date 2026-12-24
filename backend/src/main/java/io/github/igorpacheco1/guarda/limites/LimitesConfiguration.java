@@ -46,6 +46,11 @@ public class LimitesConfiguration {
     }
 
     @Bean
+    LimiteDePedidosDeSenha limiteDePedidosDeSenha(LimitesProperties limites, Clock clock) {
+        return new LimiteDePedidosDeSenha(limites, clock);
+    }
+
+    @Bean
     FilterRegistrationBean<LimiteDeRequisicoesFilter> filtroDoLimiteDeRequisicoes(
             LimiteDeRequisicoes limite,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {

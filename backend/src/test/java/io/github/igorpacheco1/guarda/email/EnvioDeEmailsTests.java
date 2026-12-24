@@ -114,7 +114,7 @@ class EnvioDeEmailsTests {
     private static LimiteDeEmails limite() {
         Duration hora = Duration.ofHours(1);
         return new LimiteDeEmails(new LimitesProperties(120, Duration.ofMinutes(1), 3, hora, 10, hora, 30, hora,
-                MAX_POR_ENDERECO, hora), Clock.systemUTC());
+                MAX_POR_ENDERECO, hora, 10, hora), Clock.systemUTC());
     }
 
     private static Email para(String endereco) {

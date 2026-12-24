@@ -80,7 +80,8 @@ public class SegurancaConfiguration {
                         // O que o app precisa antes de ter login.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/cadastro", "/api/v1/auth/confirmar-email",
-                                "/api/v1/auth/reenviar-confirmacao", "/api/v1/auth/entrar",
+                                "/api/v1/auth/reenviar-confirmacao", "/api/v1/auth/esqueci-a-senha",
+                                "/api/v1/auth/nova-senha", "/api/v1/auth/entrar",
                                 "/api/v1/auth/sair").permitAll()
                         // O resto, inclusive rotas que ainda nem existem: só com login.
                         .anyRequest().authenticated());

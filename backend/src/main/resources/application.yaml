@@ -80,6 +80,7 @@ guarda:
     # Links mandados por e-mail (#364): o começo do endereço, sem barra no fim, e por quanto tempo valem.
     endereco-do-app: ${GUARDA_ENDERECO_DO_APP:https://guaraapp.com.br}
     validade-da-confirmacao: 24h
+    validade-da-troca-de-senha: 30m
   login:
     # Limite de falhas de login (ADR-0022). Cada falha conta durante a janela, que também é o
     # tempo de bloqueio. Por IP o limite é maior, para não travar uma rede compartilhada.
@@ -104,6 +105,9 @@ guarda:
     # E-mails para o mesmo endereço por janela (#363, ADR-0043). Acima disso, são descartados.
     max-emails: 5
     janela-dos-emails: 1h
+    # Pedidos de "esqueci a senha" por IP e por janela (#365), tenha o e-mail conta ou não.
+    max-pedidos-de-senha: 10
+    janela-dos-pedidos-de-senha: 1h
     # O IP é o da pessoa, e não o do Caddy: ver server.request.header.forwarded, no começo do arquivo.
 
 springdoc:

@@ -65,6 +65,12 @@ public class TokensDeEmail {
         return guardado.dono();
     }
 
+    /** Os links desta pessoa que ainda valiam passam a contar como usados. */
+    @Transactional
+    public void invalidarTodos(UUID usuarioId) {
+        repository.marcarTodosComoUsados(usuarioId, clock.instant());
+    }
+
     static String hash(String token) {
         try {
             byte[] resumo = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
