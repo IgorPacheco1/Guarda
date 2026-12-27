@@ -489,7 +489,7 @@ Planejamento na #331, com os protótipos das telas aprovados pelo autor.
 - Pagar conta, editar e excluir lançamento sem internet.
 - Sincronização incremental (só o que mudou).
 
-## M11: Produção (v1.0.0)
+## M11: Produção (v1.0.0, concluído)
 
 **Objetivo:** colocar o Guardá no ar em `guaraapp.com.br`, com o resto do bloco de segurança, e-mail
 para confirmar a conta e recuperar a senha, e a política de privacidade. Planejamento na #355.
@@ -532,6 +532,21 @@ para confirmar a conta e recuperar a senha, e a política de privacidade. Planej
 | 13 | Privacidade e termos (#367) | Política de privacidade e termos de uso no app |
 | 14 | Revisão e v1.0.0 (#368) | Revisão de segurança do app e do servidor, release e deploy |
 
+### Como terminou
+
+- O app está no ar em [guaraapp.com.br](https://guaraapp.com.br) desde 27/12/2026, com o banco, a API e o
+  Caddy num servidor só, como planejado.
+- Antes da v1.0.0, as mesmas imagens foram ensaiadas no servidor como `1.0.0-snapshot`: cadastro com o
+  Turnstile e a confirmação de e-mail de verdade, lançamentos no computador e no celular, "esqueci a senha"
+  e backup.
+- **Teste de restauração aprovado:** um backup tirado pelo servidor foi aberto com a chave guardada fora dele
+  e restaurado num banco vazio, com os mesmos números do app. Repetir todo mês.
+- De fora, o banco e a API não respondem, e os cabeçalhos de segurança tiraram A+ no securityheaders.com.
+- O ensaio achou um erro no guia de backup: as ferramentas do Ubuntu 24.04 são antigas demais. Foi corrigido
+  nesta versão.
+- A revisão de segurança (#368) corrigiu três pontos antes de abrir para as pessoas: limite por rede no IPv6,
+  links antigos de "esqueci a senha" e contas nunca confirmadas.
+
 ### Fora do M11
 
 - Mais de um servidor, banco gerenciado ou réplica.
@@ -549,7 +564,7 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | M8: Seus dados | v0.10.0 | Exportar em CSV/planilha, PDF do mês e importar extrato (CSV e OFX) com revisão |
 | M9: Contas a pagar | v0.11.0 | Contas a pagar e a receber com repetição, calendário no app e no aparelho, atalhos no ícone do app |
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
-| **M11: Produção** | **v1.0.0** | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
+| M11: Produção | v1.0.0 | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
 | M12: Telegram | v1.1.0 | Lançar pelo Telegram (depende do servidor no ar) |
 
 Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9, o M10 e o M11 estão acima). Os limites aceitos que a

@@ -6,19 +6,18 @@ neste repositório. Vale também como resumo do projeto para qualquer pessoa.
 ## O projeto
 
 **Guardá** (antes Easy Finance) é um sistema de controle financeiro pessoal para registrar receitas
-e despesas em segundos, **com foco no celular** e uso também no computador. É pensado para ir para
-produção.
+e despesas em segundos, **com foco no celular** e uso também no computador. Está em produção desde a
+v1.0.0, em <https://guaraapp.com.br>, com dados de pessoas de verdade.
 
 - **Backend (core):** Java 21, Spring Boot, Maven, PostgreSQL, Flyway. Pasta `backend/` (M1).
 - **Interface:** PWA em React + TypeScript (Vite). Pasta `web/` (M3).
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** M11 (Produção, v1.0.0), planejado na #355: VPS no Brasil com Docker Compose
-(Caddy, API e PostgreSQL), Cloudflare na frente, backup criptografado no R2 (ADR-0042), e-mail pela
-Brevo com confirmação de e-mail e "esqueci a senha" (ADR-0043) e Turnstile (ADR-0044). Antes: M8 a
-M10 melhoraram o app, um por release, e depois vem o M12 (Telegram, v1.1.0). Os ADRs antigos chamam
-a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. **Nada de dados de
+**Foco atual:** M11 (Produção) concluído (v1.0.0). Próximo: testar o app com 3 a 5 pessoas e combinar com
+o autor o que vem no M12 (Telegram, v1.1.0); não planejar nem implementar sem ele. Publicar uma versão
+não atualiza o servidor: isso é manual, com backup antes (`docs/guias/lancar-e-atualizar.md`). Os ADRs
+antigos chamam a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. **Nada de dados de
 operação do servidor no repositório** (provedor da VPS, endereços, acessos, regras de firewall,
 chaves): o repositório é público; só decisões e arquivos sem segredos.
 
@@ -231,10 +230,19 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   (`usePendentesNaLista`, sem piscar nem duplicar); Contas só para ver; Conta › Dados neste aparelho
   ("Ver sem internet" é preferência do aparelho e não é apagada ao sair). Nos testes, o servidor
   falso não entrega cópia por padrão: quem testa o offline guarda a sua.
-- **M11 (Produção, v1.0.0) em andamento:** planejado na #355 (ADRs 0042 a 0044). Ordem e escopo
-  em `docs/roadmap.md`. Depois: M12 (Telegram).
+- **M11 (Produção, v1.0.0) concluído:** planejado na #355 (ADRs 0042 a 0044). VPS no Brasil com
+  `compose.prod.yaml` (Caddy com o PWA, API e PostgreSQL 18 sem porta publicada), Cloudflare na frente e
+  IP real por `CF-Connecting-IP`; CSP e demais cabeçalhos no `web/Caddyfile` (algo novo vindo de fora
+  precisa entrar na CSP). A tag `v*` publica as imagens no GHCR (`publicar-imagens.yml`) e tem que bater
+  com o `pom.xml` e o `package.json`. Backup diário com `age` e `rclone` no R2 (`docker/backup/`), com
+  restauração testada. E-mails pela Brevo (`email/`), links de uso único com SHA-256 (`token_de_email`,
+  V13), confirmação de e-mail e "esqueci a senha" (`auth/`), Turnstile (`robos/`, `web/src/robos/`),
+  `/privacidade` e `/termos`. Sem `BREVO_API_KEY` e as duas chaves do Turnstile, a API não sobe. Revisão
+  na #368: IPv6 contado por /64, contas não confirmadas apagadas em 7 dias e links de senha invalidados
+  ao trocar a senha. **Mudou dado guardado ou quem recebe dados? A política de privacidade muda junto**
+  (`web/src/paginas/PoliticaDePrivacidadePagina.tsx` e a data em `web/src/documentos/contato.ts`).
 - **Pendências registradas:** override do `glob` (14.0.9 desde a #341) no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)
-  registrados na #163, a revisar quando sair a correção. Testar o app com pessoas: depois da Produção.
+  registrados na #163, a revisar quando sair a correção.
   "Comunidade e sugestões" na Conta fica de fora até existir o canal (Discord).
