@@ -26,7 +26,21 @@ computador.
 
 Na pasta onde está o `compose.prod.yaml`:
 
-1. Instale as ferramentas: `sudo apt install -y age rclone`.
+1. Instale o `age` e o `rclone` oficiais. **Não use os do Ubuntu 24.04** (`apt install age rclone`): são
+   antigos, o `age` não aceita a chave criada na seção 1 (precisa da 1.3 ou mais nova), e o `rclone`
+   registra erros ao enviar para o R2.
+
+   ```bash
+   cd /tmp
+   curl -fsSLO https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+   tar xzf age-v1.4.0-linux-amd64.tar.gz
+   sudo install -m 755 age/age age/age-keygen /usr/local/bin/
+   curl -fsSLO https://downloads.rclone.org/rclone-current-linux-amd64.deb
+   sudo apt install -y ./rclone-current-linux-amd64.deb
+   ```
+
+   As atualizações automáticas do sistema não alcançam essas duas: confira se há versão nova quando fizer
+   o teste do mês (seção 3). Depois, volte para a pasta do `compose.prod.yaml`.
 2. Baixe o script e o modelo da configuração, trocando `v1.0.0` pela versão no ar:
 
    ```bash
@@ -44,9 +58,11 @@ Na pasta onde está o `compose.prod.yaml`:
 4. Preencha o `docker/backup/backup.conf` com `nano`.
 5. Rode uma vez: `docker/backup/fazer-backup.sh`. Tem que terminar em `Backup pronto`. Confira o arquivo no
    armazenamento com `rclone ls r2:nome-do-bucket`.
-6. Agende para todo dia às 3h com `crontab -e`, trocando `/pasta` pelo caminho completo:
+6. Agende para todo dia às 3h com `crontab -e`, trocando `/pasta` pelo caminho completo. Sem a linha do
+   `PATH`, o agendamento não encontra o `age`, que fica em `/usr/local/bin`:
 
    ```
+   PATH=/usr/local/bin:/usr/bin:/bin
    0 3 * * * /pasta/docker/backup/fazer-backup.sh >> /pasta/docker/backup/backup.log 2>&1
    ```
 
