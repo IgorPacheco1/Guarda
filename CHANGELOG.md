@@ -4,9 +4,17 @@ Todas as mudanças relevantes deste projeto são documentadas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
-Enquanto a versão for `0.x`, a API pode mudar sem aviso.
+Até a `0.12.0`, a API podia mudar sem aviso. A partir da `1.0.0`, o que deixar de ser compatível muda o
+primeiro número da versão.
 
 ## [Não lançado]
+
+## [1.0.0] - 2026-12-27
+
+Produção (M11): o Guardá está no ar em [guaraapp.com.br](https://guaraapp.com.br). O servidor fica no
+Brasil, com HTTPS, proteção contra robôs e backup diário criptografado. A conta nova só entra depois de
+confirmar o e-mail, quem esqueceu a senha cria outra por um link, e o app ganhou a política de privacidade
+e os termos de uso.
 
 ### Adicionado
 - Política de privacidade e termos de uso (#367), em linguagem simples: quais dados o Guardá guarda, para
@@ -54,6 +62,11 @@ Enquanto a versão for `0.x`, a API pode mudar sem aviso.
   versão fixada, ajustes da JVM para um container de 1 GB sempre ligado, porta fixa 8080, healthcheck
   pelo `/actuator/health` e etiquetas que ligam a imagem ao repositório. O Dependabot passa a
   acompanhar as imagens base.
+
+### Corrigido
+- Guia de backup (#368): o `age` e o `rclone` do Ubuntu 24.04 são antigos demais. O `age` não aceita o tipo
+  de chave que a versão atual cria por padrão, e o `rclone` registrava erros ao enviar para o R2. O guia
+  agora instala as versões oficiais, e o agendamento usa o `age` novo.
 
 ### Segurança
 - Revisão do M11 (#368): no IPv6, os limites contam a rede inteira da conexão, e não cada endereço; trocar
@@ -721,7 +734,9 @@ negócio: a aplicação sobe, conecta no PostgreSQL, aplica o schema e expõe o 
 ### Removido
 - Arquivos de IDE (`.idea/`) e banco de dados local (`data/*.db`) removidos do versionamento.
 
-[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v0.11.0...HEAD
+[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.12.0...v1.0.0
+[0.12.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.8.0...v0.9.0
