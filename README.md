@@ -8,9 +8,9 @@
 
 Controle financeiro pessoal no celular ou no computador, sem planilha e sem complicação.
 
-<a href="https://igorpacheco1.github.io/Guarda/"><img src="https://img.shields.io/badge/Experimentar_a_demonstra%C3%A7%C3%A3o-B4501F?style=for-the-badge" alt="Experimentar a demonstração"></a>
+<a href="https://guaraapp.com.br"><img src="https://img.shields.io/badge/Abrir_o_Guard%C3%A1-B4501F?style=for-the-badge" alt="Abrir o Guardá"></a>
 
-<sub>Abre no navegador, com dados de exemplo. Nada é salvo e não precisa criar conta.</sub>
+<sub>Grátis, no navegador ou instalado como app. Só quer ver como é? A <a href="https://igorpacheco1.github.io/Guarda/">demonstração</a> tem dados de exemplo e não pede conta.</sub>
 
 [![CI](https://github.com/IgorPacheco1/Guarda/actions/workflows/ci.yml/badge.svg)](https://github.com/IgorPacheco1/Guarda/actions/workflows/ci.yml)
 [![Licença: PolyForm Noncommercial](https://img.shields.io/badge/licen%C3%A7a-PolyForm_Noncommercial_1.0.0-orange.svg)](LICENSE)
@@ -105,8 +105,12 @@ O app está em evolução constante.
   não foram enviados e, para ver sem internet, uma cópia dos últimos 12 meses criptografada com uma
   chave que não sai do aparelho. Sair da conta apaga tudo isso, e em Conta › Dados neste aparelho dá
   para desligar a cópia ou apagá-la.
-- O app ainda não está publicado na internet; para conhecer, use a
-  [demonstração](https://igorpacheco1.github.io/Guarda/).
+- A conta só entra depois de confirmar o e-mail, e uma proteção contra robôs guarda o cadastro e o
+  "esqueci a senha".
+- O servidor fica no Brasil, só atende em HTTPS, e o backup diário sai dele já criptografado, com uma
+  chave que não fica lá.
+- Está tudo na [política de privacidade](https://guaraapp.com.br/privacidade) e nos
+  [termos de uso](https://guaraapp.com.br/termos).
 
 Achou uma falha de segurança? Veja como avisar em [SECURITY.md](SECURITY.md).
 
@@ -156,7 +160,7 @@ flowchart LR
 - **API documentada:** OpenAPI, erros em ProblemDetail (RFC 9457) com mensagens em português, e os
   tipos do app gerados a partir dela ([ADR-0028](docs/adr/0028-tipos-do-app-conferidos-no-ci.md)).
 - **Processo:** GitHub Flow, Conventional Commits, CI obrigatório na `main`, [CHANGELOG](CHANGELOG.md)
-  e mais de 30 [ADRs](docs/adr) explicando o porquê de cada decisão.
+  e mais de 40 [ADRs](docs/adr) explicando o porquê de cada decisão.
 
 Mais em [`docs/architecture/overview.md`](docs/architecture/overview.md) e no
 [design system](docs/design-system.md).

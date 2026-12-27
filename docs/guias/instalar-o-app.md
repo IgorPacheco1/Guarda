@@ -3,6 +3,10 @@
 Este guia mostra como instalar o Guardá na tela inicial, como um app comum. Depois de
 instalado, ele abre sem a barra do navegador e com o ícone próprio.
 
+**Para usar o Guardá no dia a dia**, abra [guaraapp.com.br](https://guaraapp.com.br), entre, vá em
+**Conta** e toque em **Instalar o app**. O resto deste guia é para quem desenvolve e quer instalar a
+versão do próprio computador.
+
 > A instalação só funciona com a **versão de build** do app (`npm run build`), não com o
 > `npm run dev`. É nela que existe o "motor" que permite instalar (o service worker).
 
@@ -14,7 +18,7 @@ instalado, ele abre sem a barra do navegador e com o ícone próprio.
   ligada**: **Ajustes** → **Geral** → **Sobre** → **Ajustes de Confiança de Certificados** →
   chave do **mkcert** ligada.
 - Mesmos cuidados do outro guia: **só em casa, só com dados de teste**, porque o ambiente ainda é
-  de desenvolvimento (a produção é o M7).
+  de desenvolvimento.
 
 ---
 

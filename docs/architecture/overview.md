@@ -1,7 +1,7 @@
 # Visão de arquitetura
 
-> Este documento acompanha o que está implementado (v0.7.0). A Produção (hospedagem na internet)
-> é o M7, ainda a planejar: o proxy de produção descrito abaixo ainda não existe.
+> Este documento acompanha o que está implementado (v1.0.0), no ar em
+> [guaraapp.com.br](https://guaraapp.com.br).
 
 ## Visão geral
 
@@ -23,7 +23,9 @@ flowchart LR
     F[Flyway<br/>migrations] -.->|versiona o schema| DB
 ```
 
-Em produção o proxy entrega o PWA em `/` e a API em `/api` (mesmo domínio). Em desenvolvimento,
+Em produção o proxy é o Caddy, atrás do Cloudflare: entrega o PWA em `/` e a API em `/api`, no mesmo
+domínio. Ele, a API e o banco rodam com Docker Compose num servidor só
+([ADR-0042](../adr/0042-hospedagem-em-vps.md)). Em desenvolvimento,
 o servidor do Vite faz proxy de `/api` para o backend local.
 
 ## Estrutura do repositório
@@ -58,6 +60,12 @@ guarda/
 ├── estatisticas/  números do perfil
 ├── categoria/     controller, service, repository, entidade, DTOs
 ├── transacao/     controller, service, repository, entidade, DTOs (inclui saldo e resumos)
+├── conta/         contas a pagar e a receber, vencimentos, pagamentos e arquivo do calendário
+├── exportacao/    todos os dados da pessoa em CSV
+├── relatorio/     PDF do mês
+├── importacao/    leitura e confirmação de extratos (OFX e CSV)
+├── offline/       cópia dos últimos 12 meses para usar sem internet
+├── robos/         proteção contra robôs (Cloudflare Turnstile)
 ├── email/         envio de e-mails: Brevo na produção, só no log no desenvolvimento
 ├── limites/       limites em memória: requisições e contas novas por IP, e-mails por endereço
 ├── config/        configurações transversais (segurança, senhas, OpenAPI, relógio, cabeçalhos)
