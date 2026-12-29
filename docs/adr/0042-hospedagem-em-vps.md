@@ -102,3 +102,8 @@ decisões e os arquivos sem segredos.
   - Os limites em memória (ADR-0035) continuam valendo por servidor; com mais de um, revisar.
   - O Cloudflare passa a ver o tráfego (é quem termina o HTTPS na borda): entra na política de
     privacidade como operador, junto com a Brevo e o R2.
+
+## Notas
+
+- **2026-12-29 (#395):** o bot do Telegram saiu dos planos, e o M12 passou a ser o cartão e a visão geral. A decisão da
+  VPS não muda: os outros motivos continuam valendo.

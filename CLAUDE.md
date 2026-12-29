@@ -14,9 +14,11 @@ v1.0.0, em <https://guaraapp.com.br>, com dados de pessoas de verdade.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** M11 (Produção) concluído (v1.0.0). Próximo: testar o app com 3 a 5 pessoas e combinar com
-o autor o que vem no M12 (Telegram, v1.1.0); não planejar nem implementar sem ele. Publicar uma versão
-não atualiza o servidor: isso é manual, com backup antes (`docs/guias/lancar-e-atualizar.md`). Os ADRs
+**Foco atual:** M12 (Cartão e visão geral, v1.1.0), planejado na #395 (ADR-0045), issues #396 a #413, na
+ordem do `docs/roadmap.md`. **A compra é o gasto; pagar a fatura nunca cria lançamento.** O app não pede
+nem guarda número, validade ou código de cartão. O Telegram saiu dos planos. O servidor só é atualizado na
+v1.1.0, com tudo junto; correção urgente ou de segurança sai antes, numa v1.0.x. Publicar uma versão não
+atualiza o servidor: isso é manual, com backup antes (`docs/guias/lancar-e-atualizar.md`). Os ADRs
 antigos chamam a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. **Nada de dados de
 operação do servidor no repositório** (provedor da VPS, endereços, acessos, regras de firewall,
 chaves): o repositório é público; só decisões e arquivos sem segredos.
@@ -241,6 +243,8 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   na #368: IPv6 contado por /64, contas não confirmadas apagadas em 7 dias e links de senha invalidados
   ao trocar a senha. **Mudou dado guardado ou quem recebe dados? A política de privacidade muda junto**
   (`web/src/paginas/PoliticaDePrivacidadePagina.tsx` e a data em `web/src/documentos/contato.ts`).
+- **M12 (Cartão e visão geral, v1.1.0) em andamento:** planejado na #395 (ADR-0045 e nota no ADR-0039). Escopo e
+  decisões em `docs/roadmap.md`.
 - **Pendências registradas:** override do `glob` (14.0.9 desde a #341) no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)

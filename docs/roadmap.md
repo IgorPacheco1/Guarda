@@ -553,6 +553,57 @@ para confirmar a conta e recuperar a senha, e a política de privacidade. Planej
 - Deploy automático a cada merge.
 - Testar o app com 3 a 5 pessoas: logo depois da v1.0.0 no ar.
 
+## M12: Cartão e visão geral (v1.1.0, em andamento)
+
+**Objetivo:** resolver o que fez falta nos primeiros dias de uso de verdade: controlar o cartão de crédito e ver
+todos os meses de uma vez. Planejamento na #395. O Telegram, que era o M12, saiu dos planos.
+
+### Decisões do planejamento
+
+- **Uma atualização só:** tudo entra na `main` issue por issue, e o servidor é atualizado na v1.1.0. Correção
+  urgente ou de segurança sai antes, numa v1.0.x.
+- **A compra é o gasto; pagar a fatura não é** (ADR-0045). Pagar só marca, sem criar lançamento.
+- **Parcelas como lançamentos** (ADR-0045): cada uma conta no seu mês, e o saldo, a Busca, o PDF e a exportação não
+  mudam de conta.
+- **Nada do cartão em si:** o app nunca pede número, validade ou código. Só apelido, cor, fechamento, vencimento e,
+  se a pessoa quiser, o limite.
+- **Lançar continua rápido:** "Como você pagou?" só aparece para quem tem cartão cadastrado.
+- **Navegação com 4 itens:** Cartões e Visão geral abrem pelo Mês.
+- **Visão geral** até o mês atual, para as parcelas futuras não entrarem na soma.
+- **Conta de todo mês com fim** opcional (nota no ADR-0039).
+- **Extratos:** o CSV reconhecido sozinho continua sendo o do Nubank. Para os outros bancos, OFX, com um tutorial
+  conferido na ajuda oficial de cada um.
+
+### Escopo, na ordem
+
+| # | Issue | O que entrega |
+|---|---|---|
+| 1 | Detalhar o M12 (#395) | Este planejamento e o ADR-0045 |
+| 2 | Versão 1.1.0-snapshot (#396) | Abre a próxima versão no backend e no app |
+| 3 | Gráfico com toque (#397) | O dia e o valor de cada barra, a média e o link para os lançamentos |
+| 4 | Soma por mês (#398) | `GET /api/v1/resumo/mensal` |
+| 5 | Visão geral (#399) | 6 meses, o ano ou tudo: totais, mês a mês e categorias |
+| 6 | Conta com fim (#400) | "Todo mês" por um número de meses |
+| 7 | Tutorial do extrato (#401) | Como baixar o OFX em cada banco |
+| 8 | Tabelas do cartão (#402) | Cartões, compras e faturas pagas, com RLS |
+| 9 | Cadastrar cartões (#403) | API para criar, editar, arquivar e excluir |
+| 10 | Compras no cartão (#404) | À vista, parceladas e estorno |
+| 11 | Faturas (#405) | Total, situação, limite usado e marcar como paga |
+| 12 | Telas Cartões e Novo cartão (#406) | Lista e cadastro no app |
+| 13 | Lançar no cartão (#407) | "Como você pagou?" e parcelas |
+| 14 | Tela da fatura (#408) | Compras de cada fatura e marcar como paga |
+| 15 | Faturas no Mês (#409) | Bloco de cartões, próximas contas e calendário |
+| 16 | Importar a fatura (#410) | A fatura entra num cartão, sem contar duas vezes |
+| 17 | Cartão sem internet (#411) | Lançar pela fila e ver pela cópia |
+| 18 | Exportação e privacidade (#412) | Cartão na exportação, no PDF e na política |
+| 19 | Revisão e v1.1.0 (#413) | Revisão de segurança, ensaio das migrations e release |
+
+### Fora do M12
+
+- Juros, pagamento parcial e parcelamento da fatura.
+- Ligação com o banco ou com a operadora do cartão.
+- CSV de outros bancos reconhecido sozinho.
+
 ## Depois do M7
 
 A hospedagem foi adiada por custo. O spike #224 mediu a imagem Docker do backend: com 0,1 de CPU (como no
@@ -565,9 +616,9 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | M9: Contas a pagar | v0.11.0 | Contas a pagar e a receber com repetição, calendário no app e no aparelho, atalhos no ícone do app |
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
 | M11: Produção | v1.0.0 | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
-| M12: Telegram | v1.1.0 | Lançar pelo Telegram (depende do servidor no ar) |
+| **M12: Cartão e visão geral** | **v1.1.0** | Cartão de crédito completo, todos os meses somados, gráfico com toque, contas com fim e tutorial do extrato |
 
-Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (o M9, o M10 e o M11 estão acima). Os limites aceitos que a
+Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (do M9 ao M12, estão acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.
 
 ## Ordem e dependências
@@ -575,7 +626,7 @@ Produção precisa tratar estão nos ADRs 0019 a 0027.
 ```mermaid
 flowchart LR
     M0 --> M1 --> M2 --> M3 --> M4 --> M5 --> M55["M5.5"] --> M6 --> M65["M6.5"] --> M7
-    M7 --> M8 --> M9 --> M10 --> M11["M11 Produção"] --> M12
+    M7 --> M8 --> M9 --> M10 --> M11["M11 Produção"] --> M12["M12 Cartão"]
 ```
 
 Os milestones são sequenciais de propósito: cada um depende do anterior estar sólido.

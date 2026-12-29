@@ -68,3 +68,11 @@ tudo de novo. São as primeiras tabelas novas com dados da pessoa depois do RLS 
   - Mudar o valor previsto de uma conta que se repete não muda os lançamentos já gerados (é o esperado,
     mas precisa estar claro na tela).
   - Sem internet, não dá para criar nem pagar contas até o M10.
+
+## Notas
+
+- **2026-12-29 (#395):** a conta de **todo mês** passa a aceitar um **fim opcional**, em número de meses (de 2 a 120),
+  a partir da #400. Continua diferente da parcelada: a parcelada divide uma compra ("parcela 3 de 10"), e a de todo
+  mês é um compromisso que acaba (12 meses de academia). Sem o fim, tudo funciona como antes.
+- **2026-12-29 (#395):** a fatura do cartão aparece junto com as próximas contas, mas **não é uma `conta`**: pagar
+  uma conta cria um lançamento, e pagar a fatura não pode criar (ADR-0045).
