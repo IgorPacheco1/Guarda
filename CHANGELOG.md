@@ -9,6 +9,10 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+### Corrigido
+- Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
+  letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
+
 ## [1.0.0] - 2026-12-27
 
 Produção (M11): o Guardá está no ar em [guaraapp.com.br](https://guaraapp.com.br). O servidor fica no

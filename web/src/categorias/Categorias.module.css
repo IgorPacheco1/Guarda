@@ -303,9 +303,23 @@
   background: var(--cor-fundo);
 }
 
+/*
+ * No quadro estreito, os botões de editar e excluir (88px) não deixavam espaço para o nome, que
+ * quebrava letra por letra. O link pede pelo menos 140px: sem isso ao lado dos botões, eles descem
+ * para a linha de baixo, à direita.
+ */
+.quadro {
+  flex-wrap: wrap;
+}
+
 .quadro .linkDaCategoria {
+  flex-basis: 140px;
   grid-template-columns: auto minmax(0, 1fr);
   padding: var(--espaco-2);
+}
+
+.quadro .acoes {
+  margin-left: auto;
 }
 
 .quadro .nome {
