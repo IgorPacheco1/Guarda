@@ -12,6 +12,7 @@ import {
   respostasPadrao,
   resumo,
   resumoDiario,
+  resumoMensal,
   SALARIO,
   transacao,
   USUARIO,
@@ -123,6 +124,44 @@ describe('acessibilidade das telas (#154)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('Visão geral, com mais de um ano e a tabela aberta (#399)', async () => {
+    const meses = Array.from(
+      { length: 14 },
+      (_, i): [string, number, number] => [
+        `${i < 12 ? 2025 : 2026}-${String((i % 12) + 1).padStart(2, '0')}`,
+        3000,
+        1000 + i,
+      ],
+    )
+    servidor.use(
+      http.get(`${API}/resumo/mensal`, () =>
+        HttpResponse.json(resumoMensal(meses)),
+      ),
+      http.get(`${API}/resumo`, () =>
+        HttpResponse.json(
+          resumo({
+            despesas: [
+              {
+                id: MERCADO.id,
+                nome: MERCADO.nome,
+                icone: MERCADO.icone,
+                cor: MERCADO.cor,
+                total: 52.9,
+                quantidade: 1,
+                percentual: 100,
+              },
+            ],
+          }),
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/visao-geral?p=tudo')
+    await screen.findByRole('link', { name: /Mercado/ })
+    await usuario.click(screen.getByText('Ver os valores de cada mês'))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
   it('Mês vazio (#196)', async () => {

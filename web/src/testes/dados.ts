@@ -6,10 +6,12 @@ import type {
   Resumo,
   ResumoDaCategoria,
   ResumoDiario,
+  ResumoMensal,
   Transacao,
   Usuario,
   Vencimento,
 } from '../api/tipos.ts'
+import { periodoDoMes } from '../formatacao/datas.ts'
 import { API } from './servidor.ts'
 
 /**
@@ -157,6 +159,31 @@ export function resumoDiario(
   }
   const total = Object.values(gastos).reduce((soma, valor) => soma + valor, 0)
   return { de, ate, total: Math.round(total * 100) / 100, dias }
+}
+
+/**
+ * Totais de cada mês (#398), como a API devolve. Cada mês vem como [mês, receitas, despesas]; os
+ * totais do período são a soma deles.
+ */
+export function resumoMensal(
+  linhas: [mes: string, receitas: number, despesas: number][],
+): ResumoMensal {
+  const meses = linhas.map(([mes, receitas, despesas]) => ({
+    mes,
+    receitas,
+    despesas,
+    saldo: receitas - despesas,
+  }))
+  const receitas = meses.reduce((soma, m) => soma + m.receitas, 0)
+  const despesas = meses.reduce((soma, m) => soma + m.despesas, 0)
+  return {
+    de: `${linhas[0][0]}-01`,
+    ate: periodoDoMes(linhas[linhas.length - 1][0]).ate,
+    receitas,
+    despesas,
+    saldo: receitas - despesas,
+    meses,
+  }
 }
 
 /**
