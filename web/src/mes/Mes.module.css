@@ -573,6 +573,66 @@
   line-height: 1.4;
 }
 
+/* O valor da linha tracejada (#397): a amostra da linha e o texto. */
+.mediaDoGrafico {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  margin: 0;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+/* O dia escolhido no gráfico. A altura é a mesma com e sem o link, para o gráfico não pular
+   embaixo do dedo enquanto a pessoa arrasta. */
+.diaEscolhido {
+  padding: var(--espaco-3) var(--espaco-3) var(--espaco-1);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.linhaDoDia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--espaco-2);
+  min-height: var(--altura-toque);
+}
+
+.nomeDoDia {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+}
+
+.valorDoDia {
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.linkDoDia {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--altura-toque);
+  color: var(--cor-destaque);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+}
+
+/*
+ * A área que escolhe o dia: as barras e os números de baixo. `pan-y` deixa a página rolar quando o
+ * dedo vai para cima ou para baixo, e entrega ao gráfico só o arrastar de lado.
+ */
+.areaDoGrafico {
+  border-radius: var(--raio-pequeno);
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+
 /* O desenho estica na largura da coluna; a altura é fixa. */
 .grafico {
   display: block;
@@ -584,9 +644,14 @@
   fill: var(--cor-destaque);
 }
 
-/* Hoje: a cor do texto, a mais forte da tela, e o nome na legenda e na tabela. */
-.barraDeHoje {
+/* O dia escolhido: a cor do texto, a mais forte da tela, e a coluna inteira marcada, para aparecer
+   também num dia sem gasto. */
+.barraEscolhida {
   fill: var(--cor-texto);
+}
+
+.colunaEscolhida {
+  fill: var(--cor-borda);
 }
 
 .linhaDeBase {
@@ -602,34 +667,20 @@
 
 .eixoDosDias {
   display: flex;
-  justify-content: space-between;
-  margin-top: calc(-1 * var(--espaco-2));
+  min-height: 28px;
+  padding-top: var(--espaco-1);
   color: var(--cor-texto-secundario);
   font-size: var(--texto-legenda);
   font-variant-numeric: tabular-nums;
 }
 
-.legendaDoGrafico {
+/* Um espaço por dia, da largura da barra: o número fica centralizado embaixo dela e pode passar
+   para os lados, porque os vizinhos estão vazios. */
+.eixoDosDias span {
   display: flex;
-  gap: var(--espaco-4);
-  margin: 0;
-  padding: 0;
-  color: var(--cor-texto-secundario);
-  font-size: var(--texto-legenda);
-  list-style: none;
-}
-
-.legendaDoGrafico li {
-  display: flex;
-  align-items: center;
-  gap: var(--espaco-1);
-}
-
-.amostraDeHoje {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--cor-texto);
+  flex: 1 1 0;
+  justify-content: center;
+  width: 0;
 }
 
 .amostraDaMedia {

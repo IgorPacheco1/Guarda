@@ -1,4 +1,10 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -773,10 +779,13 @@ describe('tela do mês', () => {
 
       const secao = await screen.findByRole('region', { name: 'Gasto por dia' })
       expect(
-        await within(secao).findByText(/Média de R\$ 30,00 por dia\./),
-      ).toHaveTextContent(
-        'Média de R$ 30,00 por dia. O dia com mais gasto foi 02/11, com R$ 100,00.',
-      )
+        await within(secao).findByText('Média de R$ 30,00 por dia'),
+      ).toBeInTheDocument()
+      expect(
+        within(secao).getByText(
+          'O dia com mais gasto foi 02/11, com R$ 100,00.',
+        ),
+      ).toBeInTheDocument()
       expect(semRepetidos(periodos)).toEqual(['2026-11-01..2026-11-30'])
 
       await usuario.click(within(secao).getByText('Ver dia a dia'))
@@ -787,9 +796,91 @@ describe('tela do mês', () => {
       expect(
         within(tabela).getByRole('rowheader', { name: '05/11 (hoje)' }),
       ).toBeInTheDocument()
+    })
+
+    it('abre em hoje, com o valor e o link para as despesas do dia (#397)', async () => {
+      combinarMes({ transacoes: [transacao({ id: 'a' })] })
+      gastos({ '2026-11-02': 100, '2026-11-05': 50 })
+      renderizarApp('/mes')
+
+      const secao = await screen.findByRole('region', { name: 'Gasto por dia' })
+      expect(await within(secao).findByRole('slider')).toHaveAttribute(
+        'aria-valuetext',
+        'Hoje, 05/11: R$\u00a050,00',
+      )
+      expect(within(secao).getByText('Hoje, 05/11')).toBeInTheDocument()
       expect(
-        within(secao).getByText('Hoje', { selector: 'li' }),
-      ).toBeInTheDocument()
+        within(secao).getByRole('link', {
+          name: 'Ver lançamentos de 05/11/2026',
+        }),
+      ).toHaveAttribute(
+        'href',
+        '/buscar?tipo=DESPESA&de=2026-11-05&ate=2026-11-05',
+      )
+    })
+
+    it('tocar numa barra escolhe o dia dela (#397)', async () => {
+      combinarMes({ transacoes: [transacao({ id: 'a' })] })
+      gastos({ '2026-11-02': 100, '2026-11-05': 50 })
+      renderizarApp('/mes')
+      const grafico = await screen.findByRole('slider')
+      // 30 dias em 300px: 10px por dia. O jsdom não calcula o layout.
+      vi.spyOn(grafico, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(100, 0, 300, 120),
+      )
+
+      fireEvent.click(grafico, { clientX: 115 })
+      expect(grafico).toHaveAttribute(
+        'aria-valuetext',
+        'Segunda, 2 de novembro: R$\u00a0100,00',
+      )
+
+      // Um dia sem gasto também pode ser escolhido, e não tem lançamentos para abrir.
+      fireEvent.click(grafico, { clientX: 125 })
+      expect(screen.getByText('Sem gastos')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Ver lançamentos/ })).toBeNull()
+    })
+
+    it('arrastar de lado troca o dia; arrastar para rolar a página, não (#397)', async () => {
+      combinarMes({ transacoes: [transacao({ id: 'a' })] })
+      gastos({ '2026-11-02': 100, '2026-11-05': 50 })
+      renderizarApp('/mes')
+      const grafico = await screen.findByRole('slider')
+      vi.spyOn(grafico, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 300, 120),
+      )
+
+      fireEvent.pointerMove(grafico, { clientX: 15, clientY: 50 })
+      expect(grafico).toHaveAttribute('aria-valuenow', '5') // só passando o mouse
+
+      fireEvent.pointerDown(grafico, { clientX: 200, clientY: 50 })
+      fireEvent.pointerMove(grafico, { clientX: 205, clientY: 90 })
+      expect(grafico).toHaveAttribute('aria-valuenow', '5')
+
+      fireEvent.pointerMove(grafico, { clientX: 15, clientY: 55 })
+      expect(grafico).toHaveAttribute('aria-valuenow', '2')
+
+      fireEvent.pointerUp(grafico)
+      fireEvent.pointerMove(grafico, { clientX: 250, clientY: 55 })
+      expect(grafico).toHaveAttribute('aria-valuenow', '2')
+    })
+
+    it('pelo teclado, as setas trocam o dia (#397)', async () => {
+      combinarMes({ transacoes: [transacao({ id: 'a' })] })
+      gastos({ '2026-11-02': 100, '2026-11-05': 50 })
+      const { usuario } = renderizarApp('/mes')
+      const grafico = await screen.findByRole('slider')
+
+      grafico.focus()
+      await usuario.keyboard('{ArrowLeft}')
+      expect(grafico).toHaveAttribute(
+        'aria-valuetext',
+        'Ontem, 04/11: sem gastos',
+      )
+      await usuario.keyboard('{Home}')
+      expect(grafico).toHaveAttribute('aria-valuenow', '1')
+      await usuario.keyboard('{End}')
+      expect(grafico).toHaveAttribute('aria-valuenow', '30')
     })
 
     it('num mês passado, a média divide pelo mês inteiro e não há "hoje"', async () => {
@@ -799,9 +890,13 @@ describe('tela do mês', () => {
 
       const secao = await screen.findByRole('region', { name: 'Gasto por dia' })
       expect(
-        await within(secao).findByText(/Média de R\$ 10,00 por dia\./),
+        await within(secao).findByText('Média de R$ 10,00 por dia'),
       ).toBeInTheDocument()
-      expect(within(secao).queryByText('Hoje', { selector: 'li' })).toBeNull()
+      // Sem hoje no mês, o gráfico abre no dia de maior gasto (#397).
+      expect(within(secao).getByRole('slider')).toHaveAttribute(
+        'aria-valuetext',
+        'Sábado, 10 de outubro: R$\u00a0310,00',
+      )
     })
 
     it('num mês futuro com gasto marcado, mostra o dia de maior gasto, sem média', async () => {
@@ -843,6 +938,14 @@ describe('tela do mês', () => {
       expect(
         within(secao).getAllByText('valor escondido').length,
       ).toBeGreaterThan(2)
+      // O texto lido pelo leitor de tela também esconde (#397).
+      const grafico = within(secao).getByRole('slider')
+      fireEvent.keyDown(grafico, { key: 'Home' })
+      fireEvent.keyDown(grafico, { key: 'ArrowRight' })
+      expect(grafico).toHaveAttribute(
+        'aria-valuetext',
+        'Segunda, 2 de novembro: valor escondido',
+      )
     })
 
     it('se só o gasto por dia falha, o resto continua e ele deixa tentar de novo', async () => {

@@ -9,6 +9,11 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+### Alterado
+- Gasto por dia (#397): tocar numa barra ou arrastar o dedo mostra o dia e o valor, com um link para as
+  despesas dele. Pelo teclado, as setas trocam o dia. O valor da média fica junto da linha tracejada, e o
+  eixo mostra mais dias.
+
 ### Corrigido
 - Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
   letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
