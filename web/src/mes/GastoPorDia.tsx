@@ -1,10 +1,4 @@
-import {
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-} from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import type { GastoDoDia } from '../api/tipos.ts'
 import {
@@ -14,14 +8,9 @@ import {
   type Mes,
 } from '../formatacao/datas.ts'
 import { formatarMoeda } from '../formatacao/moeda.ts'
-import {
-  diaDeMaiorGasto,
-  diaNaPosicao,
-  diaNoEixo,
-  diaPelaTecla,
-  mediaDiaria,
-} from './gastoPorDia.ts'
+import { diaDeMaiorGasto, diaNoEixo, mediaDiaria } from './gastoPorDia.ts'
 import styles from './Mes.module.css'
+import { useEscolhaNoGrafico } from './useEscolhaNoGrafico.ts'
 import type { GastoPorDiaDoMes } from './useGastoPorDia.ts'
 import { Valor } from './Valor.tsx'
 import { useValoresVisiveis } from './valoresVisiveis.ts'
@@ -196,11 +185,8 @@ function nomeDoDia(data: string): string {
 }
 
 /**
- * As barras e a escolha do dia (#397). Para o teclado e o leitor de tela, é um controle deslizante
- * (`slider`) que anda de dia em dia e lê o dia e o valor.
- *
- * No toque, quem escolhe é o clique (soltar o dedo) ou arrastar de lado. Encostar para rolar a
- * página não muda o dia: o `touch-action: pan-y` do estilo deixa a rolagem com o navegador.
+ * As barras e a escolha do dia (#397), com o dedo, o mouse ou o teclado (useEscolhaNoGrafico). O
+ * leitor de tela lê o dia e o valor.
  */
 function Barras({
   dias,
@@ -216,7 +202,12 @@ function Barras({
   aoEscolher: (posicao: number) => void
 }) {
   const { visiveis } = useValoresVisiveis()
-  const inicio = useRef<{ x: number; y: number } | null>(null)
+  const escolha = useEscolhaNoGrafico({
+    posicao,
+    quantidade: dias.length,
+    salto: 7,
+    aoEscolher,
+  })
   const escala = ALTURA_MAXIMA_DA_BARRA / maior
   const largura = dias.length * LARGURA_DO_DIA
   const alturaDaMedia = media === null ? null : ALTURA - media * escala
@@ -228,48 +219,12 @@ function Barras({
         ? formatarMoeda(dia.total)
         : 'valor escondido'
 
-  function escolherEm(evento: MouseEvent<HTMLDivElement>) {
-    const area = evento.currentTarget.getBoundingClientRect()
-    aoEscolher(diaNaPosicao(evento.clientX, area, dias.length))
-  }
-
-  function aoMover(evento: PointerEvent<HTMLDivElement>) {
-    if (!inicio.current) return
-    const deLado = Math.abs(evento.clientX - inicio.current.x)
-    const paraBaixo = Math.abs(evento.clientY - inicio.current.y)
-    if (deLado > paraBaixo) escolherEm(evento)
-  }
-
-  function aoTeclar(evento: KeyboardEvent<HTMLDivElement>) {
-    const nova = diaPelaTecla(evento.key, posicao, dias.length)
-    if (nova === null) return
-    evento.preventDefault() // senão a página rola junto
-    aoEscolher(nova)
-  }
-
-  const soltar = () => {
-    inicio.current = null
-  }
-
   return (
     <div
+      {...escolha}
       className={styles.areaDoGrafico}
-      role="slider"
-      tabIndex={0}
       aria-label="Dia do gráfico"
-      aria-valuemin={1}
-      aria-valuemax={dias.length}
-      aria-valuenow={posicao + 1}
       aria-valuetext={`${nomeDoDia(dia.data)}: ${valorLido}`}
-      onClick={escolherEm}
-      onKeyDown={aoTeclar}
-      onPointerDown={(evento) => {
-        inicio.current = { x: evento.clientX, y: evento.clientY }
-      }}
-      onPointerMove={aoMover}
-      onPointerUp={soltar}
-      onPointerCancel={soltar}
-      onPointerLeave={soltar}
     >
       <svg
         className={styles.grafico}
