@@ -10,6 +10,8 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Importar extrato (#401): "Como baixar o extrato do seu banco", com o passo a passo do Nubank, do Inter e do Itaú
+  tirado da ajuda oficial de cada um, com o link e a data em que foi conferido. Para os outros, os passos gerais.
 - Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
   começo, a média por mês, o mês mais caro, o gráfico mês a mês e os gastos por categoria. Sem internet, soma os
   meses guardados no aparelho e avisa quais são.
