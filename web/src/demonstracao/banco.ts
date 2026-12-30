@@ -1,5 +1,9 @@
 import type { Categoria, Conta, Transacao, Usuario } from '../api/tipos.ts'
-import { somarDias, somarMeses, ultimaParcela } from '../contas/vencimentos.ts'
+import {
+  somarDias,
+  somarMeses,
+  ultimoVencimento,
+} from '../contas/vencimentos.ts'
 import { paraTextoDaApi } from '../formatacao/datas.ts'
 
 /**
@@ -192,8 +196,11 @@ function contasDeExemplo(hoje: string, porNome: Map<string, Categoria>) {
       primeiroVencimento,
       repeticao,
       parcelas,
+      meses: null,
       ultimoVencimento:
-        parcelas === null ? null : ultimaParcela(primeiroVencimento, parcelas),
+        parcelas === null
+          ? null
+          : ultimoVencimento(primeiroVencimento, parcelas),
       categoria: {
         id: categoria.id,
         nome: categoria.nome,

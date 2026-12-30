@@ -16,8 +16,10 @@ import type { BoletoLido } from '../contas/boleto.ts'
 import { CampoDoBoleto } from '../contas/CampoDoBoleto.tsx'
 import { mensagemDoErro } from '../contas/conexao.ts'
 import styles from '../contas/Contas.module.css'
+import { PorQuantoTempo } from '../contas/PorQuantoTempo.tsx'
 import {
   limitesDoVencimento,
+  mesesValidos,
   numeroDeParcelas,
   PARCELAS_MAXIMAS,
   PARCELAS_MINIMAS,
@@ -25,7 +27,7 @@ import {
   validarConta,
   type ErrosDaConta,
 } from '../contas/validacao.ts'
-import { ultimaParcela } from '../contas/vencimentos.ts'
+import { ultimoVencimento } from '../contas/vencimentos.ts'
 import { hoje as calcularHoje, formatarData } from '../formatacao/datas.ts'
 import { CampoValor } from '../lancamento/CampoValor.tsx'
 import editar from '../lancamento/Editar.module.css'
@@ -55,7 +57,7 @@ function digitosDoValor(valor: number): string {
  * Nova conta (`/contas/nova`) e editar uma conta (`/contas/:id`) (#305). Na nova, o código do
  * boleto pode preencher o valor e o vencimento (#306). Os campos: a pagar ou a receber,
  * descrição, valor, vencimento, categoria (só as do tipo) e repetição. Na parcelada, "em quantas
- * vezes" e a data da última parcela. Na edição, excluir com confirmação: os lançamentos que a
+ * vezes" e a data da última parcela; na de todo mês, "por quanto tempo" (#400). Na edição, excluir com confirmação: os lançamentos que a
  * conta já gerou ficam. Depois de salvar ou excluir, volta para as Contas com um aviso.
  */
 export function FormularioDeContaPagina() {
@@ -80,6 +82,7 @@ export function FormularioDeContaPagina() {
   const [vencimentoSalvo, setVencimentoSalvo] = useState<string>()
   const [repeticao, setRepeticao] = useState<Repeticao>('MENSAL')
   const [parcelas, setParcelas] = useState('')
+  const [meses, setMeses] = useState<string | null>(null)
 
   const [erros, setErros] = useState<ErrosDaConta>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -101,6 +104,7 @@ export function FormularioDeContaPagina() {
         setVencimentoSalvo(conta.primeiroVencimento)
         setRepeticao(conta.repeticao)
         setParcelas(conta.parcelas === null ? '' : String(conta.parcelas))
+        setMeses(conta.meses === null ? null : String(conta.meses))
         setCarga({ situacao: 'pronto' })
       })
       .catch((erro: unknown) => {
@@ -156,6 +160,7 @@ export function FormularioDeContaPagina() {
         primeiroVencimento,
         repeticao,
         parcelas,
+        meses,
       },
       hoje,
       vencimentoSalvo,
@@ -172,6 +177,10 @@ export function FormularioDeContaPagina() {
       parcelas:
         repeticao === 'PARCELADA'
           ? (numeroDeParcelas(parcelas) ?? undefined)
+          : undefined,
+      meses:
+        repeticao === 'MENSAL' && meses !== null
+          ? (mesesValidos(meses) ?? undefined)
           : undefined,
     }
     setEnviando(true)
@@ -212,6 +221,7 @@ export function FormularioDeContaPagina() {
         categoriaId: erro.erroDoCampo('categoriaId'),
         primeiroVencimento: erro.erroDoCampo('primeiroVencimento'),
         parcelas: erro.erroDoCampo('parcelas'),
+        meses: erro.erroDoCampo('meses'),
       })
       return
     }
@@ -231,7 +241,7 @@ export function FormularioDeContaPagina() {
     quantasVezes !== null &&
     quantasVezes >= PARCELAS_MINIMAS &&
     quantasVezes <= PARCELAS_MAXIMAS
-      ? ultimaParcela(primeiroVencimento, quantasVezes)
+      ? ultimoVencimento(primeiroVencimento, quantasVezes)
       : null
 
   return (
@@ -386,6 +396,22 @@ export function FormularioDeContaPagina() {
                 ))}
               </div>
             </fieldset>
+
+            {repeticao === 'MENSAL' && (
+              <PorQuantoTempo
+                meses={meses}
+                aoMudar={(novo) => {
+                  setMeses(novo)
+                  setErros((anteriores) => ({
+                    ...anteriores,
+                    meses: undefined,
+                  }))
+                }}
+                primeiroVencimento={primeiroVencimento}
+                centavos={Number(digitos)}
+                erro={erros.meses}
+              />
+            )}
 
             {repeticao === 'PARCELADA' && (
               <div className={lancamento.grupo}>

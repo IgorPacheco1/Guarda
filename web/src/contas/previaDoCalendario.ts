@@ -24,15 +24,19 @@ const formatoCurto = new Intl.DateTimeFormat('pt-BR', {
 })
 
 function repeticao(vencimento: Vencimento): string | null {
+  const { parcela, parcelas } = vencimento
+  if (parcela && parcelas) {
+    const faltam = parcelas - parcela + 1
+    if (faltam > 1) return `repete por ${faltam} meses`
+    return vencimento.repeticao === 'PARCELADA'
+      ? 'última parcela'
+      : 'último mês'
+  }
   switch (vencimento.repeticao) {
     case 'MENSAL':
       return 'repete todo mês'
     case 'ANUAL':
       return 'repete todo ano'
-    case 'PARCELADA': {
-      const faltam = (vencimento.parcelas ?? 0) - (vencimento.parcela ?? 0) + 1
-      return faltam === 1 ? 'última parcela' : `repete por ${faltam} meses`
-    }
     default:
       return null
   }
@@ -60,10 +64,9 @@ export function eventosDoCalendario(
   }
   return [...primeiros.values()].map((vencimento) => {
     const receita = vencimento.categoria.tipo === 'RECEITA'
-    const parcela =
-      vencimento.repeticao === 'PARCELADA'
-        ? `Parcela ${vencimento.parcela} de ${vencimento.parcelas}`
-        : null
+    const posicao = vencimento.parcelas
+      ? `${vencimento.repeticao === 'PARCELADA' ? 'Parcela' : 'Mês'} ${vencimento.parcela} de ${vencimento.parcelas}`
+      : null
     return {
       contaId: vencimento.contaId,
       receita,
@@ -79,7 +82,7 @@ export function eventosDoCalendario(
         .join(' · '),
       detalhes: [
         opcoes.detalhes && vencimento.categoria.nome,
-        opcoes.detalhes && parcela,
+        opcoes.detalhes && posicao,
         'aviso 1 dia antes, às 9h',
       ]
         .filter(Boolean)

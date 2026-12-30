@@ -39,9 +39,9 @@ export function somarDias(data: string, dias: number): string {
   )
 }
 
-/** O vencimento da última parcela: o primeiro mais `parcelas - 1` meses. */
-export function ultimaParcela(primeiro: string, parcelas: number): string {
-  return somarMeses(primeiro, parcelas - 1)
+/** O último vencimento de uma conta que tem um total: o primeiro mais `total - 1` meses. */
+export function ultimoVencimento(primeiro: string, total: number): string {
+  return somarMeses(primeiro, total - 1)
 }
 
 /** A regra de uma conta: o que basta para calcular os vencimentos. */
@@ -49,17 +49,28 @@ export type Regra = {
   primeiroVencimento: string
   repeticao: Repeticao
   parcelas: number | null
+  meses: number | null
+}
+
+/** Quantos vencimentos a conta tem ao todo; `null` nas que não têm um total (#400). */
+export function totalDeVencimentos({
+  repeticao,
+  parcelas,
+  meses,
+}: Omit<Regra, 'primeiroVencimento'>): number | null {
+  return repeticao === 'PARCELADA' ? parcelas : meses
 }
 
 /**
- * Os vencimentos da regra entre `de` e `ate` (as duas pontas incluídas), em ordem. `parcela` só
- * na parcelada. Usada pela demonstração, que responde como a API.
+ * Os vencimentos da regra entre `de` e `ate` (as duas pontas incluídas), em ordem. `parcela` é a
+ * posição, só na conta que tem fim. Usada pela demonstração, que responde como a API.
  */
 export function vencimentosDaRegra(
-  { primeiroVencimento, repeticao, parcelas }: Regra,
+  regra: Regra,
   de: string,
   ate: string,
 ): { data: string; parcela: number | null }[] {
+  const { primeiroVencimento, repeticao } = regra
   const vencimentos: { data: string; parcela: number | null }[] = []
   if (ate < de || ate < primeiroVencimento) return vencimentos
   if (repeticao === 'NAO_REPETE') {
@@ -69,27 +80,30 @@ export function vencimentosDaRegra(
     return vencimentos
   }
   const passo = repeticao === 'ANUAL' ? 12 : 1
-  const quantas = repeticao === 'PARCELADA' ? (parcelas ?? 0) : Infinity
-  for (let n = 0; n < quantas; n++) {
+  const total = totalDeVencimentos(regra)
+  for (let n = 0; total === null || n < total; n++) {
     const data = somarMeses(primeiroVencimento, n * passo)
     if (data > ate) break
     if (data >= de) {
       vencimentos.push({
         data,
-        parcela: repeticao === 'PARCELADA' ? n + 1 : null,
+        parcela: total === null ? null : n + 1,
       })
     }
   }
   return vencimentos
 }
 
-/** "Todo mês", "Todo ano", "Parcela 3 de 10"; `null` na conta que não repete. */
+/** "Todo mês", "Todo mês, 3 de 12" (com fim, #400), "Todo ano", "Parcela 3 de 10"; `null` na conta que não repete. */
 export function textoDaRepeticao(
   vencimento: Pick<Vencimento, 'repeticao' | 'parcela' | 'parcelas'>,
 ): string | null {
   switch (vencimento.repeticao) {
     case 'MENSAL':
-      return 'Todo mês'
+      // A cópia do aparelho de antes da #400 não tem o total: fica só "Todo mês".
+      return vencimento.parcelas
+        ? `Todo mês, ${vencimento.parcela} de ${vencimento.parcelas}`
+        : 'Todo mês'
     case 'ANUAL':
       return 'Todo ano'
     case 'PARCELADA':

@@ -21,11 +21,13 @@ import type {
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
 import {
   somarDias,
-  ultimaParcela,
+  totalDeVencimentos,
+  ultimoVencimento,
   vencimentosDaRegra,
 } from '../contas/vencimentos.ts'
 import {
   dataLocal,
+  formatarData,
   hoje,
   paraTextoDaApi,
   somarAnos,
@@ -114,8 +116,8 @@ export function respostasDaDemonstracao(
         banco.transacoes.some((t) => t.id === p.transacaoId),
     )
 
-  /** As regras da API que a tela pode encontrar: categoria que não existe e parcelas. */
-  function recusaDaConta(enviada: ContaEnviada) {
+  /** As regras da API que a tela pode encontrar: a categoria, as parcelas e o fim da mensal. */
+  function recusaDaConta(enviada: ContaEnviada, id?: string) {
     if (!categoria(enviada.categoriaId)) return categoriaInvalida()
     const parcelada = enviada.repeticao === 'PARCELADA'
     const parcelas = enviada.parcelas
@@ -130,12 +132,32 @@ export function respostasDaDemonstracao(
         },
       ])
     }
+    if (enviada.meses !== undefined) {
+      // O fim não pode ficar antes de um vencimento já pago (#400).
+      const fim = ultimoVencimento(enviada.primeiroVencimento, enviada.meses)
+      const depoisDoFim = banco.pagamentos
+        .filter((p) => p.contaId === id && pagamentoDe(p.contaId, p.vencimento))
+        .map((p) => p.vencimento)
+        .sort()
+        .at(-1)
+      if (depoisDoFim && depoisDoFim.slice(0, 7) > fim.slice(0, 7)) {
+        return problema(400, 'Dados inválidos', 'Confira os campos.', [
+          {
+            campo: 'meses',
+            mensagem: `O vencimento de ${formatarData(depoisDoFim)} já foi pago. A conta precisa ir pelo menos até ele.`,
+          },
+        ])
+      }
+    }
     return null
   }
 
   function montarConta(id: string, enviada: ContaEnviada): Conta {
     const parcelas =
       enviada.repeticao === 'PARCELADA' ? (enviada.parcelas ?? null) : null
+    const meses =
+      enviada.repeticao === 'MENSAL' ? (enviada.meses ?? null) : null
+    const total = parcelas ?? meses
     return {
       id,
       descricao: enviada.descricao.trim(),
@@ -143,10 +165,11 @@ export function respostasDaDemonstracao(
       primeiroVencimento: enviada.primeiroVencimento,
       repeticao: enviada.repeticao,
       parcelas,
+      meses,
       ultimoVencimento:
-        parcelas === null
+        total === null
           ? null
-          : ultimaParcela(enviada.primeiroVencimento, parcelas),
+          : ultimoVencimento(enviada.primeiroVencimento, total),
       categoria: resumoDaCategoria(categoria(enviada.categoriaId)!),
     }
   }
@@ -541,7 +564,7 @@ export function respostasDaDemonstracao(
       const existente = conta(String(params.id))
       if (!existente) return contaNaoEncontrada()
       const enviada = (await request.json()) as ContaEnviada
-      const recusa = recusaDaConta(enviada)
+      const recusa = recusaDaConta(enviada, existente.id)
       if (recusa) return recusa
       const editada = montarConta(existente.id, enviada)
       banco.contas = banco.contas.map((c) => (c === existente ? editada : c))
@@ -882,7 +905,7 @@ export function vencimentosDoPeriodo(
         vencimento: data,
         repeticao: conta.repeticao,
         parcela,
-        parcelas: conta.parcelas,
+        parcelas: totalDeVencimentos(conta),
         situacao,
         categoria: conta.categoria,
         pagamento: lancamento
