@@ -96,7 +96,7 @@ describe('Importar extrato: escolher o arquivo e indicar as colunas (#277)', () 
     expect(screen.getByText('Passo 1 de 2')).toBeInTheDocument()
     expect(screen.getByText('CSV do Nubank')).toBeInTheDocument()
     expect(
-      screen.getByText('Como baixar o extrato do Nubank'),
+      screen.getByText('Como baixar o extrato do seu banco'),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Voltar para a Conta' }),

@@ -79,10 +79,29 @@
 .resumoDosDetalhes {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
   min-height: var(--altura-toque);
   font-size: var(--texto-medio);
   font-weight: var(--peso-forte);
   cursor: pointer;
+}
+
+/* A setinha diz que abre e fecha: para baixo fechado, para cima aberto. */
+.resumoDosDetalhes::after {
+  content: '';
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0 0;
+  border-right: 2px solid var(--cor-texto-secundario);
+  border-bottom: 2px solid var(--cor-texto-secundario);
+  transform: rotate(45deg);
+}
+
+.detalhes[open] > .resumoDosDetalhes::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
 }
 
 .passos {
@@ -91,6 +110,93 @@
   color: var(--cor-texto-secundario);
   font-size: var(--texto-medio);
   line-height: 1.5;
+}
+
+/* ---- Como baixar o extrato do seu banco (#401) ---- */
+
+.formato {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.tituloDoFormato {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.textoDoFormato {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-medio);
+  line-height: 1.5;
+}
+
+.bancos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.dentroDoBanco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding-bottom: var(--espaco-4);
+}
+
+.dentroDoBanco .passos {
+  margin-bottom: 0;
+}
+
+.ondeBaixar {
+  margin: 0 0 var(--espaco-1);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+/* A fonte e a data em que foi conferida: a pessoa pode ver a ajuda do banco se algo mudou. */
+.fonte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--espaco-3);
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+}
+
+.fonte a,
+.comoBaixar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--altura-toque);
+  color: var(--cor-destaque);
+  font-weight: var(--peso-forte);
+}
+
+.comoBaixar {
+  align-self: flex-start;
+  font-size: var(--texto-medio);
+}
+
+.jaTenho {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: var(--raio-medio);
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+  font-weight: var(--peso-titulo);
+  text-decoration: none;
 }
 
 .nota {
