@@ -75,6 +75,7 @@ A sessão fica num cookie `HttpOnly`, e os pedidos que mudam dados levam o token
 | `GET /saldo?de=&ate=` | Receitas, despesas e saldo do período |
 | `GET /resumo?de=&ate=` | Total, quantidade e percentual de cada categoria no período |
 | `GET /resumo/diario?de=&ate=` | Gasto de cada dia do período (até 31 dias) |
+| `GET /resumo/mensal?de=&ate=` | Receitas, despesas e saldo de cada mês (até 120 meses); sem `de`, começa no primeiro lançamento |
 | `GET /actuator/health` | Saúde da aplicação (`UP`/`DOWN`), fora do `/api/v1` (público) |
 
 Os erros seguem o formato **ProblemDetail** (RFC 9457), com mensagens em português e, nos dados

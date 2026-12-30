@@ -436,6 +436,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resumo/mensal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totais de cada mês do período
+         * @description Receitas, despesas e saldo de cada mês do período (dias das pontas incluídos), em ordem, com zero nos meses sem lançamento. Se o período começa ou termina no meio de um mês, esse mês soma só os dias pedidos. O período tem no máximo 120 meses. Sem `de`, começa no mês do primeiro lançamento da pessoa, ou só os últimos 120 meses, se houver mais que isso.
+         */
+        get: operations["resumirPorMes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/resumo/diario": {
         parameters: {
             query?: never;
@@ -1259,6 +1279,38 @@ export interface components {
             ate: string;
             receitas: components["schemas"]["ResumoDoTipo"];
             despesas: components["schemas"]["ResumoDoTipo"];
+        };
+        ResumoMensalResponse: {
+            /**
+             * Format: date
+             * @example 2026-07-01
+             */
+            de: string;
+            /**
+             * Format: date
+             * @example 2026-12-31
+             */
+            ate: string;
+            /** @example 19200 */
+            receitas: number;
+            /** @example 14300 */
+            despesas: number;
+            /** @example 4900 */
+            saldo: number;
+            meses: components["schemas"]["TotalDoMes"][];
+        };
+        TotalDoMes: {
+            /**
+             * @description O mês, no formato AAAA-MM.
+             * @example 2026-11
+             */
+            mes: string;
+            /** @example 3200 */
+            receitas: number;
+            /** @example 1300 */
+            despesas: number;
+            /** @example 1900 */
+            saldo: number;
         };
         GastoDoDia: {
             /**
@@ -3095,6 +3147,55 @@ export interface operations {
                 };
             };
             /** @description Data ausente, em formato inválido ou `de` depois de `ate`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    resumirPorMes: {
+        parameters: {
+            query: {
+                /**
+                 * @description Primeiro dia do período. Sem ele, começa no primeiro lançamento.
+                 * @example 2026-07-01
+                 */
+                de?: string;
+                /**
+                 * @description Último dia do período.
+                 * @example 2026-12-31
+                 */
+                ate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totais de cada mês do período. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResumoMensalResponse"];
+                };
+            };
+            /** @description `ate` ausente, data em formato inválido, `de` depois de `ate` ou período com mais de 120 meses. */
             400: {
                 headers: {
                     [name: string]: unknown;

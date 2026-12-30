@@ -118,6 +118,31 @@ public interface TransacaoRepository extends JpaRepository<Transacao, UUID>, Jpa
                                          @Param("de") LocalDate de, @Param("ate") LocalDate ate);
 
     /**
+     * Soma as receitas e as despesas do usuário em cada mês do período (#398), numa consulta só: uma
+     * linha por mês com lançamento, do primeiro para o último. Meses sem lançamento não aparecem; o
+     * service completa com zero.
+     *
+     * <p>É a conta do {@link #somarPorTipo} com um {@code GROUP BY} pelo mês. O {@code to_char} dá o
+     * mês como texto ("2026-11"), que nessa forma já fica em ordem de data.
+     */
+    @Query(value = """
+            SELECT to_char(t.data, 'YYYY-MM') AS mes,
+                   COALESCE(SUM(t.valor) FILTER (WHERE c.tipo = 'RECEITA'), 0) AS receitas,
+                   COALESCE(SUM(t.valor) FILTER (WHERE c.tipo = 'DESPESA'), 0) AS despesas
+            FROM transacao t
+            JOIN categoria c ON c.id = t.categoria_id
+            WHERE t.usuario_id = :usuarioId AND t.data BETWEEN :de AND :ate
+            GROUP BY mes
+            ORDER BY mes
+            """, nativeQuery = true)
+    List<TotaisDoMes> somarPorMes(@Param("usuarioId") UUID usuarioId,
+                                  @Param("de") LocalDate de, @Param("ate") LocalDate ate);
+
+    /** A data do lançamento mais antigo do usuário, ou vazio se ele não tem nenhum (#398). */
+    @Query("SELECT MIN(t.data) FROM Transacao t WHERE t.usuarioId = :usuarioId")
+    Optional<LocalDate> buscarPrimeiraData(@Param("usuarioId") UUID usuarioId);
+
+    /**
      * Todas as transações do usuário no período, da mais antiga para a mais recente, já com a
      * categoria (#270, PDF do mês). O {@code JOIN FETCH} traz a categoria na mesma consulta: sem
      * ele, o Hibernate faria uma consulta a mais por categoria ao ler o nome de cada uma.
