@@ -1,6 +1,7 @@
 package io.github.igorpacheco1.guarda.transacao;
 
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoDiarioResponse;
+import io.github.igorpacheco1.guarda.transacao.dto.ResumoMensalResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,9 +22,9 @@ import java.time.LocalDate;
  * o usuário está vendo é o app.
  *
  * <p>{@code GET /api/v1/resumo/diario} (#189) dá o gasto de cada dia do período, para o gráfico do
- * Mês.
+ * Mês. {@code GET /api/v1/resumo/mensal} (#398) dá os totais de cada mês, para a Visão geral.
  */
-@Tag(name = "Resumo", description = "Totais por categoria e por dia de um período.")
+@Tag(name = "Resumo", description = "Totais por categoria, por dia e por mês de um período.")
 @RestController
 @RequestMapping("/api/v1/resumo")
 @RequiredArgsConstructor
@@ -61,5 +62,24 @@ public class ResumoController {
             @Parameter(description = "Último dia do período.", example = "2026-11-30")
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
         return service.resumirPorDia(de, ate);
+    }
+
+    @Operation(summary = "Totais de cada mês do período",
+            description = "Receitas, despesas e saldo de cada mês do período (dias das pontas incluídos), em "
+                    + "ordem, com zero nos meses sem lançamento. Se o período começa ou termina no meio de um "
+                    + "mês, esse mês soma só os dias pedidos. O período tem no máximo 120 meses. Sem `de`, "
+                    + "começa no mês do primeiro lançamento da pessoa, ou só os últimos 120 meses, se "
+                    + "houver mais que isso.")
+    @ApiResponse(responseCode = "200", description = "Totais de cada mês do período.")
+    @ApiResponse(responseCode = "400", description = "`ate` ausente, data em formato inválido, `de` depois de "
+            + "`ate` ou período com mais de 120 meses.")
+    @GetMapping("/mensal")
+    public ResumoMensalResponse resumirPorMes(
+            @Parameter(description = "Primeiro dia do período. Sem ele, começa no primeiro lançamento.",
+                    example = "2026-07-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @Parameter(description = "Último dia do período.", example = "2026-12-31")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return service.resumirPorMes(de, ate);
     }
 }
