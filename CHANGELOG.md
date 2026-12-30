@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
+  começo, a média por mês, o mês mais caro, o gráfico mês a mês e os gastos por categoria. Sem internet, soma os
+  meses guardados no aparelho e avisa quais são.
 - API: `GET /api/v1/resumo/mensal` (#398) dá as receitas, as despesas e o saldo de cada mês de um período de até
   120 meses, com zero nos meses sem lançamento. Sem a data inicial, começa no primeiro lançamento da pessoa. É a
   base da Visão geral.
@@ -20,6 +23,7 @@ primeiro número da versão.
   eixo mostra mais dias.
 
 ### Corrigido
+- Demonstração (#399): tocar numa categoria abre a Busca só com os lançamentos dela. Antes, vinham todos.
 - Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
   letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
 

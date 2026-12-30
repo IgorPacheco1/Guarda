@@ -63,6 +63,7 @@ web/
 │   ├── instalacao/          "Instalar o app": convite do navegador e detecção do iPhone
 │   ├── lancamento/          tela de lançamento: partes do formulário e regras (valor, data, validação)
 │   ├── mes/                 tela do mês: seletor de mês, saldo, resumo por categoria, lista por dia
+│   ├── visaoGeral/          Visão geral: vários meses somados, gráfico mês a mês e categorias
 │   ├── busca/               tela de busca: filtros e resultados com rolagem infinita
 │   ├── paginacao/           rolagem infinita comum ao Mês e à Busca
 │   ├── fila/                lançamento offline: fila no aparelho (IndexedDB), envio e aviso de pendentes
