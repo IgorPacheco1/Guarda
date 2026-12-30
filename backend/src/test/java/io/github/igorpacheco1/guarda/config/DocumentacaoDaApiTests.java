@@ -136,7 +136,13 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.components.schemas.ResumoDiarioResponse.required",
                         containsInAnyOrder("de", "ate", "total", "dias")))
                 .andExpect(jsonPath("$.components.schemas.GastoDoDia.required",
-                        containsInAnyOrder("data", "total")));
+                        containsInAnyOrder("data", "total")))
+                // #398: os totais de cada mês. O mês é um texto AAAA-MM.
+                .andExpect(jsonPath("$.components.schemas.ResumoMensalResponse.required",
+                        containsInAnyOrder("de", "ate", "receitas", "despesas", "saldo", "meses")))
+                .andExpect(jsonPath("$.components.schemas.TotalDoMes.required",
+                        containsInAnyOrder("mes", "receitas", "despesas", "saldo")))
+                .andExpect(jsonPath("$.components.schemas.TotalDoMes.properties.mes.type").value("string"));
     }
 
     @Test

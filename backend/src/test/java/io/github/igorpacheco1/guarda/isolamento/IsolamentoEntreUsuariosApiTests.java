@@ -197,6 +197,16 @@ class IsolamentoEntreUsuariosApiTests {
             String porDia = como(eu, get("/api/v1/resumo/diario").param("de", PERIODO_DE).param("ate", PERIODO_ATE))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             assertThat(numero(porDia, "$.total")).isEqualByComparingTo(eu.totalDespesas());
+
+            // #398: os totais por mês também, com e sem a data inicial.
+            String porMes = como(eu, get("/api/v1/resumo/mensal").param("de", PERIODO_DE).param("ate", PERIODO_ATE))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(numero(porMes, "$.despesas")).isEqualByComparingTo(eu.totalDespesas());
+            assertThat(numero(porMes, "$.receitas")).isEqualByComparingTo("0");
+
+            String desdeOInicio = como(eu, get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(numero(desdeOInicio, "$.despesas")).isEqualByComparingTo(eu.totalDespesas());
         }
     }
 
@@ -393,6 +403,7 @@ class IsolamentoEntreUsuariosApiTests {
                 put(TRANSACOES + "/" + qualquer), delete(TRANSACOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
+                get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE),
                 get("/api/v1/eu/copia-offline"));
 
         for (MockHttpServletRequestBuilder pedido : pedidos) {
