@@ -71,6 +71,7 @@ Table transacao {
     (usuario_id, data) [name: 'idx_transacao_usuario_data', note: 'Consultas por período de um usuário (tela do mês)']
     categoria_id [name: 'idx_transacao_categoria', note: 'PostgreSQL não indexa FK sozinho']
     (usuario_id, id_externo) [unique, name: 'uk_transacao_id_externo', note: 'Parcial: só onde id_externo não é nulo']
+    (id, usuario_id) [unique, name: 'uk_transacao_id_usuario', note: 'Alvo da FK composta do cartão (V15)']
   }
 
   checks {
@@ -150,6 +151,84 @@ Ref fk_conta_categoria: conta.categoria_id > categoria.id [delete: restrict]
 Ref fk_conta_pagamento_conta: conta_pagamento.(conta_id, usuario_id) > conta.(id, usuario_id) [delete: cascade]
 Ref fk_conta_pagamento_transacao: conta_pagamento.transacao_id > transacao.id [delete: cascade]
 Ref fk_conta_pagamento_usuario: conta_pagamento.usuario_id > usuario.id [delete: cascade]
+
+// Cartão de crédito (V15, #402, ADR-0045). Sem número, validade nem código: não existe coluna para eles.
+Table cartao {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  apelido varchar(50) [not null]
+  cor varchar(20) [not null, note: 'Uma das cores das categorias, conferida no Java']
+  dia_fechamento integer [not null, note: 'De 1 a 31; num mês mais curto, o último dia']
+  dia_vencimento integer [not null]
+  limite numeric(19,2) [null, note: 'Opcional, só informa']
+  nas_proximas_contas boolean [not null, default: true]
+  arquivado boolean [not null, default: false]
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (id, usuario_id) [unique, name: 'uk_cartao_id_usuario', note: 'Alvo das FKs compostas']
+    usuario_id [name: 'idx_cartao_usuario']
+  }
+
+  checks {
+    `char_length(trim(apelido)) > 0` [name: 'ck_cartao_apelido_nao_vazio']
+    `char_length(regexp_replace(apelido, '[^0-9]', '', 'g')) < 13` [name: 'ck_cartao_apelido_sem_numero']
+    `dia_fechamento BETWEEN 1 AND 31` [name: 'ck_cartao_dia_fechamento']
+    `dia_vencimento BETWEEN 1 AND 31` [name: 'ck_cartao_dia_vencimento']
+    `limite > 0` [name: 'ck_cartao_limite_positivo']
+  }
+}
+
+Table cartao_lancamento {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  transacao_id uuid [not null, note: 'Cada parcela é um lançamento normal']
+  cartao_id uuid [not null]
+  compra_id uuid [not null, note: 'O mesmo em todas as parcelas; vem do aparelho']
+  parcela integer [not null]
+  total_parcelas integer [not null]
+  mes_da_fatura date [not null, note: 'O mês do vencimento, sempre no dia 1; gravado na hora da compra']
+  criado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    transacao_id [unique, name: 'uk_cartao_lancamento_transacao']
+    (usuario_id, compra_id, parcela) [unique, name: 'uk_cartao_lancamento_parcela', note: 'Reenviar a compra não duplica']
+    (cartao_id, mes_da_fatura) [name: 'idx_cartao_lancamento_fatura', note: 'A soma da fatura']
+  }
+
+  checks {
+    `total_parcelas BETWEEN 1 AND 24 AND parcela BETWEEN 1 AND total_parcelas` [name: 'ck_cartao_lancamento_parcelas']
+    `EXTRACT(DAY FROM mes_da_fatura) = 1` [name: 'ck_cartao_lancamento_mes_da_fatura']
+  }
+}
+
+Table cartao_fatura_paga {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  cartao_id uuid [not null]
+  mes_da_fatura date [not null, note: 'Sempre no dia 1']
+  paga_em date [not null]
+  criado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (cartao_id, mes_da_fatura) [unique, name: 'uk_cartao_fatura_paga_fatura', note: 'Uma fatura é paga uma vez só']
+    usuario_id [name: 'idx_cartao_fatura_paga_usuario']
+  }
+
+  checks {
+    `EXTRACT(DAY FROM mes_da_fatura) = 1` [name: 'ck_cartao_fatura_paga_mes_da_fatura']
+  }
+
+  Note: 'Marca que a fatura foi paga. Não cria lançamento: a compra é o gasto (ADR-0045).'
+}
+
+Ref fk_cartao_usuario: cartao.usuario_id > usuario.id [delete: cascade]
+Ref fk_cartao_lancamento_transacao: cartao_lancamento.(transacao_id, usuario_id) - transacao.(id, usuario_id) [delete: cascade]
+Ref fk_cartao_lancamento_cartao: cartao_lancamento.(cartao_id, usuario_id) > cartao.(id, usuario_id) [delete: restrict]
+Ref fk_cartao_lancamento_usuario: cartao_lancamento.usuario_id > usuario.id [delete: cascade]
+Ref fk_cartao_fatura_paga_cartao: cartao_fatura_paga.(cartao_id, usuario_id) > cartao.(id, usuario_id) [delete: cascade]
+Ref fk_cartao_fatura_paga_usuario: cartao_fatura_paga.usuario_id > usuario.id [delete: cascade]
 
 // Links de uso único mandados por e-mail (V13, ADR-0043).
 Table token_de_email {
