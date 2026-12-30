@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- API: `/api/v1/cartoes` (#403) cadastra os cartões de crédito, com apelido, cor, dias de fechamento e de vencimento e
+  limite opcional. O número do cartão nunca é pedido, e o apelido recusa um. Cartão com compras não é excluído, só
+  arquivado.
 - Importar extrato (#401): "Como baixar o extrato do seu banco", com o passo a passo do Nubank, do Inter e do Itaú
   tirado da ajuda oficial de cada um, com o link e a data em que foi conferido. Para os outros, os passos gerais.
 - Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
