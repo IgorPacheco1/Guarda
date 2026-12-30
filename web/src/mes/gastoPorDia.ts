@@ -31,3 +31,56 @@ export function diaDeMaiorGasto(dias: GastoDoDia[]): GastoDoDia | null {
   }
   return maior
 }
+
+/**
+ * O dia (posição na lista) que fica embaixo do dedo ou do mouse (#397). As barras são estreitas
+ * demais para acertar uma por uma, então vale a coluna inteira do dia, e quem passa da ponta do
+ * gráfico fica no primeiro ou no último dia.
+ */
+export function diaNaPosicao(
+  x: number,
+  grafico: { left: number; width: number },
+  quantidade: number,
+): number {
+  const posicao = Math.floor(((x - grafico.left) / grafico.width) * quantidade)
+  return limitar(posicao, quantidade)
+}
+
+/**
+ * O dia para onde a tecla leva, com o gráfico em foco: setas andam um dia, Page Up e Page Down
+ * andam uma semana, Home e End vão para as pontas. Outra tecla: null.
+ */
+export function diaPelaTecla(
+  tecla: string,
+  atual: number,
+  quantidade: number,
+): number | null {
+  switch (tecla) {
+    case 'ArrowRight':
+    case 'ArrowUp':
+      return limitar(atual + 1, quantidade)
+    case 'ArrowLeft':
+    case 'ArrowDown':
+      return limitar(atual - 1, quantidade)
+    case 'PageUp':
+      return limitar(atual + 7, quantidade)
+    case 'PageDown':
+      return limitar(atual - 7, quantidade)
+    case 'Home':
+      return 0
+    case 'End':
+      return quantidade - 1
+    default:
+      return null
+  }
+}
+
+function limitar(posicao: number, quantidade: number): number {
+  return Math.min(Math.max(posicao, 0), quantidade - 1)
+}
+
+/** Se o dia aparece escrito embaixo do gráfico: 1, 5, 10, 15, 20, 25 e o último do mês. */
+export function diaNoEixo(dia: number, quantidade: number): boolean {
+  if (dia === 1 || dia === quantidade) return true
+  return dia % 5 === 0 && dia < quantidade - 1
+}
