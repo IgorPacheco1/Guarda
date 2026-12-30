@@ -66,7 +66,7 @@ class ContaRepositoryTests {
     @Test
     void salvaELeDeVoltaUmaContaParcelada() {
         Conta salva = contas.saveAndFlush(new Conta(DONO, moradia, "Reforma", new BigDecimal("310.00"),
-                LocalDate.of(2026, 10, 20), Repeticao.PARCELADA, 10));
+                LocalDate.of(2026, 10, 20), Repeticao.PARCELADA, 10, null));
         // Esquece o que está na memória: a leitura abaixo vem do banco de verdade.
         entityManager.clear();
 
@@ -87,10 +87,10 @@ class ContaRepositoryTests {
     @Test
     void atualizarTrocaOsDadosEditaveis() {
         Conta conta = contas.saveAndFlush(new Conta(DONO, moradia, "Aluguel", new BigDecimal("1200.00"),
-                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null));
+                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null, null));
 
         conta.atualizar(moradia, "Aluguel novo", new BigDecimal("1350.00"), LocalDate.of(2027, 1, 5),
-                Repeticao.ANUAL, null);
+                Repeticao.ANUAL, null, null);
         contas.saveAndFlush(conta);
         entityManager.clear();
 
@@ -106,13 +106,13 @@ class ContaRepositoryTests {
         // saveAndFlush: grava agora, ainda como a dona. Um save sem flush só iria para o banco depois
         // de trocar a pessoa logada, e o RLS recusaria a linha.
         contas.saveAndFlush(new Conta(DONO, moradia, "Internet", new BigDecimal("99.90"),
-                LocalDate.of(2026, 12, 7), Repeticao.MENSAL, null));
+                LocalDate.of(2026, 12, 7), Repeticao.MENSAL, null, null));
         contas.saveAndFlush(new Conta(DONO, moradia, "Aluguel", new BigDecimal("1200.00"),
-                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null));
+                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null, null));
         UUID outra = criarUsuario("outra.conta@email.com");
         PessoaNoBanco.definir(jdbc, outra);
         Conta daOutra = contas.saveAndFlush(new Conta(outra, moradia, "Da outra", BigDecimal.TEN,
-                LocalDate.of(2026, 12, 1), Repeticao.NAO_REPETE, null));
+                LocalDate.of(2026, 12, 1), Repeticao.NAO_REPETE, null, null));
         PessoaNoBanco.definir(jdbc, DONO);
         entityManager.clear();
 
@@ -125,7 +125,7 @@ class ContaRepositoryTests {
     @Test
     void guardaEAchaOPagamentoDeUmVencimento() {
         Conta conta = contas.saveAndFlush(new Conta(DONO, moradia, "Aluguel", new BigDecimal("1200.00"),
-                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null));
+                LocalDate.of(2026, 12, 5), Repeticao.MENSAL, null, null));
         UUID lancamento = jdbc.queryForObject("""
                 INSERT INTO transacao (usuario_id, categoria_id, valor, data, descricao)
                 VALUES (?, ?, 1200.00, DATE '2026-12-06', 'Aluguel') RETURNING id

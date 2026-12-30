@@ -13,7 +13,7 @@ import {
   textoDaRepeticao,
   textoDoDia,
   totaisAte,
-  ultimaParcela,
+  ultimoVencimento,
   vencimentosDaRegra,
 } from './vencimentos.ts'
 
@@ -24,7 +24,7 @@ describe('datas das contas (#305)', () => {
     expect(somarMeses('2026-01-31', 2)).toBe('2026-03-31')
     expect(somarMeses('2026-11-15', 2)).toBe('2027-01-15')
     expect(somarMeses('2026-01-15', -2)).toBe('2025-11-15')
-    expect(ultimaParcela('2026-10-20', 10)).toBe('2027-07-20')
+    expect(ultimoVencimento('2026-10-20', 10)).toBe('2027-07-20')
   })
 
   it('soma dias atravessando o mês e o ano', () => {
@@ -34,7 +34,12 @@ describe('datas das contas (#305)', () => {
 
   it('calcula os vencimentos da regra a partir do primeiro, como a API', () => {
     const doDia31 = vencimentosDaRegra(
-      { primeiroVencimento: '2026-01-31', repeticao: 'MENSAL', parcelas: null },
+      {
+        primeiroVencimento: '2026-01-31',
+        repeticao: 'MENSAL',
+        parcelas: null,
+        meses: null,
+      },
       '2026-02-01',
       '2026-05-31',
     ).map((v) => v.data)
@@ -51,6 +56,7 @@ describe('datas das contas (#305)', () => {
           primeiroVencimento: '2026-10-20',
           repeticao: 'PARCELADA',
           parcelas: 3,
+          meses: null,
         },
         '2026-11-01',
         '2027-12-31',
@@ -66,6 +72,7 @@ describe('datas das contas (#305)', () => {
           primeiroVencimento: '2024-02-29',
           repeticao: 'ANUAL',
           parcelas: null,
+          meses: null,
         },
         '2025-01-01',
         '2028-12-31',
@@ -76,6 +83,7 @@ describe('datas das contas (#305)', () => {
       primeiroVencimento: '2026-12-10',
       repeticao: 'NAO_REPETE',
       parcelas: null,
+      meses: null,
     } as const
     expect(vencimentosDaRegra(umaVez, '2026-12-01', '2026-12-31')).toEqual([
       { data: '2026-12-10', parcela: null },
@@ -89,6 +97,11 @@ describe('textos da lista das contas (#305)', () => {
     expect(textoDaRepeticao(vencimento({ repeticao: 'MENSAL' }))).toBe(
       'Todo mês',
     )
+    expect(
+      textoDaRepeticao(
+        vencimento({ repeticao: 'MENSAL', parcela: 3, parcelas: 12 }),
+      ),
+    ).toBe('Todo mês, 3 de 12')
     expect(textoDaRepeticao(vencimento({ repeticao: 'ANUAL' }))).toBe(
       'Todo ano',
     )
@@ -98,6 +111,25 @@ describe('textos da lista das contas (#305)', () => {
       ),
     ).toBe('Parcela 3 de 10')
     expect(textoDaRepeticao(vencimento({ repeticao: 'NAO_REPETE' }))).toBeNull()
+  })
+
+  it('a de todo mês com fim vem numerada e para no último mês (#400)', () => {
+    expect(
+      vencimentosDaRegra(
+        {
+          primeiroVencimento: '2026-12-31',
+          repeticao: 'MENSAL',
+          parcelas: null,
+          meses: 3,
+        },
+        '2026-01-01',
+        '2030-12-31',
+      ),
+    ).toEqual([
+      { data: '2026-12-31', parcela: 1 },
+      { data: '2027-01-31', parcela: 2 },
+      { data: '2027-02-28', parcela: 3 },
+    ])
   })
 
   it('escreve o dia: hoje, amanhã, dd/mm e, em outro ano, com o ano', () => {

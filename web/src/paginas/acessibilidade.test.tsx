@@ -528,6 +528,19 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Nova conta de todo mês com fim, com e sem erro (#400)', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Mercado' })
+    await usuario.click(screen.getByRole('radio', { name: 'Alguns meses' }))
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.clear(
+      screen.getByRole('textbox', { name: 'Por quantos meses?' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Editar conta, com a confirmação de excluir aberta (#305)', async () => {
     servidor.use(
       http.get(`${API}/contas/:id`, () => HttpResponse.json(conta())),

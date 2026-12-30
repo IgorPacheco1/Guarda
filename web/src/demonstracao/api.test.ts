@@ -645,6 +645,42 @@ describe('API da demonstração (#162)', () => {
       expect(await statusDoErro(buscarConta(criada.id))).toBe(404)
     })
 
+    it('a de todo mês com fim numera os meses e não acaba antes de um já pago (#400)', async () => {
+      const academia = {
+        descricao: 'Academia',
+        valor: 99.9,
+        categoriaId: idDaCategoria('Saúde'),
+        primeiroVencimento: '2026-10-05',
+        repeticao: 'MENSAL' as const,
+      }
+      const criada = await criarConta({ ...academia, meses: 12 })
+      expect(criada).toMatchObject({
+        meses: 12,
+        parcelas: null,
+        ultimoVencimento: '2027-09-05',
+      })
+      const daAcademia = (await listarVencimentos(PERIODO)).filter(
+        (v) => v.contaId === criada.id,
+      )
+      expect(daAcademia).toHaveLength(12)
+      expect(textoDaRepeticao(daAcademia[2])).toBe('Todo mês, 3 de 12')
+
+      await pagarConta(criada.id, {
+        vencimento: '2026-12-05',
+        valor: 99.9,
+        data: '2026-11-18',
+      })
+      expect(
+        await statusDoErro(
+          atualizarConta(criada.id, { ...academia, meses: 2 }),
+        ),
+      ).toBe(400)
+      expect(
+        (await atualizarConta(criada.id, { ...academia, meses: 3 }))
+          .ultimoVencimento,
+      ).toBe('2026-12-05')
+    })
+
     it('recusa categoria que não existe e parcelas fora de 2 a 120', async () => {
       const conta = {
         descricao: 'X',

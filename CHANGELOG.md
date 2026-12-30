@@ -16,6 +16,9 @@ primeiro número da versão.
 - API: `GET /api/v1/resumo/mensal` (#398) dá as receitas, as despesas e o saldo de cada mês de um período de até
   120 meses, com zero nos meses sem lançamento. Sem a data inicial, começa no primeiro lançamento da pessoa. É a
   base da Visão geral.
+- Contas (#400): a conta de todo mês pode ter data para acabar, de 2 a 120 meses (academia, curso). O formulário
+  mostra quando vence a última e quanto dá no total, a lista diz "Todo mês, 3 de 12", e o calendário do aparelho
+  para no último mês. As contas que já existem continuam sem fim.
 
 ### Alterado
 - Gasto por dia (#397): tocar numa barra ou arrastar o dedo mostra o dia e o valor, com um link para as

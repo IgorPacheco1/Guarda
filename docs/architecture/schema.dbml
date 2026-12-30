@@ -107,6 +107,7 @@ Table conta {
   primeiro_vencimento date [not null]
   repeticao varchar(10) [not null, note: "'NAO_REPETE', 'MENSAL', 'ANUAL' ou 'PARCELADA'"]
   parcelas integer [null, note: 'Só na parcelada, de 2 a 120']
+  meses integer [null, note: 'Só na de todo mês com fim, de 2 a 120 (V14)']
   criado_em timestamptz [not null, default: `now()`]
   atualizado_em timestamptz [not null, default: `now()`]
 
@@ -121,6 +122,7 @@ Table conta {
     `char_length(trim(descricao)) > 0` [name: 'ck_conta_descricao_nao_vazia']
     `repeticao IN ('NAO_REPETE', 'MENSAL', 'ANUAL', 'PARCELADA')` [name: 'ck_conta_repeticao']
     `(repeticao = 'PARCELADA' AND parcelas IS NOT NULL AND parcelas BETWEEN 2 AND 120) OR (repeticao <> 'PARCELADA' AND parcelas IS NULL)` [name: 'ck_conta_parcelas']
+    `meses IS NULL OR (repeticao = 'MENSAL' AND meses BETWEEN 2 AND 120)` [name: 'ck_conta_meses']
   }
 
   Note: 'Conta a pagar ou a receber (V12, #301, ADR-0039). Os vencimentos são calculados pela regra; só os pagamentos são gravados.'

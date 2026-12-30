@@ -26,18 +26,21 @@ public record ContaResponse(
         @Schema(requiredMode = REQUIRED, nullable = true, description = "Só na PARCELADA; senão, null.",
                 example = "10") Integer parcelas,
         @Schema(requiredMode = REQUIRED, nullable = true,
-                description = "Só na PARCELADA: o vencimento da última parcela; senão, null.",
+                description = "Só na MENSAL com data para acabar: por quantos meses; senão, null.",
+                example = "12") Integer meses,
+        @Schema(requiredMode = REQUIRED, nullable = true,
+                description = "Só na conta que tem fim (PARCELADA, ou MENSAL com `meses`): o último vencimento; "
+                        + "senão, null.",
                 example = "2027-07-20") LocalDate ultimoVencimento,
         @Schema(requiredMode = REQUIRED) CategoriaResumo categoria
 ) {
 
     public static ContaResponse de(Conta conta) {
         Categoria categoria = conta.getCategoria();
-        LocalDate ultimo = conta.getRepeticao() == Repeticao.PARCELADA
-                ? CalendarioDeVencimentos.ultimaParcela(conta.getPrimeiroVencimento(), conta.getParcelas())
-                : null;
+        Integer total = conta.totalDeVencimentos();
+        LocalDate ultimo = total == null ? null : CalendarioDeVencimentos.ultimo(conta.getPrimeiroVencimento(), total);
         return new ContaResponse(conta.getId(), conta.getDescricao(), conta.getValor(),
-                conta.getPrimeiroVencimento(), conta.getRepeticao(), conta.getParcelas(), ultimo,
+                conta.getPrimeiroVencimento(), conta.getRepeticao(), conta.getParcelas(), conta.getMeses(), ultimo,
                 new CategoriaResumo(categoria.getId(), categoria.getNome(), categoria.getTipo(),
                         categoria.getIcone(), categoria.getCor()));
     }

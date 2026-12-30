@@ -98,6 +98,32 @@ class ContaApiTests {
                 .andExpect(jsonPath("$.categoria.tipo").value("DESPESA"));
     }
 
+    /** Todo mês com fim (#400): criar, ver os 12 vencimentos e não deixar o fim antes de um já pago. */
+    @Test
+    void contaDeTodoMesComFim() throws Exception {
+        String json = mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoComMeses("2026-11-05", 12)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.meses").value(12))
+                .andExpect(jsonPath("$.parcelas").value(nullValue()))
+                .andExpect(jsonPath("$.ultimoVencimento").value("2027-10-05"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(json, "$.id"));
+        pagar(id, "2027-01-05");
+
+        mockMvc.perform(put(URL + "/" + id).contentType(MediaType.APPLICATION_JSON).content(corpoComMeses("2026-11-05", 2)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("meses"));
+        mockMvc.perform(put(URL + "/" + id).contentType(MediaType.APPLICATION_JSON).content(corpoComMeses("2026-11-05", 3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ultimoVencimento").value("2027-01-05"));
+        mockMvc.perform(get(URL + "/vencimentos").param("de", "2026-11-01").param("ate", "2027-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].vencimento", contains("2026-11-05", "2026-12-05", "2027-01-05")))
+                .andExpect(jsonPath("$[*].parcela", contains(1, 2, 3)))
+                .andExpect(jsonPath("$[2].parcelas").value(3));
+    }
+
     @Test
     void listarTrazAsContasPeloPrimeiroVencimento() throws Exception {
         criar("Internet", "99.90", moradia, "2026-12-07", "MENSAL", null);
@@ -257,6 +283,13 @@ class ContaApiTests {
                 {"descricao": "%s", "valor": %s, "categoriaId": "%s", "primeiroVencimento": "%s",
                  "repeticao": "%s", "parcelas": %s}
                 """.formatted(descricao, valor, categoria, vencimento, repeticao, parcelas);
+    }
+
+    private String corpoComMeses(String vencimento, int meses) {
+        return """
+                {"descricao": "Academia", "valor": 99.90, "categoriaId": "%s", "primeiroVencimento": "%s",
+                 "repeticao": "MENSAL", "meses": %d}
+                """.formatted(moradia, vencimento, meses);
     }
 
     private UUID idDaCategoria(String nome) {

@@ -71,7 +71,7 @@ class PagamentoDeContaServiceTests {
         moradia = new Categoria("Moradia", TipoCategoria.DESPESA, DONO);
         ReflectionTestUtils.setField(moradia, "id", MORADIA);
         internet = new Conta(DONO, moradia, "Internet", new BigDecimal("99.90"), LocalDate.of(2026, 11, 10),
-                Repeticao.MENSAL, null);
+                Repeticao.MENSAL, null, null);
         ReflectionTestUtils.setField(internet, "id", UUID.randomUUID());
         lenient().when(contas.findByIdAndUsuarioId(internet.getId(), DONO)).thenReturn(Optional.of(internet));
     }

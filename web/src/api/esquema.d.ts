@@ -57,7 +57,7 @@ export interface paths {
         get: operations["buscar_1"];
         /**
          * Edita uma conta
-         * @description Substitui todos os campos. Numa conta que se repete, muda os próximos vencimentos; os já pagos continuam como estão. O primeiro vencimento só é conferido se mudar.
+         * @description Substitui todos os campos. Numa conta que se repete, muda os próximos vencimentos; os já pagos continuam como estão. O primeiro vencimento só é conferido se mudar. O fim (`meses`) não pode ficar antes de um vencimento já pago.
          */
         put: operations["atualizar_1"];
         post?: never;
@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * Cria uma conta
-         * @description Parcelas só na `PARCELADA` (de 2 a 120). O primeiro vencimento precisa estar entre 1 ano antes e 2 anos depois de hoje.
+         * @description Parcelas só na `PARCELADA` (de 2 a 120). Meses só na `MENSAL`, e opcional (de 2 a 120): sem ele, a conta não tem data para acabar. O primeiro vencimento precisa estar entre 1 ano antes e 2 anos depois de hoje.
          */
         post: operations["criar_1"];
         delete?: never;
@@ -609,7 +609,7 @@ export interface paths {
         };
         /**
          * Calendário das contas (.ics)
-         * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as parceladas, só com as parcelas que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na hora e não guardado no servidor.
+         * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as que têm fim, só com os vencimentos que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na hora e não guardado no servidor.
          */
         get: operations["calendario"];
         put?: never;
@@ -804,6 +804,12 @@ export interface components {
              * @example 10
              */
             parcelas?: number;
+            /**
+             * Format: int32
+             * @description Só na MENSAL, e opcional: por quantos meses, de 2 a 120. Sem ele, a conta não tem data para acabar. Nas outras, não envie.
+             * @example 12
+             */
+            meses?: number;
         };
         ContaResponse: {
             /**
@@ -835,8 +841,14 @@ export interface components {
              */
             parcelas: number | null;
             /**
+             * Format: int32
+             * @description Só na MENSAL com data para acabar: por quantos meses; senão, null.
+             * @example 12
+             */
+            meses: number | null;
+            /**
              * Format: date
-             * @description Só na PARCELADA: o vencimento da última parcela; senão, null.
+             * @description Só na conta que tem fim (PARCELADA, ou MENSAL com `meses`): o último vencimento; senão, null.
              * @example 2027-07-20
              */
             ultimoVencimento: string | null;
@@ -1425,13 +1437,13 @@ export interface components {
             repeticao: "NAO_REPETE" | "MENSAL" | "ANUAL" | "PARCELADA";
             /**
              * Format: int32
-             * @description Só na PARCELADA: o número desta parcela.
+             * @description Só na conta que tem fim (PARCELADA, ou MENSAL com `meses`): a posição deste vencimento.
              * @example 3
              */
             parcela: number | null;
             /**
              * Format: int32
-             * @description Só na PARCELADA: o total de parcelas.
+             * @description Só na conta que tem fim: quantos vencimentos ela tem ao todo.
              * @example 10
              */
             parcelas: number | null;
@@ -2389,7 +2401,7 @@ export interface operations {
                     "*/*": components["schemas"]["ContaResponse"];
                 };
             };
-            /** @description Dados inválidos (lista `erros`), inclusive categoria inexistente (`categoriaId`), parcelas (`parcelas`) e vencimento fora do intervalo (`primeiroVencimento`). */
+            /** @description Dados inválidos (lista `erros`), inclusive categoria inexistente (`categoriaId`), parcelas (`parcelas`), meses (`meses`) e vencimento fora do intervalo (`primeiroVencimento`). */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -52,6 +52,21 @@ describe('prévia de "Adicionar ao calendário" (#310)', () => {
     })
   })
 
+  it('a de todo mês com fim diz quantos meses faltam (#400)', () => {
+    const academia = (parcela: number) =>
+      eventosDoCalendario(
+        [vencimento({ vencimento: '2027-01-05', parcela, parcelas: 12 })],
+        OPCOES_PADRAO,
+        HOJE,
+      )[0]
+
+    expect(academia(3)).toMatchObject({
+      quando: 'Dia inteiro · 5 de jan. · repete por 10 meses',
+      detalhes: 'Transporte · Mês 3 de 12 · aviso 1 dia antes, às 9h',
+    })
+    expect(academia(12).quando).toBe('Dia inteiro · 5 de jan. · último mês')
+  })
+
   it('segue as opções: tipos, valor no título e detalhes', () => {
     const eventos = eventosDoCalendario(
       todos,

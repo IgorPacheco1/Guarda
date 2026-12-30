@@ -450,6 +450,35 @@ class MigrationsTests {
                 .hasMessageContaining("ck_conta_parcelas");
     }
 
+    private UUID criarContaPorMeses(String repeticao, Integer parcelas, int meses) {
+        UUID conta = criarConta(DONO, repeticao, parcelas);
+        jdbc.update("UPDATE conta SET meses = ? WHERE id = ?", meses, conta);
+        return conta;
+    }
+
+    /** O fim da conta de todo mês (V14, #400). */
+    @Test
+    void aceitaContaDeTodoMesDe2A120Meses() {
+        criarContaPorMeses("MENSAL", null, 2);
+        criarContaPorMeses("MENSAL", null, 120);
+
+        assertThat(contar("conta", DONO)).isEqualTo(2);
+    }
+
+    @Test
+    void recusaMesesForaDe2A120() {
+        assertThatThrownBy(() -> criarContaPorMeses("MENSAL", null, 1))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_meses");
+    }
+
+    @Test
+    void recusaMesesEmContaQueNaoEDeTodoMes() {
+        assertThatThrownBy(() -> criarContaPorMeses("PARCELADA", 10, 12))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_meses");
+    }
+
     @Test
     void recusaContaComValorZero() {
         assertThatThrownBy(() -> jdbc.update("""

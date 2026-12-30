@@ -86,6 +86,7 @@ export function conta(dados: Partial<Conta> = {}): Conta {
     primeiroVencimento: '2026-11-10',
     repeticao: 'MENSAL',
     parcelas: null,
+    meses: null,
     ultimoVencimento: null,
     categoria: resumoDe(TRANSPORTE),
     ...dados,

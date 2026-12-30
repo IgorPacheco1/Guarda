@@ -68,6 +68,7 @@ erDiagram
         date primeiro_vencimento "NOT NULL"
         varchar(10) repeticao "NOT NULL"
         integer parcelas "NULL, só na parcelada"
+        integer meses "NULL, só na de todo mês com fim"
     }
 
     CONTA_PAGAMENTO {
@@ -202,6 +203,7 @@ gerou.
 | `primeiro_vencimento` | `DATE` | `NOT NULL`. |
 | `repeticao` | `VARCHAR(10)` | `NAO_REPETE`, `MENSAL`, `ANUAL` ou `PARCELADA`. |
 | `parcelas` | `INTEGER` | Só na parcelada, de 2 a 120; nula nas outras. |
+| `meses` | `INTEGER` | Só na de todo mês com data para acabar, de 2 a 120 (V14, #400); nula na sem fim e nas outras. |
 
 | Coluna (`conta_pagamento`) | Tipo | Regra |
 |---|---|---|

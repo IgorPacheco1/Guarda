@@ -46,7 +46,7 @@ public class PagamentoDeContaService {
         UUID usuarioId = usuarioAtual.id();
         Conta conta = buscarConta(contaId, usuarioId);
         if (!CalendarioDeVencimentos.ehVencimento(conta.getPrimeiroVencimento(), conta.getRepeticao(),
-                conta.getParcelas(), request.vencimento())) {
+                conta.totalDeVencimentos(), request.vencimento())) {
             throw new CampoInvalidoException("vencimento", "Esta data não é um vencimento da conta.");
         }
         if (pagamentos.findByUsuarioIdAndContaIdAndVencimento(usuarioId, contaId, request.vencimento()).isPresent()) {

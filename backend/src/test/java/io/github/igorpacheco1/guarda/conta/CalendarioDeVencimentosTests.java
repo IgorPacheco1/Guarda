@@ -56,7 +56,23 @@ class CalendarioDeVencimentosTests {
         assertThat(vencimentos).first().isEqualTo(new Vencimento(dia(2026, 12, 20), 3));
         assertThat(vencimentos).last().isEqualTo(new Vencimento(dia(2027, 7, 20), 10));
         assertThat(vencimentos).hasSize(8);
-        assertThat(CalendarioDeVencimentos.ultimaParcela(dia(2026, 10, 20), 10)).isEqualTo(dia(2027, 7, 20));
+        assertThat(CalendarioDeVencimentos.ultimo(dia(2026, 10, 20), 10)).isEqualTo(dia(2027, 7, 20));
+    }
+
+    @Test
+    void todoMesComFimNumeraEPara() {
+        // Dia 31 e virada de ano: 4 meses a partir de 31/12.
+        assertThat(CalendarioDeVencimentos.entre(dia(2026, 12, 31), Repeticao.MENSAL, 4,
+                dia(2026, 1, 1), dia(2030, 12, 31)))
+                .containsExactly(new Vencimento(dia(2026, 12, 31), 1), new Vencimento(dia(2027, 1, 31), 2),
+                        new Vencimento(dia(2027, 2, 28), 3), new Vencimento(dia(2027, 3, 31), 4));
+        assertThat(CalendarioDeVencimentos.ehVencimento(dia(2026, 12, 31), Repeticao.MENSAL, 4, dia(2027, 4, 30))).isFalse();
+    }
+
+    @Test
+    void todoMesSemFimNaoNumera() {
+        assertThat(CalendarioDeVencimentos.entre(dia(2026, 12, 5), Repeticao.MENSAL, null,
+                dia(2026, 12, 1), dia(2026, 12, 31))).containsExactly(new Vencimento(dia(2026, 12, 5), null));
     }
 
     @Test
