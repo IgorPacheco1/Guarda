@@ -5,6 +5,7 @@ import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.shared.ErroDeCampo;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,7 +68,14 @@ class CalendarioDasContasServiceTests {
 
     private Conta conta(String descricao, String valor, Categoria categoria, LocalDate primeiro,
                         Repeticao repeticao, Integer parcelas) {
-        Conta conta = new Conta(DONO, categoria, descricao, new BigDecimal(valor), primeiro, repeticao, parcelas);
+        Conta conta = new Conta(DONO, categoria, descricao, new BigDecimal(valor), primeiro, repeticao, parcelas, null);
+        ReflectionTestUtils.setField(conta, "id", UUID.randomUUID());
+        daPessoa.add(conta);
+        return conta;
+    }
+
+    private Conta contaPorMeses(LocalDate primeiro, int meses) {
+        Conta conta = new Conta(DONO, moradia, "Academia", new BigDecimal("99.90"), primeiro, Repeticao.MENSAL, null, meses);
         ReflectionTestUtils.setField(conta, "id", UUID.randomUUID());
         daPessoa.add(conta);
         return conta;
@@ -131,6 +139,24 @@ class CalendarioDasContasServiceTests {
 
         assertThat(eventos(todas()).getFirst()).contains("RRULE:FREQ=MONTHLY;COUNT=1",
                 "DESCRIPTION:Categoria: Moradia\\nÚltima parcela (2 de 2)");
+    }
+
+    @Test
+    void todoMesComFimContaSoOsMesesQueFaltam() {
+        contaPorMeses(LocalDate.of(2026, 10, 31), 12);
+
+        // Outubro e novembro já passaram: faltam do 3º (31/12) ao 12º.
+        assertThat(eventos(todas()).getFirst()).contains("DTSTART;VALUE=DATE:20261231",
+                "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=10", "DESCRIPTION:Categoria: Moradia\\nMeses 3 a 12 de 12");
+    }
+
+    @Test
+    void ultimoMesTemDescricaoPropriaEAContaAcabadaNaoEntra() {
+        contaPorMeses(LocalDate.of(2026, 11, 20), 2);
+        contaPorMeses(LocalDate.of(2026, 10, 1), 3);
+
+        assertThat(eventos(todas())).singleElement().asInstanceOf(InstanceOfAssertFactories.LIST)
+                .contains("RRULE:FREQ=MONTHLY;COUNT=1", "DESCRIPTION:Categoria: Moradia\\nÚltimo mês (2 de 2)");
     }
 
     @Test

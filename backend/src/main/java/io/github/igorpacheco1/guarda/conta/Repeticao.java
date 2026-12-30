@@ -9,7 +9,7 @@ public enum Repeticao {
     /** Um vencimento só. */
     NAO_REPETE,
 
-    /** Todo mês, no mesmo dia (dia 31 cai no último dia dos meses mais curtos). */
+    /** Todo mês, no mesmo dia (dia 31 cai no último dia dos meses mais curtos), para sempre ou por alguns meses. */
     MENSAL,
 
     /** Todo ano, no mesmo dia e mês (29/02 cai em 28/02 nos anos que não são bissextos). */

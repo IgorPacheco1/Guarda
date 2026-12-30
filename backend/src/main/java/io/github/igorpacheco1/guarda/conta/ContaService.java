@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,6 +33,8 @@ import java.util.stream.Collectors;
  *   <li>A categoria precisa ser uma que a pessoa enxerga (do sistema ou dela); o tipo dela diz se a
  *       conta é a pagar ou a receber.</li>
  *   <li>Parcelas só na parcelada, de 2 a 120.</li>
+ *   <li>A de todo mês pode ter um fim, de 2 a 120 meses (#400). Na edição, o fim não pode ficar antes
+ *       de um vencimento já pago: ele sumiria da lista, com o lançamento ainda no Mês.</li>
  *   <li>O primeiro vencimento fica entre 1 ano atrás e 2 anos à frente, para pegar erros de
  *       digitação ("2062"). Na edição, só é conferido se mudou.</li>
  *   <li>Os vencimentos não são gravados: saem da regra ({@link CalendarioDeVencimentos}).</li>
@@ -45,6 +48,8 @@ public class ContaService {
 
     public static final int PARCELAS_MINIMAS = 2;
     public static final int PARCELAS_MAXIMAS = 120;
+    public static final int MESES_MINIMOS = 2;
+    public static final int MESES_MAXIMOS = 120;
 
     /** Até quando para trás e para frente o primeiro vencimento pode ir. */
     static final Period PASSADO_DO_VENCIMENTO = Period.ofYears(1);
@@ -78,10 +83,11 @@ public class ContaService {
     @Transactional
     public ContaResponse criar(ContaRequest request) {
         validarParcelas(request);
+        validarMeses(request);
         validarPrimeiroVencimento(request.primeiroVencimento());
         Conta conta = new Conta(usuarioAtual.id(), buscarCategoria(request.categoriaId()),
                 request.descricao().strip(), request.valor(), request.primeiroVencimento(),
-                request.repeticao(), request.parcelas());
+                request.repeticao(), request.parcelas(), request.meses());
         return ContaResponse.de(contas.save(conta));
     }
 
@@ -89,12 +95,14 @@ public class ContaService {
     public ContaResponse atualizar(UUID id, ContaRequest request) {
         Conta conta = buscarEntidade(id);
         validarParcelas(request);
+        validarMeses(request);
         if (!request.primeiroVencimento().equals(conta.getPrimeiroVencimento())) {
             validarPrimeiroVencimento(request.primeiroVencimento());
         }
+        validarFimDepoisDosPagos(conta, request);
         // Muda os próximos vencimentos; os já pagos continuam, porque o lançamento deles existe.
         conta.atualizar(buscarCategoria(request.categoriaId()), request.descricao().strip(), request.valor(),
-                request.primeiroVencimento(), request.repeticao(), request.parcelas());
+                request.primeiroVencimento(), request.repeticao(), request.parcelas(), request.meses());
         return ContaResponse.de(conta);
     }
 
@@ -127,7 +135,7 @@ public class ContaService {
         List<VencimentoResponse> resposta = new ArrayList<>();
         for (Conta conta : daPessoa) {
             for (CalendarioDeVencimentos.Vencimento v : CalendarioDeVencimentos.entre(conta.getPrimeiroVencimento(),
-                    conta.getRepeticao(), conta.getParcelas(), inicio, ate)) {
+                    conta.getRepeticao(), conta.totalDeVencimentos(), inicio, ate)) {
                 PagamentoComLancamento pago = pagos.get(chave(conta.getId(), v.data()));
                 SituacaoDoVencimento situacao = pago != null ? SituacaoDoVencimento.PAGA
                         : v.data().isBefore(hoje) ? SituacaoDoVencimento.ATRASADA
@@ -147,7 +155,7 @@ public class ContaService {
                                                  SituacaoDoVencimento situacao, PagamentoComLancamento pago) {
         Categoria categoria = conta.getCategoria();
         return new VencimentoResponse(conta.getId(), conta.getDescricao(), conta.getValor(), v.data(),
-                conta.getRepeticao(), v.parcela(), conta.getParcelas(), situacao,
+                conta.getRepeticao(), v.numero(), conta.totalDeVencimentos(), situacao,
                 new CategoriaResumo(categoria.getId(), categoria.getNome(), categoria.getTipo(),
                         categoria.getIcone(), categoria.getCor()),
                 pago == null ? null : new VencimentoResponse.Pagamento(pago.getTransacaoId(), pago.getValor(), pago.getData()));
@@ -176,6 +184,37 @@ public class ContaService {
             }
         } else if (parcelas != null) {
             throw new CampoInvalidoException("parcelas", "As parcelas só valem para a conta parcelada.");
+        }
+    }
+
+    private static void validarMeses(ContaRequest request) {
+        Integer meses = request.meses();
+        if (meses == null) {
+            return;
+        }
+        if (request.repeticao() != Repeticao.MENSAL) {
+            throw new CampoInvalidoException("meses", "O número de meses só vale para a conta de todo mês.");
+        }
+        if (meses < MESES_MINIMOS || meses > MESES_MAXIMOS) {
+            throw new CampoInvalidoException("meses",
+                    "Informe por quantos meses, de %d a %d.".formatted(MESES_MINIMOS, MESES_MAXIMOS));
+        }
+    }
+
+    /**
+     * O novo fim não pode deixar de fora um vencimento já pago. Compara os meses, e não os dias: a
+     * edição também pode ter mudado o dia do vencimento, e o do mesmo mês continua valendo.
+     */
+    private void validarFimDepoisDosPagos(Conta conta, ContaRequest request) {
+        if (request.meses() == null) {
+            return;
+        }
+        LocalDate ultimoPago = pagamentos.buscarUltimoVencimentoPago(usuarioAtual.id(), conta.getId()).orElse(null);
+        LocalDate fim = CalendarioDeVencimentos.ultimo(request.primeiroVencimento(), request.meses());
+        if (ultimoPago != null && YearMonth.from(ultimoPago).isAfter(YearMonth.from(fim))) {
+            throw new CampoInvalidoException("meses",
+                    "O vencimento de %s já foi pago. A conta precisa ir pelo menos até ele."
+                            .formatted(ultimoPago.format(FORMATO_BR)));
         }
     }
 

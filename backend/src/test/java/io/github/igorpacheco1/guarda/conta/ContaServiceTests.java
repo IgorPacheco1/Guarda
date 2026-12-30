@@ -76,20 +76,28 @@ class ContaServiceTests {
     }
 
     private static ContaRequest pedido(Repeticao repeticao, Integer parcelas, LocalDate vencimento) {
-        return new ContaRequest("  Aluguel  ", new BigDecimal("1200.00"), MORADIA, vencimento, repeticao, parcelas);
+        return new ContaRequest("  Aluguel  ", new BigDecimal("1200.00"), MORADIA, vencimento, repeticao, parcelas, null);
+    }
+
+    private static ContaRequest porMeses(Repeticao repeticao, Integer meses, LocalDate vencimento) {
+        return new ContaRequest("Academia", new BigDecimal("99.90"), MORADIA, vencimento, repeticao,
+                repeticao == Repeticao.PARCELADA ? 10 : null, meses);
     }
 
     private Conta conta(String descricao, LocalDate primeiro, Repeticao repeticao, Integer parcelas) {
-        Conta conta = new Conta(DONO, moradia, descricao, new BigDecimal("100.00"), primeiro, repeticao, parcelas);
+        Conta conta = new Conta(DONO, moradia, descricao, new BigDecimal("100.00"), primeiro, repeticao, parcelas, null);
         ReflectionTestUtils.setField(conta, "id", UUID.randomUUID());
         return conta;
     }
 
     /** O campo que o erro aponta (lista {@code erros} do ProblemDetail, como nos erros de validação). */
-    @SuppressWarnings("unchecked")
     private static String campoDoErro(Throwable erro) {
-        List<ErroDeCampo> erros = (List<ErroDeCampo>) ((CampoInvalidoException) erro).getBody().getProperties().get("erros");
-        return erros.getFirst().campo();
+        return errosDe(erro).getFirst().campo();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<ErroDeCampo> errosDe(Throwable erro) {
+        return (List<ErroDeCampo>) ((CampoInvalidoException) erro).getBody().getProperties().get("erros");
     }
 
     // ---------------------------------------------------------------- criar e editar
@@ -115,7 +123,7 @@ class ContaServiceTests {
     @Test
     void categoriaQueAPessoaNaoEnxergaDa400NoCampoDaCategoria() {
         UUID alheia = UUID.randomUUID();
-        ContaRequest request = new ContaRequest("Aluguel", BigDecimal.TEN, alheia, HOJE, Repeticao.MENSAL, null);
+        ContaRequest request = new ContaRequest("Aluguel", BigDecimal.TEN, alheia, HOJE, Repeticao.MENSAL, null, null);
         when(categorias.findVisivelPorId(alheia, DONO)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.criar(request))
@@ -141,6 +149,64 @@ class ContaServiceTests {
                         erro -> assertThat(campoDoErro(erro)).isEqualTo("parcelas"));
     }
 
+    // ---------------------------------------------------------------- todo mês com fim (#400)
+
+    @Test
+    void todoMesComFimDizOUltimoVencimento() {
+        ContaResponse criada = service.criar(porMeses(Repeticao.MENSAL, 12, LocalDate.of(2027, 1, 5)));
+
+        assertThat(criada.meses()).isEqualTo(12);
+        assertThat(criada.parcelas()).isNull();
+        assertThat(criada.ultimoVencimento()).isEqualTo(LocalDate.of(2027, 12, 5));
+    }
+
+    @Test
+    void mesesForaDe2A120OuForaDaMensalDa400() {
+        for (Integer meses : new Integer[]{0, 1, 121}) {
+            assertThatThrownBy(() -> service.criar(porMeses(Repeticao.MENSAL, meses, HOJE))).as("meses = %s", meses)
+                    .satisfies(erro -> assertThat(campoDoErro(erro)).isEqualTo("meses"));
+        }
+        for (Repeticao outra : new Repeticao[]{Repeticao.NAO_REPETE, Repeticao.ANUAL, Repeticao.PARCELADA}) {
+            assertThatThrownBy(() -> service.criar(porMeses(outra, 12, HOJE))).as("repeticao = %s", outra)
+                    .satisfies(erro -> assertThat(campoDoErro(erro)).isEqualTo("meses"));
+        }
+    }
+
+    @Test
+    void editarNaoAceitaUmFimAntesDeUmVencimentoJaPago() {
+        Conta academia = conta("Academia", LocalDate.of(2026, 10, 5), Repeticao.MENSAL, null);
+        when(contas.findByIdAndUsuarioId(academia.getId(), DONO)).thenReturn(Optional.of(academia));
+        when(pagamentos.buscarUltimoVencimentoPago(DONO, academia.getId()))
+                .thenReturn(Optional.of(LocalDate.of(2026, 12, 5)));
+
+        // 2 meses acabaria em novembro, e dezembro já foi pago.
+        assertThatThrownBy(() -> service.atualizar(academia.getId(),
+                porMeses(Repeticao.MENSAL, 2, LocalDate.of(2026, 10, 5))))
+                .satisfies(erro -> assertThat(errosDe(erro)).containsExactly(new ErroDeCampo("meses",
+                        "O vencimento de 05/12/2026 já foi pago. A conta precisa ir pelo menos até ele.")));
+        assertThat(academia.getMeses()).isNull();
+
+        // 3 meses vai até dezembro. O dia também mudou, para antes do pago: o mês é o mesmo, e vale.
+        ContaResponse editada = service.atualizar(academia.getId(),
+                porMeses(Repeticao.MENSAL, 3, LocalDate.of(2026, 10, 1)));
+        assertThat(editada.ultimoVencimento()).isEqualTo(LocalDate.of(2026, 12, 1));
+    }
+
+    @Test
+    void tirarOFimNaoPrecisaConferirOsPagos() {
+        Conta academia = new Conta(DONO, moradia, "Academia", BigDecimal.TEN, LocalDate.of(2026, 10, 5),
+                Repeticao.MENSAL, null, 3);
+        ReflectionTestUtils.setField(academia, "id", UUID.randomUUID());
+        when(contas.findByIdAndUsuarioId(academia.getId(), DONO)).thenReturn(Optional.of(academia));
+
+        ContaResponse editada = service.atualizar(academia.getId(),
+                porMeses(Repeticao.MENSAL, null, LocalDate.of(2026, 10, 5)));
+
+        assertThat(editada.meses()).isNull();
+        assertThat(editada.ultimoVencimento()).isNull();
+        verify(pagamentos, never()).buscarUltimoVencimentoPago(any(), any());
+    }
+
     @Test
     void primeiroVencimentoFicaEntre1AnoAtrasE2AnosAFrente() {
         service.criar(pedido(Repeticao.MENSAL, null, LocalDate.of(2025, 12, 7)));
@@ -159,7 +225,7 @@ class ContaServiceTests {
 
         ContaResponse editada = service.atualizar(antiga.getId(),
                 new ContaRequest("Aluguel novo", new BigDecimal("1350.00"), MORADIA, LocalDate.of(2024, 1, 5),
-                        Repeticao.MENSAL, null));
+                        Repeticao.MENSAL, null, null));
 
         assertThat(editada.descricao()).isEqualTo("Aluguel novo");
         assertThat(antiga.getValor()).isEqualByComparingTo("1350.00");
@@ -233,6 +299,24 @@ class ContaServiceTests {
         // Outubro e novembro atrasados (antes do período) e a parcela 3 de dezembro.
         assertThat(vencimentos).extracting(VencimentoResponse::parcela, VencimentoResponse::parcelas)
                 .containsExactly(tuple(1, 10), tuple(2, 10), tuple(3, 10));
+    }
+
+    @Test
+    void contaDe12MesesTem12VencimentosNumeradosEDepoisSome() {
+        Conta academia = new Conta(DONO, moradia, "Academia", BigDecimal.TEN, LocalDate.of(2027, 1, 5),
+                Repeticao.MENSAL, null, 12);
+        ReflectionTestUtils.setField(academia, "id", UUID.randomUUID());
+        when(contas.findDaPessoa(DONO)).thenReturn(List.of(academia));
+        when(pagamentos.findComLancamento(any(), anyCollection())).thenReturn(List.of());
+
+        List<VencimentoResponse> vencimentos = service.vencimentos(HOJE, HOJE.plusYears(2));
+
+        assertThat(vencimentos).hasSize(12);
+        assertThat(vencimentos).first().extracting(VencimentoResponse::parcela, VencimentoResponse::parcelas)
+                .containsExactly(1, 12);
+        assertThat(vencimentos).last().extracting(VencimentoResponse::vencimento, VencimentoResponse::parcela)
+                .containsExactly(LocalDate.of(2027, 12, 5), 12);
+        assertThat(service.vencimentos(LocalDate.of(2028, 1, 1), LocalDate.of(2028, 12, 31))).isEmpty();
     }
 
     @Test

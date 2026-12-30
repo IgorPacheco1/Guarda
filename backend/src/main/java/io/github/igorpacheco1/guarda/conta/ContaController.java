@@ -85,7 +85,7 @@ public class ContaController {
     @Operation(summary = "Calendário das contas (.ics)",
             description = "As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um "
                     + "evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição "
-                    + "(as parceladas, só com as parcelas que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo "
+                    + "(as que têm fim, só com os vencimentos que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo "
                     + "por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na "
                     + "hora e não guardado no servidor.")
     @ApiResponse(responseCode = "200", description = "O arquivo `.ics`.",
@@ -125,11 +125,13 @@ public class ContaController {
     }
 
     @Operation(summary = "Cria uma conta",
-            description = "Parcelas só na `PARCELADA` (de 2 a 120). O primeiro vencimento precisa estar entre 1 ano "
-                    + "antes e 2 anos depois de hoje.")
+            description = "Parcelas só na `PARCELADA` (de 2 a 120). Meses só na `MENSAL`, e opcional (de 2 a 120): sem "
+                    + "ele, a conta não tem data para acabar. O primeiro vencimento precisa estar entre 1 ano antes e 2 "
+                    + "anos depois de hoje.")
     @ApiResponse(responseCode = "201", description = "Conta criada. O cabeçalho `Location` aponta para ela.")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`), inclusive categoria "
-            + "inexistente (`categoriaId`), parcelas (`parcelas`) e vencimento fora do intervalo (`primeiroVencimento`).")
+            + "inexistente (`categoriaId`), parcelas (`parcelas`), meses (`meses`) e vencimento fora do intervalo "
+            + "(`primeiroVencimento`).")
     @PostMapping
     public ResponseEntity<ContaResponse> criar(@Valid @RequestBody ContaRequest request) {
         ContaResponse criada = service.criar(request);
@@ -142,7 +144,8 @@ public class ContaController {
 
     @Operation(summary = "Edita uma conta",
             description = "Substitui todos os campos. Numa conta que se repete, muda os próximos vencimentos; os já "
-                    + "pagos continuam como estão. O primeiro vencimento só é conferido se mudar.")
+                    + "pagos continuam como estão. O primeiro vencimento só é conferido se mudar. O fim (`meses`) "
+                    + "não pode ficar antes de um vencimento já pago.")
     @ApiResponse(responseCode = "200", description = "Conta editada.")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (lista `erros`) ou id em formato inválido.")
     @ApiResponse(responseCode = "404", description = "Conta não encontrada.")

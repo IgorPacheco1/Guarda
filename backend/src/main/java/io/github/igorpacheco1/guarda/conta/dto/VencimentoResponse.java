@@ -21,10 +21,10 @@ public record VencimentoResponse(
         @Schema(requiredMode = REQUIRED, description = "O valor previsto da conta.", example = "99.90") BigDecimal valor,
         @Schema(requiredMode = REQUIRED, example = "2026-12-07") LocalDate vencimento,
         @Schema(requiredMode = REQUIRED, example = "MENSAL") Repeticao repeticao,
-        @Schema(requiredMode = REQUIRED, nullable = true, description = "Só na PARCELADA: o número desta parcela.",
-                example = "3") Integer parcela,
-        @Schema(requiredMode = REQUIRED, nullable = true, description = "Só na PARCELADA: o total de parcelas.",
-                example = "10") Integer parcelas,
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "Só na conta que tem fim (PARCELADA, ou "
+                + "MENSAL com `meses`): a posição deste vencimento.", example = "3") Integer parcela,
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "Só na conta que tem fim: quantos "
+                + "vencimentos ela tem ao todo.", example = "10") Integer parcelas,
         @Schema(requiredMode = REQUIRED, example = "EM_ABERTO") SituacaoDoVencimento situacao,
         @Schema(requiredMode = REQUIRED) CategoriaResumo categoria,
         @Schema(requiredMode = REQUIRED, nullable = true, description = "Só quando PAGA: o lançamento que o "

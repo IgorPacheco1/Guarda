@@ -28,7 +28,8 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>Um evento de dia inteiro por conta, a partir do primeiro vencimento em aberto de hoje em
  *       diante. O que já passou fica de fora: o calendário não tem como lembrar do passado.</li>
- *   <li>As que se repetem têm {@code RRULE}; a parcelada, {@code COUNT} com as parcelas que faltam.
+ *   <li>As que se repetem têm {@code RRULE}; as que têm um fim (a parcelada e a de todo mês por
+ *       alguns meses), {@code COUNT} com os vencimentos que faltam.
  *       Vencimentos já pagos adiantado saem com {@code EXDATE}.</li>
  *   <li>Conta sem vencimento em aberto daqui para frente (paga, ou com a última parcela no passado)
  *       não entra.</li>
@@ -83,14 +84,18 @@ public class CalendarioDasContasService {
 
     /** O evento da conta, ou {@code null} se ela não tem vencimento em aberto de hoje em diante. */
     private static ArquivoIcs.Evento evento(Conta conta, Set<LocalDate> pagos, LocalDate hoje, OpcoesDoCalendario opcoes) {
-        LocalDate ate = switch (conta.getRepeticao()) {
-            case NAO_REPETE -> conta.getPrimeiroVencimento();
-            case PARCELADA -> CalendarioDeVencimentos.ultimaParcela(conta.getPrimeiroVencimento(), conta.getParcelas());
-            case MENSAL, ANUAL -> pagos.stream().max(Comparator.naturalOrder())
+        Integer total = conta.totalDeVencimentos();
+        LocalDate ate;
+        if (conta.getRepeticao() == Repeticao.NAO_REPETE) {
+            ate = conta.getPrimeiroVencimento();
+        } else if (total != null) {
+            ate = CalendarioDeVencimentos.ultimo(conta.getPrimeiroVencimento(), total);
+        } else {
+            ate = pagos.stream().max(Comparator.naturalOrder())
                     .filter(ultimoPago -> ultimoPago.isAfter(hoje)).orElse(hoje).plusYears(ANOS_DE_BUSCA);
-        };
+        }
         List<CalendarioDeVencimentos.Vencimento> futuros = CalendarioDeVencimentos.entre(conta.getPrimeiroVencimento(),
-                conta.getRepeticao(), conta.getParcelas(), hoje, ate);
+                conta.getRepeticao(), total, hoje, ate);
         CalendarioDeVencimentos.Vencimento primeiroEmAberto = futuros.stream()
                 .filter(v -> !pagos.contains(v.data()))
                 .findFirst()
@@ -100,8 +105,7 @@ public class CalendarioDasContasService {
         }
         LocalDate inicio = primeiroEmAberto.data();
         List<LocalDate> excecoes = pagos.stream().filter(pago -> pago.isAfter(inicio)).sorted().toList();
-        Integer restantes = conta.getRepeticao() == Repeticao.PARCELADA
-                ? conta.getParcelas() - primeiroEmAberto.parcela() + 1 : null;
+        Integer restantes = total == null ? null : total - primeiroEmAberto.numero() + 1;
         return new ArquivoIcs.Evento(
                 "conta-" + conta.getId() + "@guarda",
                 inicio,
@@ -122,15 +126,15 @@ public class CalendarioDasContasService {
      * </ul>
      * Sem isso, o calendário pularia os meses que não têm o dia (RFC 5545).
      *
-     * @param restantes quantas parcelas faltam, só na parcelada ({@code COUNT})
+     * @param restantes quantos vencimentos faltam ({@code COUNT}), ou {@code null} na conta sem fim
      */
     static String regra(Repeticao repeticao, LocalDate primeiro, Integer restantes) {
         return switch (repeticao) {
             case NAO_REPETE -> null;
             case ANUAL -> primeiro.getMonth() == Month.FEBRUARY && primeiro.getDayOfMonth() == 29
                     ? "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1" : "FREQ=YEARLY";
-            case MENSAL -> mensal(primeiro.getDayOfMonth());
-            case PARCELADA -> mensal(primeiro.getDayOfMonth()) + ";COUNT=" + restantes;
+            case MENSAL, PARCELADA -> mensal(primeiro.getDayOfMonth())
+                    + (restantes == null ? "" : ";COUNT=" + restantes);
         };
     }
 
@@ -149,15 +153,17 @@ public class CalendarioDasContasService {
         return acao + conta.getDescricao() + (comValor ? " · " + dinheiro(conta.getValor()) : "");
     }
 
-    /** A categoria e, na parcelada, as parcelas que faltam ("Parcelas 3 a 10 de 10"). */
+    /** A categoria e, na conta que tem fim, o que falta ("Parcelas 3 a 10 de 10", "Meses 3 a 12 de 12"). */
     private static String descricao(Conta conta, CalendarioDeVencimentos.Vencimento primeiroEmAberto) {
         String descricao = "Categoria: " + conta.getCategoria().getNome();
-        if (conta.getRepeticao() == Repeticao.PARCELADA) {
-            descricao += primeiroEmAberto.parcela().equals(conta.getParcelas())
-                    ? "\nÚltima parcela (%d de %d)".formatted(conta.getParcelas(), conta.getParcelas())
-                    : "\nParcelas %d a %d de %d".formatted(primeiroEmAberto.parcela(), conta.getParcelas(), conta.getParcelas());
+        Integer total = conta.totalDeVencimentos();
+        if (total == null) {
+            return descricao;
         }
-        return descricao;
+        boolean parcelada = conta.getRepeticao() == Repeticao.PARCELADA;
+        return descricao + (primeiroEmAberto.numero().equals(total)
+                ? "\n%s (%d de %d)".formatted(parcelada ? "Última parcela" : "Último mês", total, total)
+                : "\n%s %d a %d de %d".formatted(parcelada ? "Parcelas" : "Meses", primeiroEmAberto.numero(), total, total));
     }
 
     /** {@code R$ 1.234,50}. */

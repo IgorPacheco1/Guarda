@@ -20,6 +20,10 @@ public interface ContaPagamentoRepository extends JpaRepository<ContaPagamento, 
     /** O pagamento de um vencimento, para desfazer. */
     Optional<ContaPagamento> findByUsuarioIdAndContaIdAndVencimento(UUID usuarioId, UUID contaId, LocalDate vencimento);
 
+    /** O vencimento mais adiante que já foi pago na conta, ou vazio se nenhum foi (#400). */
+    @Query("SELECT MAX(p.vencimento) FROM ContaPagamento p WHERE p.usuarioId = :usuarioId AND p.contaId = :contaId")
+    Optional<LocalDate> buscarUltimoVencimentoPago(@Param("usuarioId") UUID usuarioId, @Param("contaId") UUID contaId);
+
     /** Um pagamento com o valor e a data do lançamento que ele gerou (#302). */
     interface PagamentoComLancamento {
         UUID getContaId();
