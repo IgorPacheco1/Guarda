@@ -69,10 +69,16 @@ const CATEGORIAS_DO_SISTEMA: Record<
   ],
 }
 
-/** "Alimentação fora" vira "categoria-alimentacao-fora". */
-function idDaCategoria(nome: string): string {
-  const semAcento = nome.normalize('NFD').replace(/[̀-ͯ]/g, '')
-  return `categoria-${semAcento.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+/**
+ * Um id fixo por categoria, no formato dos ids da API (UUID): a Busca ignora no endereço um id de
+ * outro formato, e o link de uma categoria mostraria todos os lançamentos.
+ */
+export function idDaCategoria(nome: string): string {
+  const nomes = Object.values(CATEGORIAS_DO_SISTEMA)
+    .flat()
+    .map(([daLista]) => daLista)
+  const numero = nomes.indexOf(nome) + 1
+  return `00000000-0000-4000-8000-${String(numero).padStart(12, '0')}`
 }
 
 /** Lançamentos de um mês típico: dia, valor, categoria e descrição. */

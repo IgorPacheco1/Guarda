@@ -31,7 +31,11 @@ import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
 import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
-import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
+import {
+  buscarResumo,
+  buscarResumoDiario,
+  buscarResumoMensal,
+} from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import {
   atualizarTransacao,
@@ -44,13 +48,14 @@ import { servidor } from '../testes/servidor.ts'
 import { respostasDaDemonstracao } from './api.ts'
 import {
   criarBancoDeExemplo,
+  idDaCategoria,
   USUARIO_DE_EXEMPLO,
   type BancoDaDemonstracao,
 } from './banco.ts'
 
 const NOVEMBRO = { de: '2026-11-01', ate: '2026-11-30' }
-const MERCADO = 'categoria-mercado'
-const SALARIO = 'categoria-salario'
+const MERCADO = idDaCategoria('Mercado')
+const SALARIO = idDaCategoria('Salário')
 
 /** O status do erro que a promessa devolveu (ou falha o teste, se ela não falhar). */
 async function statusDoErro(promessa: Promise<unknown>): Promise<number> {
@@ -260,7 +265,7 @@ describe('API da demonstração (#162)', () => {
         valor: 32.5,
         data: '2026-11-18',
         descricao: '  Almoço ',
-        categoriaId: 'categoria-alimentacao-fora',
+        categoriaId: idDaCategoria('Alimentação fora'),
       }
       const criada = await criarTransacao(nova)
       expect(criada).toMatchObject({ descricao: 'Almoço', valor: 32.5 })
@@ -557,6 +562,21 @@ describe('API da demonstração (#162)', () => {
       expect(porDia.dias[29].data).toBe('2026-11-30')
       expect(porDia.total).toBe((await buscarSaldo(NOVEMBRO)).despesas)
     })
+
+    it('os totais por mês começam no primeiro lançamento e batem com o saldo (#399)', async () => {
+      const { de, meses, saldo } = await buscarResumoMensal({
+        ate: '2026-11-30',
+      })
+
+      expect(de).toBe('2026-09-01')
+      expect(meses.map(({ mes }) => mes)).toEqual([
+        '2026-09',
+        '2026-10',
+        '2026-11',
+      ])
+      expect(meses[2].despesas).toBe((await buscarSaldo(NOVEMBRO)).despesas)
+      expect(saldo).toBe((await buscarSaldo({ de, ate: '2026-11-30' })).saldo)
+    })
   })
 
   describe('contas (#305)', () => {
@@ -593,7 +613,7 @@ describe('API da demonstração (#162)', () => {
       const criada = await criarConta({
         descricao: ' Academia ',
         valor: 120,
-        categoriaId: 'categoria-saude',
+        categoriaId: idDaCategoria('Saúde'),
         primeiroVencimento: '2026-11-25',
         repeticao: 'PARCELADA',
         parcelas: 3,
@@ -608,7 +628,7 @@ describe('API da demonstração (#162)', () => {
       const editada = await atualizarConta(criada.id, {
         descricao: 'Academia',
         valor: 130,
-        categoriaId: 'categoria-saude',
+        categoriaId: idDaCategoria('Saúde'),
         primeiroVencimento: '2026-11-25',
         repeticao: 'MENSAL',
       })

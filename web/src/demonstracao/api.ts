@@ -30,6 +30,7 @@ import {
   paraTextoDaApi,
   somarAnos,
 } from '../formatacao/datas.ts'
+import { resumoMensal } from '../offline/calculos.ts'
 import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
 import { criarBancoDeExemplo, type BancoDaDemonstracao } from './banco.ts'
 
@@ -667,6 +668,18 @@ export function respostasDaDemonstracao(
         })
       }
       return HttpResponse.json({ de, ate, total: somar(despesas), dias })
+    }),
+
+    // Totais de cada mês (#398). Sem `de`, começa no mês do primeiro lançamento.
+    http.get(`${API}/resumo/mensal`, ({ request }) => {
+      const parametros = new URL(request.url).searchParams
+      const ate = parametros.get('ate') ?? ''
+      const primeira = banco.transacoes
+        .map((t) => t.data)
+        .filter((data) => data <= ate)
+        .sort()[0]
+      const de = parametros.get('de') ?? `${(primeira ?? ate).slice(0, 7)}-01`
+      return HttpResponse.json(resumoMensal(banco.transacoes, { de, ate }))
     }),
 
     // Qualquer outro pedido para a API para aqui, e nunca segue para a internet.
