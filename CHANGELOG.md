@@ -9,6 +9,11 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+### Adicionado
+- API: `GET /api/v1/resumo/mensal` (#398) dá as receitas, as despesas e o saldo de cada mês de um período de até
+  120 meses, com zero nos meses sem lançamento. Sem a data inicial, começa no primeiro lançamento da pessoa. É a
+  base da Visão geral.
+
 ### Alterado
 - Gasto por dia (#397): tocar numa barra ou arrastar o dedo mostra o dia e o valor, com um link para as
   despesas dele. Pelo teclado, as setas trocam o dia. O valor da média fica junto da linha tracejada, e o
