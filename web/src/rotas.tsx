@@ -4,6 +4,7 @@ import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagi
 import { AparelhoPagina } from './paginas/AparelhoPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
+import { ComoBaixarExtratoPagina } from './paginas/ComoBaixarExtratoPagina.tsx'
 import { ConfiraSeuEmailPagina } from './paginas/ConfiraSeuEmailPagina.tsx'
 import { ConfirmarEmailPagina } from './paginas/ConfirmarEmailPagina.tsx'
 import { ContaPagina } from './paginas/ContaPagina.tsx'
@@ -66,6 +67,10 @@ export const rotas: RouteObject[] = [
       { path: 'conta/privacidade', element: <PrivacidadePagina /> },
       { path: 'conta/exportar', element: <ExportarPagina /> },
       { path: 'conta/importar', element: <ImportarPagina /> },
+      {
+        path: 'conta/importar/como-baixar',
+        element: <ComoBaixarExtratoPagina />,
+      },
       { path: 'conta/aparelho', element: <AparelhoPagina /> },
       { path: 'lancamentos/:id', element: <EditarLancamentoPagina /> },
       { path: 'contas', element: <ContasPagina /> },
