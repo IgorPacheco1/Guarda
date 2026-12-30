@@ -6,6 +6,7 @@ import {
   percentual,
   resumo,
   resumoDiario,
+  resumoMensal,
   saldo,
   vencimentosDoPeriodo,
 } from './calculos.ts'
@@ -122,6 +123,30 @@ describe('as contas da API refeitas no app, sem internet (#336)', () => {
     expect(diario.dias[1]).toEqual({ data: '2026-11-02', total: 15 })
     expect(diario.dias[2]).toEqual({ data: '2026-11-03', total: 0 })
     expect(diario.dias[29]).toEqual({ data: '2026-11-30', total: 0 })
+  })
+
+  it('os totais por mês têm zero nos meses vazios e batem com o saldo (#399)', () => {
+    const transacoes = [
+      transacao({ id: 'a', data: '2026-10-31', valor: 999 }), // fora
+      transacao({ id: 'b', data: '2026-11-01', valor: 0.1 }),
+      transacao({ id: 'c', data: '2026-11-30', valor: 0.2 }),
+      transacao({
+        id: 'd',
+        data: '2027-01-05',
+        valor: 1000,
+        categoria: SALARIO_RESUMO,
+      }),
+    ]
+    const periodo = { de: '2026-11-01', ate: '2027-01-31' }
+
+    expect(resumoMensal(transacoes, periodo)).toEqual({
+      ...saldo(transacoes, periodo),
+      meses: [
+        { mes: '2026-11', receitas: 0, despesas: 0.3, saldo: -0.3 },
+        { mes: '2026-12', receitas: 0, despesas: 0, saldo: 0 },
+        { mes: '2027-01', receitas: 1000, despesas: 0, saldo: 1000 },
+      ],
+    })
   })
 
   it('a página vem da mais recente para a mais antiga, como a API', () => {

@@ -4,6 +4,7 @@ import type {
   Resumo,
   ResumoDaCategoria,
   ResumoDiario,
+  ResumoMensal,
   ResumoDoTipo,
   Saldo,
   TipoCategoria,
@@ -11,6 +12,7 @@ import type {
   Vencimento,
 } from '../api/tipos.ts'
 import type { FiltroDeTransacoes } from '../api/transacoes.ts'
+import { mesesEntre } from './copia.ts'
 
 /**
  * As contas que a API faz, refeitas no app para quando não há internet (#336, ADR-0041), a partir
@@ -147,6 +149,26 @@ export function resumoDiario(
   }))
   const total = [...porDia.values()].reduce((soma, valor) => soma + valor, 0)
   return { de: periodo.de, ate: periodo.ate, total: reais(total), dias }
+}
+
+/** `GET /resumo/mensal` (#398): os totais de cada mês, com zero nos meses sem lançamento. */
+export function resumoMensal(
+  transacoes: Transacao[],
+  periodo: Periodo,
+): ResumoMensal {
+  const doPeriodoPedido = doPeriodo(transacoes, periodo)
+  const meses = mesesEntre(periodo.de, periodo.ate).map((mes) => {
+    const {
+      receitas,
+      despesas,
+      saldo: sobra,
+    } = saldo(
+      doPeriodoPedido.filter(({ data }) => data.startsWith(mes)),
+      periodo,
+    )
+    return { mes, receitas, despesas, saldo: sobra }
+  })
+  return { ...saldo(doPeriodoPedido, periodo), meses }
 }
 
 /**

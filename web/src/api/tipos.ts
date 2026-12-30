@@ -34,6 +34,10 @@ export type ResumoDaCategoria = Esquemas['ResumoDaCategoria']
 export type ResumoDiario = Esquemas['ResumoDiarioResponse']
 export type GastoDoDia = Esquemas['GastoDoDia']
 
+/** Receitas, despesas e saldo de cada mês do período (#398), com zero nos meses sem lançamento. */
+export type ResumoMensal = Esquemas['ResumoMensalResponse']
+export type TotalDoMes = Esquemas['TotalDoMes']
+
 /** Período com os dois dias incluídos, no formato da API ("2026-11-01"). */
 export type Periodo = { de: string; ate: string }
 

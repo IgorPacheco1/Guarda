@@ -1,12 +1,17 @@
 import { ErroDaApi } from '../api/cliente.ts'
 import { listarVencimentos } from '../api/contas.ts'
-import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
+import {
+  buscarResumo,
+  buscarResumoDiario,
+  buscarResumoMensal,
+} from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import type {
   PaginaDeTransacoes,
   Periodo,
   Resumo,
   ResumoDiario,
+  ResumoMensal,
   Saldo,
   Transacao,
   Vencimento,
@@ -109,6 +114,32 @@ export function buscarResumoDiarioOuCopia(
     async () => {
       const transacoes = await transacoesDoPeriodo(periodo)
       return transacoes && calculos.resumoDiario(transacoes, periodo)
+    },
+  )
+}
+
+/**
+ * Os totais de cada mês, para a Visão geral (#399). A cópia só tem 12 meses: um período maior, ou
+ * "tudo" (sem `de`), soma só a parte guardada, e a tela avisa qual é. Como na API, "tudo" começa no
+ * mês do primeiro lançamento.
+ */
+export function buscarResumoMensalOuCopia(periodo: {
+  de?: string
+  ate: string
+}): Promise<ResumoMensal> {
+  return comCopia(
+    () => buscarResumoMensal(periodo),
+    async () => {
+      const info = await lerInfo()
+      const transacoes = await lerTodasAsTransacoes()
+      if (!info || !transacoes) return undefined
+      const ate = periodo.ate > info.ate ? info.ate : periodo.ate
+      // A cópia vem em ordem de data: a primeira é a mais antiga.
+      const primeira = transacoes.find(({ data }) => data <= ate)?.data ?? ate
+      const pedido = periodo.de ?? `${primeira.slice(0, 7)}-01`
+      const de = pedido < info.de ? info.de : pedido
+      if (de > ate) return undefined
+      return calculos.resumoMensal(transacoes, { de, ate })
     },
   )
 }
