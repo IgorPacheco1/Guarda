@@ -93,6 +93,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cartoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca um cartão pelo id */
+        get: operations["buscar_3"];
+        /**
+         * Edita um cartão
+         * @description Substitui todos os campos. Os dias novos só valem para as compras novas: as que já estão numa fatura continuam nela.
+         */
+        put: operations["atualizar_3"];
+        post?: never;
+        /** Exclui um cartão sem compras */
+        delete: operations["excluir_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cartoes/{id}/arquivado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Arquiva um cartão, ou traz de volta
+         * @description O arquivado some das escolhas ao lançar, e as compras dele continuam no histórico.
+         */
+        put: operations["arquivar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transacoes": {
         parameters: {
             query?: never;
@@ -230,6 +272,30 @@ export interface paths {
          * @description O nome é único sem diferenciar maiúsculas, inclusive em relação às categorias do sistema. Espaços nas pontas são removidos.
          */
         post: operations["criar_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cartoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os cartões
+         * @description Em ordem alfabética, com os arquivados no fim (`arquivado`).
+         */
+        get: operations["listar_3"];
+        put?: never;
+        /**
+         * Cadastra um cartão
+         * @description O apelido recusa um número de cartão (13 dígitos ou mais): o Guardá não guarda esse dado.
+         */
+        post: operations["criar_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -514,7 +580,7 @@ export interface paths {
          * Exclui a conta
          * @description Pede a senha e apaga a conta com todos os dados (categorias personalizadas e transações). Não tem volta. Encerra todas as sessões, inclusive esta.
          */
-        delete: operations["excluir_3"];
+        delete: operations["excluir_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -899,6 +965,91 @@ export interface components {
              * @example verde
              */
             cor: string;
+        };
+        CartaoRequest: {
+            /**
+             * @description Como a pessoa chama o cartão, até 50 caracteres. Um número de cartão é recusado.
+             * @example Roxinho
+             */
+            apelido: string;
+            /**
+             * @description Nome da cor (uma das 12 do app, ADR-0031).
+             * @example roxo
+             */
+            cor: string;
+            /**
+             * Format: int32
+             * @description O dia em que a fatura fecha, de 1 a 31. Num mês mais curto, vale o último dia.
+             * @example 28
+             */
+            diaFechamento: number;
+            /**
+             * Format: int32
+             * @description O dia em que a fatura vence, de 1 a 31. Num mês mais curto, vale o último dia.
+             * @example 5
+             */
+            diaVencimento: number;
+            /**
+             * @description Opcional: o limite do cartão, sempre positivo, com até 2 casas decimais. Só informa.
+             * @example 3000
+             */
+            limite?: number;
+            /**
+             * @description Se a fatura aparece junto das próximas contas do Mês.
+             * @example true
+             */
+            nasProximasContas: boolean;
+        };
+        CartaoResponse: {
+            /**
+             * Format: uuid
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id: string;
+            /** @example Roxinho */
+            apelido: string;
+            /**
+             * @description Uma das 12 cores do app.
+             * @example roxo
+             */
+            cor: string;
+            /**
+             * Format: int32
+             * @example 28
+             */
+            diaFechamento: number;
+            /**
+             * Format: int32
+             * @example 5
+             */
+            diaVencimento: number;
+            /**
+             * @description O limite; null quando não informado.
+             * @example 3000
+             */
+            limite: number | null;
+            /**
+             * @description Se a fatura aparece junto das próximas contas do Mês.
+             * @example true
+             */
+            nasProximasContas: boolean;
+            /**
+             * @description true: não aparece mais para escolher ao lançar.
+             * @example false
+             */
+            arquivado: boolean;
+            /**
+             * @description true: tem compras, então só pode ser arquivado, e não excluído.
+             * @example false
+             */
+            temCompras: boolean;
+        };
+        ArquivarCartaoRequest: {
+            /**
+             * @description `true` arquiva; `false` traz o cartão de volta.
+             * @example true
+             */
+            arquivado: boolean;
         };
         CriarTransacaoRequest: {
             /**
@@ -2059,6 +2210,217 @@ export interface operations {
             };
         };
     };
+    buscar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O cartão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartaoResponse"];
+                };
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atualizar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Cartão editado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartaoResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`) ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluir_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cartão excluído. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O cartão tem compras: só pode ser arquivado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    arquivar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArquivarCartaoRequest"];
+            };
+        };
+        responses: {
+            /** @description O cartão, com a situação nova. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartaoResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`) ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listar: {
         parameters: {
             query?: {
@@ -2565,6 +2927,77 @@ export interface operations {
             };
             /** @description Já existe uma categoria com esse nome. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Os cartões da pessoa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartaoResponse"][];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criar_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Cartão cadastrado. O cabeçalho `Location` aponta para ele. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartaoResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`). */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3367,7 +3800,7 @@ export interface operations {
             };
         };
     };
-    excluir_3: {
+    excluir_4: {
         parameters: {
             query?: never;
             header?: never;
