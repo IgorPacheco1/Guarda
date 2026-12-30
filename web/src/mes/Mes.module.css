@@ -49,6 +49,22 @@
   cursor: progress;
 }
 
+/* "Visão geral" (#399): uma linha própria embaixo do mês, porque no topo não cabe mais nada. */
+.visaoGeral {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  margin-bottom: var(--espaco-4);
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  color: var(--cor-texto);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
 .saldo {
   display: flex;
   flex-direction: column;
@@ -629,6 +645,7 @@
 .areaDoGrafico {
   border-radius: var(--raio-pequeno);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* a coluna marcada já mostra o toque */
   touch-action: pan-y;
   user-select: none;
 }

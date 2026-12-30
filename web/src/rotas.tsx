@@ -23,6 +23,7 @@ import { PoliticaDePrivacidadePagina } from './paginas/PoliticaDePrivacidadePagi
 import { PrivacidadePagina } from './paginas/PrivacidadePagina.tsx'
 import { TermosDeUsoPagina } from './paginas/TermosDeUsoPagina.tsx'
 import { TrocarSenhaPagina } from './paginas/TrocarSenhaPagina.tsx'
+import { VisaoGeralPagina } from './paginas/VisaoGeralPagina.tsx'
 import { RotaProtegida } from './sessao/RotaProtegida.tsx'
 
 /**
@@ -57,6 +58,7 @@ export const rotas: RouteObject[] = [
     children: [
       { index: true, element: <LancarPagina /> },
       { path: 'mes', element: <MesPagina /> },
+      { path: 'visao-geral', element: <VisaoGeralPagina /> },
       { path: 'buscar', element: <BuscarPagina /> },
       { path: 'categorias', element: <CategoriasPagina /> },
       { path: 'conta', element: <ContaPagina /> },
