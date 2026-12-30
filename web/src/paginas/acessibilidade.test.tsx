@@ -347,6 +347,14 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Como baixar o extrato do banco, com todos os blocos abertos (#401)', async () => {
+    renderizarApp('/conta/importar/como-baixar')
+    // O jsdom não fecha os outros `details` do mesmo nome: dá para conferir todos juntos.
+    for (const bloco of document.querySelectorAll('details')) bloco.open = true
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Importar extrato: indicar as colunas de um CSV desconhecido (#277)', async () => {
     servidor.use(
       http.post(`${API}/importacoes/previa`, () =>

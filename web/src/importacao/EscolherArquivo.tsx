@@ -1,5 +1,6 @@
 import { CreditCard, FileText, ShieldCheck, Table, Upload } from 'lucide-react'
 import { useId, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router'
 import { fazerPrevia } from '../api/importacao.ts'
 import type { PreviaDaImportacao } from '../api/tipos.ts'
 import formulario from '../componentes/Formulario.module.css'
@@ -56,6 +57,9 @@ export function EscolherArquivo({ aoLer, aoPedirColunas }: Props) {
         Baixe o extrato no app ou no site do seu banco e escolha o arquivo aqui.
         Você revisa tudo antes de salvar.
       </p>
+      <Link to="/conta/importar/como-baixar" className={styles.comoBaixar}>
+        Como baixar o extrato do seu banco
+      </Link>
 
       {/* O campo do arquivo fica escondido; a área toda é o rótulo dele, e o foco do teclado
           aparece nela. Sem "accept": alguns celulares não reconhecem o .ofx e escondem o
@@ -117,17 +121,6 @@ export function EscolherArquivo({ aoLer, aoPedirColunas }: Props) {
           />
         </div>
       </section>
-
-      <details className={styles.detalhes}>
-        <summary className={styles.resumoDosDetalhes}>
-          Como baixar o extrato do Nubank
-        </summary>
-        <ol className={styles.passos}>
-          <li>No app do Nubank, abra a conta ou a fatura do cartão.</li>
-          <li>Toque em pedir ou exportar o extrato e escolha o período.</li>
-          <li>Escolha o formato OFX ou CSV. O arquivo chega no seu e-mail.</li>
-        </ol>
-      </details>
 
       <p className={styles.nota}>
         <ShieldCheck size={18} aria-hidden="true" />
