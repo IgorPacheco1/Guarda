@@ -69,6 +69,7 @@ class IsolamentoEntreUsuariosApiTests {
     private static final String CABECALHO_CSRF = "X-XSRF-TOKEN";
     private static final String CATEGORIAS = "/api/v1/categorias";
     private static final String TRANSACOES = "/api/v1/transacoes";
+    private static final String CARTOES = "/api/v1/cartoes";
     private static final String PERIODO_DE = "2026-11-01";
     private static final String PERIODO_ATE = "2026-11-30";
 
@@ -324,6 +325,35 @@ class IsolamentoEntreUsuariosApiTests {
         }
     }
 
+    @Test
+    void cartaoDeOutraPessoaNaoApareceNemMuda() throws Exception {
+        // #403: cada uma com um cartão, com o próprio nome no apelido.
+        UUID daAna = idDe(como(ana, post(CARTOES), cartao("cartao-ana")).andExpect(status().isCreated()));
+        // Listar envia o cartão ao banco ainda como a Ana. No teste tudo é uma transação só, e sem isso ele
+        // só iria no pedido da Bia, em nome da Ana: o RLS recusaria.
+        como(ana, get(CARTOES)).andExpect(jsonPath("$", hasSize(1)));
+        UUID daBia = idDe(como(bia, post(CARTOES), cartao("cartao-bia")).andExpect(status().isCreated()));
+        como(bia, get(CARTOES)).andExpect(jsonPath("$", hasSize(1)));
+
+        for (var par : pares()) {
+            Pessoa eu = par.atacante();
+            Pessoa vitima = par.vitima();
+            String dela = CARTOES + "/" + (vitima == ana ? daAna : daBia);
+
+            como(eu, get(CARTOES)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].apelido").value("cartao-" + eu.nome()));
+            como(eu, get(dela)).andExpect(status().isNotFound());
+            como(eu, put(dela), cartao("invadido")).andExpect(status().isNotFound());
+            como(eu, put(dela + "/arquivado"), "{\"arquivado\": true}").andExpect(status().isNotFound());
+            como(eu, delete(dela)).andExpect(status().isNotFound());
+
+            como(vitima, get(dela)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.apelido").value("cartao-" + vitima.nome()))
+                    .andExpect(jsonPath("$.arquivado").value(false));
+        }
+    }
+
     // ================================================================ ids escolhidos pelo cliente
 
     @Test
@@ -401,6 +431,8 @@ class IsolamentoEntreUsuariosApiTests {
                 put(CATEGORIAS + "/" + bia.categoria()), delete(CATEGORIAS + "/" + bia.categoria()),
                 get(TRANSACOES), get(TRANSACOES + "/" + qualquer), post(TRANSACOES),
                 put(TRANSACOES + "/" + qualquer), delete(TRANSACOES + "/" + qualquer),
+                get(CARTOES), get(CARTOES + "/" + qualquer), post(CARTOES), put(CARTOES + "/" + qualquer),
+                put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE),
@@ -517,6 +549,12 @@ class IsolamentoEntreUsuariosApiTests {
         String descricaoJson = (descricao == null) ? "null" : "\"" + descricao + "\"";
         return "{%s\"valor\": %s, \"data\": \"%s\", \"descricao\": %s, \"categoriaId\": \"%s\"}"
                 .formatted(idJson, valor, data, descricaoJson, categoriaId);
+    }
+
+    private static String cartao(String apelido) {
+        return """
+                {"apelido": "%s", "cor": "roxo", "diaFechamento": 28, "diaVencimento": 5, "nasProximasContas": true}
+                """.formatted(apelido);
     }
 
     private static List<String> nomes(String json) {
