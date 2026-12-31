@@ -97,7 +97,23 @@ public class TransacaoService {
         validarPaginacao(pagina, tamanho);
         FiltroDeTransacoes filtroValidado = validarFiltro(filtro);
         Slice<Transacao> transacoes = repository.buscar(usuarioAtual.id(), filtroValidado, pagina - 1, tamanho);
-        return PaginaResponse.de(transacoes.map(TransacaoResponse::de));
+        Map<UUID, CompraDoLancamento> noCartao = noCartao(transacoes.getContent());
+        return PaginaResponse.de(transacoes.map(t -> TransacaoResponse.de(t, noCartao.get(t.getId()))));
+    }
+
+    /** Os lançamentos no formato da API, cada um com o cartão dele. Também usado na cópia offline (#407). */
+    public List<TransacaoResponse> responder(List<Transacao> transacoes) {
+        Map<UUID, CompraDoLancamento> noCartao = noCartao(transacoes);
+        return transacoes.stream().map(t -> TransacaoResponse.de(t, noCartao.get(t.getId()))).toList();
+    }
+
+    /** As compras no cartão entre os lançamentos, pelo id. Uma consulta para todos, e não uma por lançamento. */
+    private Map<UUID, CompraDoLancamento> noCartao(List<Transacao> transacoes) {
+        if (transacoes.isEmpty()) {
+            return Map.of();
+        }
+        return repository.buscarNoCartao(usuarioAtual.id(), transacoes.stream().map(Transacao::getId).toList()).stream()
+                .collect(Collectors.toMap(CompraDoLancamento::getTransacaoId, compra -> compra));
     }
 
     /** Receitas, despesas e saldo do período. Período sem transações dá tudo zero. */
@@ -247,7 +263,7 @@ public class TransacaoService {
     }
 
     public TransacaoResponse buscar(UUID id) {
-        return TransacaoResponse.de(buscarEntidade(id));
+        return responder(List.of(buscarEntidade(id))).getFirst();
     }
 
     @Transactional
@@ -296,7 +312,7 @@ public class TransacaoService {
                 normalizarDescricao(request.descricao()));
         // Não precisa chamar save(): a entidade foi lida nesta transação, então o Hibernate
         // percebe a mudança e faz o UPDATE sozinho no fim do método ("dirty checking").
-        return TransacaoResponse.de(transacao);
+        return responder(List.of(transacao)).getFirst();
     }
 
     @Transactional

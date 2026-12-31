@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -227,6 +228,21 @@ public interface TransacaoRepository extends JpaRepository<Transacao, UUID>, Jpa
     @Query(value = "SELECT EXISTS (SELECT 1 FROM transacao_excluida WHERE id = :id AND usuario_id = :usuarioId)",
             nativeQuery = true)
     boolean foiExcluida(@Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
+
+    /**
+     * O cartão, a compra, a parcela e a fatura dos lançamentos listados que são de um cartão (#407); os
+     * outros não vêm. Lê as tabelas do cartão direto em SQL, como a {@link #ehDeCompraParcelada}. Os
+     * apelidos vão entre aspas para o PostgreSQL não os deixar em minúsculas.
+     */
+    @Query(value = """
+            SELECT l.transacao_id AS "transacaoId", c.id AS "cartaoId", c.apelido AS "apelido", c.cor AS "cor",
+                   l.compra_id AS "compraId", l.parcela AS "parcela", l.total_parcelas AS "totalDeParcelas",
+                   to_char(l.mes_da_fatura, 'YYYY-MM') AS "fatura"
+            FROM cartao_lancamento l
+            JOIN cartao c ON c.id = l.cartao_id
+            WHERE l.usuario_id = :usuarioId AND l.transacao_id IN (:ids)
+            """, nativeQuery = true)
+    List<CompraDoLancamento> buscarNoCartao(@Param("usuarioId") UUID usuarioId, @Param("ids") Collection<UUID> ids);
 
     /**
      * O lançamento é uma parcela de uma compra parcelada no cartão (#404)? Lê a tabela do cartão direto

@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Formula;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -64,6 +65,14 @@ public class Transacao {
     /** Opcional. */
     @Column(length = 255)
     private String descricao;
+
+    /**
+     * O cartão em que a compra foi feita, ou {@code null} (#407). Só para o filtro da Busca: não é uma
+     * coluna desta tabela, e sim um pedaço de SQL que o Hibernate põe na consulta. Assim este pacote não
+     * depende do pacote cartao, que já depende dele. O índice único de {@code transacao_id} deixa barato.
+     */
+    @Formula("(SELECT l.cartao_id FROM cartao_lancamento l WHERE l.transacao_id = id)")
+    private UUID cartaoId;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
