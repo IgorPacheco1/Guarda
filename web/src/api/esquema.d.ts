@@ -115,6 +115,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cartoes/{id}/faturas/{mes}/pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marca a fatura como paga
+         * @description Não cria lançamento e não muda nenhum saldo. Marcar de novo troca o dia e confirma o total de agora, para uma fatura que mudou depois de paga.
+         */
+        put: operations["pagarFatura"];
+        post?: never;
+        /**
+         * Desfaz o pagamento da fatura
+         * @description Só tira a marca. Nenhum saldo muda.
+         */
+        delete: operations["desfazerPagamentoDaFatura"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cartoes/{id}/arquivado": {
         parameters: {
             query?: never;
@@ -312,7 +336,7 @@ export interface paths {
         };
         /**
          * Lista os cartões
-         * @description Em ordem alfabética, com os arquivados no fim (`arquivado`).
+         * @description Em ordem alfabética, com os arquivados no fim (`arquivado`). Cada um traz a fatura a pagar, a aberta e o limite usado.
          */
         get: operations["listar_3"];
         put?: never;
@@ -731,6 +755,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cartoes/{id}/faturas/{mes}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Busca uma fatura, com as compras
+         * @description A situação é calculada com o dia de hoje em Brasília: `FUTURA`, `ABERTA`, `FECHADA`, `ATRASADA` ou `PAGA`. Um mês sem compras vem com o total zero.
+         */
+        get: operations["buscarFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/verificacao": {
         parameters: {
             query?: never;
@@ -1088,6 +1132,132 @@ export interface components {
              * @example false
              */
             temCompras: boolean;
+            /**
+             * @description Tudo que ainda não foi pago, com as parcelas futuras. Vem mesmo sem `limite`.
+             * @example 1574.5
+             */
+            limiteUsado: number;
+            /** @description A fatura fechada mais antiga que ainda não foi paga; null se não há. */
+            faturaAPagar: components["schemas"]["ResumoDaFatura"];
+            /** @description A que recebe as compras de hoje, com o total até agora. */
+            faturaAberta: components["schemas"]["ResumoDaFatura"];
+        };
+        ResumoDaFatura: {
+            /**
+             * @description O mês do vencimento.
+             * @example 2027-01
+             */
+            mes: string;
+            /**
+             * Format: date
+             * @example 2026-12-28
+             */
+            fechamento: string;
+            /**
+             * Format: date
+             * @example 2027-01-05
+             */
+            vencimento: string;
+            /**
+             * @description Despesas menos estornos. Negativo é crédito.
+             * @example 570.2
+             */
+            total: number;
+            /**
+             * @example FECHADA
+             * @enum {string}
+             */
+            situacao: "FUTURA" | "ABERTA" | "FECHADA" | "ATRASADA" | "PAGA";
+        };
+        PagarFaturaRequest: {
+            /**
+             * Format: date
+             * @description O dia em que a fatura foi paga (AAAA-MM-DD), até hoje.
+             * @example 2027-01-05
+             */
+            pagaEm: string;
+        };
+        CompraDaFatura: {
+            /**
+             * Format: uuid
+             * @description O id do lançamento (`/transacoes/{id}`).
+             */
+            lancamentoId: string;
+            /**
+             * Format: uuid
+             * @description O id da compra (`/cartoes/compras/{compraId}`).
+             */
+            compraId: string;
+            /** @example Mochila */
+            descricao: string | null;
+            /**
+             * @description Sempre positivo. Categoria de RECEITA é estorno.
+             * @example 133.3
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2026-12-06
+             */
+            data: string;
+            /**
+             * Format: int32
+             * @example 1
+             */
+            parcela: number;
+            /**
+             * Format: int32
+             * @example 3
+             */
+            totalDeParcelas: number;
+            categoria: components["schemas"]["CategoriaResumo"];
+        };
+        FaturaResponse: {
+            /** Format: uuid */
+            cartaoId: string;
+            /**
+             * @description O mês do vencimento.
+             * @example 2027-01
+             */
+            mes: string;
+            /**
+             * Format: date
+             * @example 2026-12-28
+             */
+            fechamento: string;
+            /**
+             * Format: date
+             * @example 2027-01-05
+             */
+            vencimento: string;
+            /**
+             * @description A soma das `compras`: despesas menos estornos. Negativo é crédito.
+             * @example 570.2
+             */
+            total: number;
+            /**
+             * @example PAGA
+             * @enum {string}
+             */
+            situacao: "FUTURA" | "ABERTA" | "FECHADA" | "ATRASADA" | "PAGA";
+            /**
+             * Format: date
+             * @description O dia do pagamento; null se não foi paga.
+             * @example 2027-01-05
+             */
+            pagaEm: string | null;
+            /**
+             * @description O total quando foi marcada como paga; null se não foi.
+             * @example 570.2
+             */
+            totalPago: number | null;
+            /**
+             * @description true: está paga, e o total mudou depois disso.
+             * @example false
+             */
+            mudouDepoisDePaga: boolean;
+            /** @description Da mais recente para a mais antiga. */
+            compras: components["schemas"]["CompraDaFatura"][];
         };
         ArquivarCartaoRequest: {
             /**
@@ -2537,6 +2707,116 @@ export interface operations {
             };
             /** @description O cartão tem compras: só pode ser arquivado. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    pagarFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /**
+                 * @description O mês do vencimento, no formato AAAA-MM.
+                 * @example 2027-01
+                 */
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagarFaturaRequest"];
+            };
+        };
+        responses: {
+            /** @description A fatura, paga. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FaturaResponse"];
+                };
+            };
+            /** @description Dia no futuro (`pagaEm`), fatura sem compras ou mês inválido (`mes`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desfazerPagamentoDaFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /**
+                 * @description O mês do vencimento, no formato AAAA-MM.
+                 * @example 2027-01
+                 */
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desfeito. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mês fora do formato AAAA-MM ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado, ou a fatura não está paga. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4502,6 +4782,60 @@ export interface operations {
             };
             /** @description Opção inválida: tipo desconhecido ou nome com mais de 60 caracteres (`nome`). */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /**
+                 * @description O mês do vencimento, no formato AAAA-MM.
+                 * @example 2027-01
+                 */
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A fatura. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FaturaResponse"];
+                };
+            };
+            /** @description Mês fora do formato AAAA-MM ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
