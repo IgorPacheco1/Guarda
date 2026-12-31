@@ -12,6 +12,9 @@ import java.util.UUID;
 /** Acesso ao banco para as parcelas das compras. Toda consulta filtra pela dona, além do RLS (ADR-0034). */
 public interface CartaoLancamentoRepository extends JpaRepository<CartaoLancamento, UUID> {
 
+    /** Se o lançamento já é de um cartão. */
+    boolean existsByUsuarioIdAndTransacaoId(UUID usuarioId, UUID transacaoId);
+
     /**
      * As parcelas de uma compra, da primeira para a última, já com o lançamento e a categoria. Vazia se
      * a compra não existe ou é de outra pessoa. Uma parcela excluída sozinha não vem.

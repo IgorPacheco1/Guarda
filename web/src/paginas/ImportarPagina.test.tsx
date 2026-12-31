@@ -11,6 +11,7 @@ const PREVIA: PreviaDaImportacao = {
   origem: 'Nubank (conta)',
   de: '2026-11-02',
   ate: '2026-11-28',
+  deCartao: false,
   lancamentos: [
     {
       data: '2026-11-02',

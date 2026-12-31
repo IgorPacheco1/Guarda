@@ -137,9 +137,18 @@ export function FaturaPagina() {
           <CartaoDaFatura fatura={estado.fatura} aoMudar={trocarFatura} />
           <ComprasDaFatura compras={estado.fatura.compras} />
           {cartao && !cartao.arquivado && (
-            <Link to={`/?cartao=${cartao.id}`} className={styles.lancar}>
-              Lançar compra neste cartão
-            </Link>
+            <>
+              <Link to={`/?cartao=${cartao.id}`} className={styles.lancar}>
+                Lançar compra neste cartão
+              </Link>
+              {/* O arquivo do banco, já com o cartão e o mês escolhidos (#410). */}
+              <Link
+                to={`/conta/importar?cartao=${cartao.id}&fatura=${estado.fatura.mes}`}
+                className={styles.lancar}
+              >
+                Importar esta fatura
+              </Link>
+            </>
           )}
         </div>
       )}

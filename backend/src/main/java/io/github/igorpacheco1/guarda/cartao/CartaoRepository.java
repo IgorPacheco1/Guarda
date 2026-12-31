@@ -16,6 +16,8 @@ public interface CartaoRepository extends JpaRepository<Cartao, UUID> {
 
     Optional<Cartao> findByIdAndUsuarioId(UUID id, UUID usuarioId);
 
+    boolean existsByUsuarioId(UUID usuarioId);
+
     /** Os cartões da pessoa: primeiro os em uso, depois os arquivados, em ordem alfabética. */
     @Query("""
             SELECT c FROM Cartao c

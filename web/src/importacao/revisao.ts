@@ -20,14 +20,15 @@ export type ItemDaRevisao = {
 export type FiltroDaRevisao = 'todos' | 'novos' | 'revisar'
 
 /**
- * Os itens no começo da revisão: os novos já marcados; os possíveis duplicados desmarcados, com
+ * Os itens no começo da revisão: os novos já marcados, e também os que só vão mudar para o cartão (#410),
+ * porque eles não criam nada; os possíveis duplicados desmarcados, com
  * o motivo na tela (decisão 6b do M8), para a pessoa marcar só se quiser.
  */
 export function itensDaPrevia(previa: PreviaDaImportacao): ItemDaRevisao[] {
   return previa.lancamentos.map((linha, chave) => ({
     chave,
     linha,
-    marcado: linha.situacao === 'NOVO',
+    marcado: linha.situacao === 'NOVO' || linha.situacao === 'FORA_DO_CARTAO',
     categoria: linha.categoriaSugerida,
   }))
 }
@@ -106,6 +107,11 @@ export function paraSalvar(itens: ItemDaRevisao[]): LancamentoImportado[] {
       descricao: linha.descricao,
       categoriaId: categoria.id,
       idExterno: linha.idExterno,
+      parcela: linha.parcela,
+      totalDeParcelas: linha.totalDeParcelas,
+      // Já existe fora do cartão: vai para ele, em vez de criar outro (#410).
+      lancamentoId:
+        linha.situacao === 'FORA_DO_CARTAO' ? linha.parecido?.id : undefined,
     }))
 }
 
@@ -118,9 +124,17 @@ export function mesMaisRecente(lancamentos: LancamentoImportado[]): Mes {
   return maisRecente.slice(0, 7) as Mes
 }
 
-/** Por que um possível duplicado chegou desmarcado (decisão 6b do M8). */
+/** Por que um possível duplicado chegou desmarcado (decisão 6b do M8), ou o que muda ao salvar (#410). */
 export function motivoDaRevisao(item: ItemDaRevisao): string | undefined {
-  const { situacao, parecido } = item.linha
+  const { situacao, parecido, tipo } = item.linha
+  if (situacao === 'FORA_DO_CARTAO') {
+    return 'Já está no app, fora do cartão. Ao salvar, ele passa para o cartão, sem contar duas vezes.'
+  }
+  if (situacao === 'PAGAMENTO_DA_FATURA') {
+    return tipo === 'DESPESA'
+      ? 'Pagamento da fatura do cartão. As compras já contam como gasto: se marcar, ele conta de novo.'
+      : 'Pagamento da fatura, e não uma compra ou um estorno.'
+  }
   if (situacao === 'JA_IMPORTADO') {
     return 'Já importado de outro extrato. Se marcar, ele é ignorado ao salvar.'
   }

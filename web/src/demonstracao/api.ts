@@ -25,7 +25,11 @@ import type {
   TransacaoEditada,
   Vencimento,
 } from '../api/tipos.ts'
-import { faturaDaCompra, resumoDaFatura } from '../cartoes/ciclo.ts'
+import {
+  faturaDaCompra,
+  fechamentoDaFatura,
+  resumoDaFatura,
+} from '../cartoes/ciclo.ts'
 import { dividirEmParcelas } from '../cartoes/parcelas.ts'
 import { validarCartao } from '../cartoes/validacao.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
@@ -356,21 +360,39 @@ export function respostasDaDemonstracao(
     }),
     // Prévia da importação (#277): um extrato de exemplo, qualquer que seja o arquivo. Na
     // demonstração não há servidor para ler o extrato de verdade.
-    http.post(`${API}/importacoes/previa`, () => {
+    http.post(`${API}/importacoes/previa`, async ({ request }) => {
       const naoLogado = exigirLogin()
       if (naoLogado) return naoLogado
-      return HttpResponse.json(previaDeExemplo(banco))
+      // O arquivo não é lido, só os campos: com um cartão escolhido, a prévia é a de uma fatura (#410).
+      const corpo = await request.text()
+      const campo = (nome: string) =>
+        corpo.split(`name="${nome}"\r\n\r\n`)[1]?.split('\r\n')[0] ?? ''
+      const noCartao = cartao(campo('cartaoId'))
+      return HttpResponse.json(
+        noCartao
+          ? previaDaFaturaDeExemplo(banco, noCartao, campo('fatura'))
+          : previaDeExemplo(banco),
+      )
     }),
     // Confirmar a importação (#278): salva tudo ou nada, como a API. Um lançamento já importado
     // (mesmo idExterno) é ignorado sem erro.
     http.post(`${API}/importacoes`, async ({ request }) => {
       const naoLogado = exigirLogin()
       if (naoLogado) return naoLogado
-      const { lancamentos } = (await request.json()) as ConfirmacaoDaImportacao
+      const { lancamentos, cartaoId, fatura } =
+        (await request.json()) as ConfirmacaoDaImportacao
+      const noCartao = cartaoId ? cartao(cartaoId) : undefined
+      if (cartaoId && !noCartao) return cartaoNaoEncontrado()
       if (lancamentos.some((l) => !categoria(l.categoriaId))) {
         return categoriaInvalida()
       }
-      const resultado = { salvos: 0, ignorados: 0, receitas: 0, despesas: 0 }
+      const resultado = {
+        salvos: 0,
+        ignorados: 0,
+        levadosParaOCartao: 0,
+        receitas: 0,
+        despesas: 0,
+      }
       for (const lancamento of lancamentos) {
         if (
           lancamento.idExterno &&
@@ -381,9 +403,29 @@ export function respostasDaDemonstracao(
         }
         if (lancamento.idExterno) banco.importados.add(lancamento.idExterno)
         const escolhida = categoria(lancamento.categoriaId)!
+        const doCartao = (compraId: string) =>
+          noCartao && {
+            id: noCartao.id,
+            apelido: noCartao.apelido,
+            cor: noCartao.cor,
+            compraId,
+            parcela: lancamento.parcela ?? 1,
+            totalDeParcelas: lancamento.totalDeParcelas ?? 1,
+            fatura: fatura!,
+          }
+        const existente = banco.transacoes.find(
+          (t) => t.id === lancamento.lancamentoId,
+        )
+        if (existente) {
+          existente.categoria = resumoDaCategoria(escolhida)
+          existente.cartao = doCartao(existente.id) ?? null
+          resultado.levadosParaOCartao++
+          continue
+        }
         const id = crypto.randomUUID()
         banco.transacoes.push({
           id,
+          cartao: doCartao(id) ?? null,
           valor: lancamento.valor,
           data: lancamento.data,
           descricao: lancamento.descricao?.trim() || null,
@@ -1283,6 +1325,91 @@ export function previaDeExemplo(
     origem: 'Extrato de exemplo',
     de: datas[0],
     ate: datas[datas.length - 1],
+    deCartao: false,
+    lancamentos: linhas,
+  }
+}
+
+/**
+ * A fatura de exemplo (#410): duas compras novas (uma parcelada), uma que já está no cartão e o pagamento
+ * da anterior, com as datas dentro da fatura escolhida.
+ */
+export function previaDaFaturaDeExemplo(
+  banco: BancoDaDemonstracao,
+  cartao: CartaoDaDemonstracao,
+  fatura: string,
+): PreviaDaImportacao {
+  const categoria = (nome: string) =>
+    banco.categorias.find((c) => c.nome === nome) ?? banco.categorias[0]
+  const fechamento = fechamentoDaFatura(cartao, fatura)
+  const linha = (
+    dias: number,
+    dados: Omit<LinhaDaPrevia, 'data' | 'tipo' | 'situacao'> &
+      Partial<LinhaDaPrevia>,
+  ): LinhaDaPrevia => ({
+    data: somarDias(fechamento, -dias),
+    tipo: 'DESPESA',
+    situacao: 'NOVO',
+    parcela: 1,
+    totalDeParcelas: 1,
+    ...dados,
+  })
+  const linhas = [
+    linha(3, {
+      descricao: 'LIVRARIA CENTRAL',
+      valor: 54.9,
+      categoriaSugerida: categoria('Educação'),
+    }),
+    linha(9, {
+      descricao: 'LOJA DE CASA',
+      valor: 89.9,
+      categoriaSugerida: categoria('Moradia'),
+      parcela: 2,
+      totalDeParcelas: 6,
+    }),
+    linha(25, {
+      descricao: 'Pagamento recebido',
+      valor: 480,
+      tipo: 'RECEITA',
+      categoriaSugerida:
+        banco.categorias.find((c) => c.tipo === 'RECEITA') ??
+        banco.categorias[0],
+      situacao: 'PAGAMENTO_DA_FATURA',
+    }),
+  ]
+  const jaNoCartao = banco.transacoes.find(
+    (t) =>
+      t.cartao?.id === cartao.id &&
+      t.cartao.fatura === fatura &&
+      t.categoria.tipo === 'DESPESA',
+  )
+  if (jaNoCartao) {
+    linhas.splice(2, 0, {
+      data: jaNoCartao.data,
+      descricao: (
+        jaNoCartao.descricao ?? jaNoCartao.categoria.nome
+      ).toUpperCase(),
+      valor: jaNoCartao.valor,
+      tipo: 'DESPESA',
+      categoriaSugerida: categoria(jaNoCartao.categoria.nome),
+      situacao: 'TALVEZ_JA_LANCADO',
+      parecido: {
+        id: jaNoCartao.id,
+        data: jaNoCartao.data,
+        valor: jaNoCartao.valor,
+        descricao: jaNoCartao.descricao ?? undefined,
+        categoria: jaNoCartao.categoria.nome,
+      },
+      parcela: jaNoCartao.cartao!.parcela,
+      totalDeParcelas: jaNoCartao.cartao!.totalDeParcelas,
+    })
+  }
+  const datas = linhas.map(({ data }) => data).sort()
+  return {
+    origem: 'Fatura de exemplo',
+    de: datas[0],
+    ate: datas[datas.length - 1],
+    deCartao: true,
     lancamentos: linhas,
   }
 }

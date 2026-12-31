@@ -230,7 +230,7 @@ export interface paths {
         put?: never;
         /**
          * Confirmar a importação
-         * @description Salva os lançamentos que a pessoa deixou marcados na revisão, numa transação só: um inválido não salva nenhum, e o erro diz qual (lancamentos[N].campo). Os que já foram importados antes (mesmo idExterno) são ignorados e contados, sem erro. Datas de até 5 anos atrás e 1 ano à frente.
+         * @description Salva os lançamentos que a pessoa deixou marcados na revisão, numa transação só: um inválido não salva nenhum, e o erro diz qual (lancamentos[N].campo). Os que já foram importados antes (mesmo idExterno) são ignorados e contados, sem erro. Datas de até 5 anos atrás e 1 ano à frente. Com `cartaoId` e `fatura`, tudo entra na fatura do cartão, e um item com `lancamentoId` leva para ele um lançamento que já existe.
          */
         post: operations["confirmar"];
         delete?: never;
@@ -250,7 +250,7 @@ export interface paths {
         put?: never;
         /**
          * Prévia da importação de um extrato
-         * @description Lê o extrato (OFX, CSV do Nubank ou CSV com as colunas indicadas) e devolve os lançamentos com a categoria sugerida e os que parecem já estar no app. Nada é gravado, e o arquivo não fica guardado. Até 2 MB e 1.000 lançamentos.
+         * @description Lê o extrato (OFX, CSV do Nubank ou CSV com as colunas indicadas) e devolve os lançamentos com a categoria sugerida e os que parecem já estar no app. Nada é gravado, e o arquivo não fica guardado. Até 2 MB e 1.000 lançamentos. Com `cartaoId` e `fatura`, o arquivo é a fatura de um cartão: as parcelas são reconhecidas, e cada linha é comparada com as compras dele.
          */
         post: operations["previa"];
         delete?: never;
@@ -1456,6 +1456,16 @@ export interface components {
         ConfirmarImportacaoRequest: {
             /** @description De 1 a 1.000 lançamentos. */
             lancamentos: components["schemas"]["LancamentoImportadoRequest"][];
+            /**
+             * Format: uuid
+             * @description O cartão da fatura importada. Sem ele, os lançamentos ficam fora de cartão.
+             */
+            cartaoId?: string;
+            /**
+             * @description Com o `cartaoId`: o mês do vencimento da fatura (AAAA-MM).
+             * @example 2027-01
+             */
+            fatura?: string;
         };
         LancamentoImportadoRequest: {
             /**
@@ -1482,6 +1492,23 @@ export interface components {
             categoriaId: string;
             /** @description Opcional: o idExterno que a prévia devolveu, sem mudar. Reconhece o lançamento numa reimportação. */
             idExterno?: string;
+            /**
+             * Format: int32
+             * @description Só numa fatura: qual parcela é. Sem ela, à vista.
+             * @example 2
+             */
+            parcela?: number;
+            /**
+             * Format: int32
+             * @description Só numa fatura: em quantas vezes foi a compra.
+             * @example 10
+             */
+            totalDeParcelas?: number;
+            /**
+             * Format: uuid
+             * @description Só numa fatura: um lançamento que já existe, fora do cartão, para levar a ele em vez de criar outro. Mantém o valor, a data e a descrição; a categoria pode mudar.
+             */
+            lancamentoId?: string;
         };
         ImportacaoConcluidaResponse: {
             /**
@@ -1496,6 +1523,12 @@ export interface components {
              * @example 0
              */
             ignorados: number;
+            /**
+             * Format: int32
+             * @description Quantos já estavam no app e passaram para o cartão da fatura. Não entram em `salvos` nem nas somas.
+             * @example 0
+             */
+            levadosParaOCartao: number;
             /**
              * @description Soma das receitas salvas.
              * @example 300
@@ -1553,11 +1586,23 @@ export interface components {
              * @example NOVO
              * @enum {string}
              */
-            situacao: "NOVO" | "TALVEZ_JA_LANCADO" | "JA_IMPORTADO";
+            situacao: "NOVO" | "TALVEZ_JA_LANCADO" | "JA_IMPORTADO" | "FORA_DO_CARTAO" | "PAGAMENTO_DA_FATURA";
             /** @description Hash que reconhece o lançamento numa reimportação; volta igual na confirmação. Falta quando o extrato não identifica o lançamento. */
             idExterno?: string;
-            /** @description Só em TALVEZ_JA_LANCADO: o lançamento parecido que já existe. */
+            /** @description Em TALVEZ_JA_LANCADO, o lançamento parecido que já existe. Em FORA_DO_CARTAO, o que vai para o cartão: o id dele volta na confirmação, em `lancamentoId`. */
             parecido?: components["schemas"]["LancamentoParecidoResponse"];
+            /**
+             * Format: int32
+             * @description Só numa fatura: qual parcela é (1 à vista).
+             * @example 2
+             */
+            parcela?: number;
+            /**
+             * Format: int32
+             * @description Só numa fatura: em quantas vezes (1 à vista). As outras parcelas não são criadas.
+             * @example 10
+             */
+            totalDeParcelas?: number;
         };
         PreviaDaImportacaoResponse: {
             /**
@@ -1577,6 +1622,11 @@ export interface components {
              * @example 2026-11-24
              */
             ate: string;
+            /**
+             * @description true: o próprio arquivo diz que é a fatura de um cartão.
+             * @example false
+             */
+            deCartao: boolean;
             /** @description Os lançamentos, na ordem do extrato. */
             lancamentos: components["schemas"]["LinhaDaPreviaResponse"][];
         };
@@ -3310,6 +3360,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
             500: {
                 headers: {
@@ -3332,6 +3391,13 @@ export interface operations {
                 colunaValor?: number;
                 /** @description Só para CSV não reconhecido: true se a despesa vem com sinal de menos. */
                 despesaNegativa?: boolean;
+                /** @description Só para a fatura de um cartão: qual cartão. */
+                cartaoId?: string;
+                /**
+                 * @description Só para a fatura de um cartão: o mês do vencimento (AAAA-MM).
+                 * @example 2027-01
+                 */
+                fatura?: string;
             };
             header?: never;
             path?: never;
@@ -3366,6 +3432,15 @@ export interface operations {
             };
             /** @description Sem login (ou sessão expirada). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

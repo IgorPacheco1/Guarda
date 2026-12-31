@@ -303,6 +303,36 @@
   font-size: var(--texto-pequeno);
 }
 
+/* "De onde é o arquivo?" e o aviso quando ele não combina com a escolha (#410). */
+.destino {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.avisoDoDestino {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  border: 1px solid var(--cor-destaque);
+  border-radius: var(--raio-medio);
+  font-size: var(--texto-pequeno);
+  line-height: 1.5;
+}
+
+.avisoDoDestino svg {
+  color: var(--cor-destaque);
+}
+
+.avisoDoDestino p {
+  margin: 0;
+}
+
+.avisoDoDestino button {
+  grid-column: 1 / -1;
+}
+
 /* Revisão (#278). */
 .revisao {
   display: flex;
