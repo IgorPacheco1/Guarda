@@ -9,6 +9,12 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+## [1.1.0] - 2027-01-01
+
+Cartão e visão geral (M12): cartão de crédito com parcelas e faturas, a soma de todos os meses, o gráfico que responde ao
+toque, contas com data para acabar e uma apresentação das funções. O banco ganha três tabelas e uma coluna; nada do que já
+existe muda.
+
 ### Adicionado
 - Apresentação das funções (#433): cinco passos curtos, com exemplos do app, na primeira vez que a pessoa abre o app
   neste aparelho; dá para pular. Quem já usa também vê uma vez e, nas próximas versões, só o que for novo. Na Conta,
@@ -63,12 +69,18 @@ primeiro número da versão.
   eixo mostra mais dias.
 
 ### Corrigido
+- Contas (#413): das 21h à meia-noite, uma conta que vencia hoje já aparecia como atrasada, e ficava de fora do arquivo do
+  calendário. O servidor usava o dia em UTC; agora, usa o de Brasília em tudo.
 - "Sem o lançamento aguardando envio", no quadro do saldo, tinha pouco contraste no tema escuro (#411).
 - A faixa "Sem internet" podia ficar presa no Mês depois que a conexão voltava, e as próximas contas continuavam vindo da
   cópia do aparelho (#409).
 - Demonstração (#399): tocar numa categoria abre a Busca só com os lançamentos dela. Antes, vinham todos.
 - Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
   letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
+
+### Segurança
+- Atualizações do Dependabot, entre elas o Maven Wrapper 3.4.0, e o `glob` 15.0.20 no build do app (#413): o `npm audit` fica
+  sem alertas. Nenhuma das falhas chegava ao app publicado.
 
 ## [1.0.0] - 2026-12-27
 
@@ -795,7 +807,8 @@ negócio: a aplicação sobe, conecta no PostgreSQL, aplica o schema e expõe o 
 ### Removido
 - Arquivos de IDE (`.idea/`) e banco de dados local (`data/*.db`) removidos do versionamento.
 
-[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v1.0.0...HEAD
+[Não lançado]: https://github.com/IgorPacheco1/Guarda/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/IgorPacheco1/Guarda/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.12.0...v1.0.0
 [0.12.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/IgorPacheco1/Guarda/compare/v0.10.0...v0.11.0
