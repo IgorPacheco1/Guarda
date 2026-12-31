@@ -24,7 +24,7 @@
     "api:tipos": "npx -y openapi-typescript@7.13.0 ../backend/target/openapi.json -o src/api/esquema.d.ts"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/manrope": "^6.0.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
