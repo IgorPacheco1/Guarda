@@ -25,6 +25,16 @@ public record CicloDaFatura(int diaFechamento, int diaVencimento) {
         return noMes(diaFechamento < diaVencimento ? fatura : fatura.minusMonths(1), diaFechamento);
     }
 
+    /**
+     * A fatura em que entra uma compra feita em {@code data}: a primeira que ainda vai fechar. A
+     * compra feita no próprio dia do fechamento já vai para a próxima.
+     */
+    public YearMonth faturaDaCompra(LocalDate data) {
+        YearMonth mes = YearMonth.from(data);
+        YearMonth mesDoFechamento = data.isBefore(noMes(mes, diaFechamento)) ? mes : mes.plusMonths(1);
+        return diaFechamento < diaVencimento ? mesDoFechamento : mesDoFechamento.plusMonths(1);
+    }
+
     private static LocalDate noMes(YearMonth mes, int dia) {
         return mes.atDay(Math.min(dia, mes.lengthOfMonth()));
     }
