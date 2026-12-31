@@ -162,7 +162,54 @@ class FaturaApiTests {
         mockMvc.perform(get(CARTOES + "/" + UUID.randomUUID() + "/faturas/2027-01")).andExpect(status().isNotFound());
     }
 
+    // ---------------------------------------------------------------- faturas do período (#409)
+
+    @Test
+    void asFaturasDoPeriodoVemEmOrdemComASituacao() throws Exception {
+        comprar("40.00", "2026-11-10", mercado, 1, null); // dezembro: venceu dia 5 e não foi paga
+        pagar("2027-01", "2027-01-02").andExpect(status().isOk());
+
+        doPeriodo("2027-01-01", "2027-02-28").andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].mes", contains("2026-12", "2027-01", "2027-02")))
+                .andExpect(jsonPath("$[*].situacao", contains("ATRASADA", "PAGA", "ABERTA")))
+                .andExpect(jsonPath("$[*].vencimento", contains("2026-12-05", "2027-01-05", "2027-02-05")))
+                .andExpect(jsonPath("$[0].cartaoId").value(cartao))
+                .andExpect(jsonPath("$[0].apelido").value("Roxinho"))
+                .andExpect(jsonPath("$[0].cor").value("roxo"))
+                .andExpect(jsonPath("$[0].total").value(40.00))
+                .andExpect(jsonPath("$[0].pagaEm").value(nullValue()))
+                .andExpect(jsonPath("$[1].pagaEm").value("2027-01-02"));
+        // A paga de antes do período não vem; a atrasada, sim.
+        doPeriodo("2027-02-01", "2027-02-28").andExpect(jsonPath("$[*].mes", contains("2026-12", "2027-02")));
+    }
+
+    @Test
+    void faturaSemNadaAPagarOuDeCartaoForaDasContasNaoVem() throws Exception {
+        comprar("100.00", "2026-12-21", salario, 1, null); // o estorno zera a de janeiro
+        doPeriodo("2027-01-01", "2027-01-31").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(put(CARTOES + "/" + cartao).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"apelido": "Roxinho", "cor": "roxo", "diaFechamento": 28, "diaVencimento": 5,
+                         "limite": null, "nasProximasContas": false}
+                        """)).andExpect(status().isOk());
+        doPeriodo("2027-01-01", "2027-12-31").andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void periodoInvalidoDa400() throws Exception {
+        mockMvc.perform(get(CARTOES + "/faturas")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("de"));
+        doPeriodo("2027-02-01", "2027-01-01").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("ate"));
+        doPeriodo("2027-01-01", "2029-01-02").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("ate"));
+    }
+
     // ---------------------------------------------------------------- apoio
+
+    private ResultActions doPeriodo(String de, String ate) throws Exception {
+        return mockMvc.perform(get(CARTOES + "/faturas").param("de", de).param("ate", ate));
+    }
 
     /** O saldo de cada mês, como a API devolve: comparar o texto pega qualquer mudança. */
     private String saldos() throws Exception {

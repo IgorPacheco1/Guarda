@@ -47,6 +47,15 @@
   background: var(--cor-da-categoria);
 }
 
+/* Na lista das contas e no bloco do Mês: a largura do ícone da categoria, para os textos alinharem. */
+.amostraNaLista {
+  flex-shrink: 0;
+  width: 40px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--cor-da-categoria);
+}
+
 .parcelas {
   display: flex;
   flex-direction: column;

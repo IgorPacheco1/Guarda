@@ -4,6 +4,7 @@ import type {
   CartaoEnviado,
   Compra,
   Fatura,
+  FaturaDoPeriodo,
   CompraEditada,
   NovaCompra,
   Conta,
@@ -35,6 +36,7 @@ import {
   ultimoVencimento,
   vencimentosDaRegra,
 } from '../contas/vencimentos.ts'
+import { lembretesDosCartoes } from '../contas/faturasNasContas.ts'
 import {
   dataLocal,
   formatarData,
@@ -753,6 +755,13 @@ export function respostasDaDemonstracao(
       return semConteudo()
     }),
 
+    // As faturas entre as contas (#409). "faturas" vem antes de ":id".
+    http.get(`${API}/cartoes/faturas`, ({ request }) => {
+      const parametros = new URL(request.url).searchParams
+      const de = parametros.get('de') ?? ''
+      const ate = parametros.get('ate') ?? ''
+      return HttpResponse.json(faturasDoPeriodo(banco, de, ate, hoje()))
+    }),
     // ---- Faturas (#408) ----
     http.get(`${API}/cartoes/:id/faturas/:mes`, ({ params }) => {
       const existente = cartao(String(params.id))
@@ -1083,6 +1092,59 @@ function faturaDe(
   }
 }
 
+/** As faturas com algo a pagar que vencem no período, mais as atrasadas de antes (até 1 ano) (#409). */
+function faturasDoPeriodo(
+  banco: BancoDaDemonstracao,
+  de: string,
+  ate: string,
+  hojeNaDemonstracao: string,
+): FaturaDoPeriodo[] {
+  const inicioDosAtrasos = somarAnos(hojeNaDemonstracao, -1)
+  return banco.cartoes
+    .filter((cartao) => cartao.nasProximasContas)
+    .flatMap((cartao) => {
+      const meses = new Set(
+        banco.transacoes
+          .filter((t) => t.cartao?.id === cartao.id)
+          .map((t) => t.cartao!.fatura),
+      )
+      return [...meses].map((mes) => ({
+        apelido: cartao.apelido,
+        cor: cartao.cor,
+        ...faturaDe(banco, cartao, mes, hojeNaDemonstracao),
+      }))
+    })
+    .filter(
+      ({ total, vencimento, situacao }) =>
+        total > 0 &&
+        vencimento <= ate &&
+        (vencimento >= de ||
+          (situacao === 'ATRASADA' && vencimento >= inicioDosAtrasos)),
+    )
+    .map(
+      ({
+        cartaoId,
+        apelido,
+        cor,
+        mes,
+        vencimento,
+        total,
+        situacao,
+        pagaEm,
+      }) => ({
+        cartaoId,
+        apelido,
+        cor,
+        mes,
+        vencimento,
+        total,
+        situacao,
+        pagaEm,
+      }),
+    )
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
+}
+
 function categoriaDoSistema() {
   return problema(
     409,
@@ -1317,26 +1379,57 @@ export function calendarioDeExemplo(
       proximos.set(v.contaId, v)
     }
   }
+  const eventos = [...proximos.values()].map((v) => {
+    const acao = v.categoria.tipo === 'RECEITA' ? 'Receber' : 'Pagar'
+    const valor = comValor
+      ? ` · R$ ${v.valor.toFixed(2).replace('.', ',')}`
+      : ''
+    return {
+      uid: `conta-${v.contaId}`,
+      vencimento: v.vencimento,
+      nome: `${acao} ${v.descricao}`,
+      valor,
+    }
+  })
+  if (tipos.includes('PAGAR')) {
+    const faturas = faturasDoPeriodo(
+      banco,
+      hojeNaDemonstracao,
+      somarAnos(hojeNaDemonstracao, 1),
+      hojeNaDemonstracao,
+    )
+    const cartoes = banco.cartoes.map((c) =>
+      cartaoComFaturas(banco, c, hojeNaDemonstracao),
+    )
+    for (const lembrete of lembretesDosCartoes(
+      cartoes,
+      faturas,
+      hojeNaDemonstracao,
+    )) {
+      eventos.push({
+        uid: `cartao-${lembrete.cartaoId}`,
+        vencimento: lembrete.vencimento,
+        nome: `Pagar fatura ${lembrete.apelido}`,
+        valor: '',
+      })
+    }
+  }
   const linhas = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Guarda//Demonstracao//PT-BR',
     `X-WR-CALNAME:${escapar(nome)}`,
   ]
-  for (const v of proximos.values()) {
-    const acao = v.categoria.tipo === 'RECEITA' ? 'Receber' : 'Pagar'
-    const valor = comValor
-      ? ` · R$ ${v.valor.toFixed(2).replace('.', ',')}`
-      : ''
+  for (const { uid, vencimento, nome: titulo, valor } of eventos) {
     linhas.push(
       'BEGIN:VEVENT',
-      `UID:conta-${v.contaId}@guarda-demonstracao`,
+      `UID:${uid}@guarda-demonstracao`,
       `DTSTAMP:${dia(hojeNaDemonstracao)}T000000Z`,
-      `DTSTART;VALUE=DATE:${dia(v.vencimento)}`,
-      `SUMMARY:${escapar(`${acao} ${v.descricao}${valor}`)}`,
+      `DTSTART;VALUE=DATE:${dia(vencimento)}`,
+      `SUMMARY:${escapar(titulo + valor)}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${escapar(`${acao} ${v.descricao}`)}`,
+      `DESCRIPTION:${escapar(titulo)}`,
       'TRIGGER;RELATED=START:-PT15H',
       'END:VALARM',
       'END:VEVENT',

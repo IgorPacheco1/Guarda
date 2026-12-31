@@ -4,6 +4,7 @@ import type {
   Categoria,
   Conta,
   Fatura,
+  FaturaDoPeriodo,
   PaginaDeTransacoes,
   Resumo,
   ResumoDaCategoria,
@@ -194,6 +195,23 @@ export function fatura(dados: Partial<Fatura> = {}): Fatura {
   }
 }
 
+/** A fatura de janeiro do `cartao()` entre as contas do período (#409). */
+export function faturaDoPeriodo(
+  dados: Partial<FaturaDoPeriodo> = {},
+): FaturaDoPeriodo {
+  return {
+    cartaoId: cartao().id,
+    apelido: 'Roxinho',
+    cor: 'roxo',
+    mes: '2027-01',
+    vencimento: '2027-01-05',
+    total: 570.2,
+    situacao: 'FECHADA',
+    pagaEm: null,
+    ...dados,
+  }
+}
+
 /** O resumo de uma categoria, como vem dentro de uma conta ou de um vencimento. */
 export const CATEGORIA_DO_SALARIO = resumoDe(SALARIO)
 
@@ -336,6 +354,7 @@ export function sessaoPadrao() {
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
     // Sem cartão de crédito (#407): o Lançar e a Busca ficam como sempre foram.
     http.get(`${API}/cartoes`, () => HttpResponse.json([])),
+    http.get(`${API}/cartoes/faturas`, () => HttpResponse.json([])),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
     // A cópia para usar sem internet (#335), pedida quando a sessão é confirmada. Por padrão o

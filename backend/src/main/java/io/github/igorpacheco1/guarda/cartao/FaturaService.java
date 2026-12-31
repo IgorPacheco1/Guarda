@@ -1,6 +1,7 @@
 package io.github.igorpacheco1.guarda.cartao;
 
 import io.github.igorpacheco1.guarda.cartao.CartaoLancamentoRepository.TotalDaFatura;
+import io.github.igorpacheco1.guarda.cartao.dto.FaturaDoPeriodo;
 import io.github.igorpacheco1.guarda.cartao.dto.FaturaResponse;
 import io.github.igorpacheco1.guarda.cartao.dto.FaturaResponse.CompraDaFatura;
 import io.github.igorpacheco1.guarda.cartao.dto.ResumoDaFatura;
@@ -15,11 +16,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -45,6 +50,10 @@ public class FaturaService {
 
     /** AAAA-MM, de 2000 a 2099: fora disso é erro de digitação. */
     private static final String MES_VALIDO = "20\\d{2}-(0[1-9]|1[0-2])";
+
+    /** Os mesmos limites dos vencimentos das contas: as duas listas aparecem juntas. */
+    private static final Period PERIODO_MAXIMO = Period.ofYears(2);
+    private static final Period ATRASO_MAXIMO = Period.ofYears(1);
 
     private final CartaoRepository cartoes;
     private final CartaoLancamentoRepository parcelas;
@@ -79,12 +88,97 @@ public class FaturaService {
                 .orElseThrow(FaturaNaoPagaException::new));
     }
 
+    /**
+     * As faturas com algo a pagar que vencem entre {@code de} e {@code ate}, para aparecerem junto das contas
+     * (#409). Só as dos cartões com {@code nasProximasContas}. Também vêm as atrasadas de antes de {@code de}
+     * (até 1 ano), como nos vencimentos das contas. As de um cartão arquivado continuam vindo: a dívida não
+     * some porque o cartão saiu de uso.
+     */
+    public List<FaturaDoPeriodo> doPeriodo(LocalDate de, LocalDate ate) {
+        validarPeriodo(de, ate);
+        UUID usuarioId = usuarioAtual.id();
+        List<Cartao> escolhidos = nasProximasContas(usuarioId);
+        if (escolhidos.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Map<YearMonth, BigDecimal>> totais = totaisPorCartao(usuarioId);
+        Map<UUID, Map<YearMonth, LocalDate>> pagamentos = pagasPorCartao(usuarioId);
+        LocalDate hoje = hoje();
+        LocalDate inicioDasAtrasadas = hoje.minus(ATRASO_MAXIMO);
+
+        List<FaturaDoPeriodo> resposta = new ArrayList<>();
+        for (Cartao cartao : escolhidos) {
+            Map<YearMonth, LocalDate> pagasDoCartao = pagamentos.getOrDefault(cartao.getId(), Map.of());
+            totais.getOrDefault(cartao.getId(), Map.of()).forEach((mes, total) -> {
+                if (total.signum() <= 0) {
+                    return;
+                }
+                LocalDate pagaEm = pagasDoCartao.get(mes);
+                ResumoDaFatura fatura = resumo(cartao.ciclo(), mes, total, pagaEm != null, hoje);
+                LocalDate vencimento = fatura.vencimento();
+                boolean noPeriodo = !vencimento.isBefore(de) && !vencimento.isAfter(ate);
+                boolean atrasadaDeAntes = vencimento.isBefore(de) && fatura.situacao() == SituacaoDaFatura.ATRASADA
+                        && !vencimento.isBefore(inicioDasAtrasadas);
+                if (noPeriodo || atrasadaDeAntes) {
+                    resposta.add(new FaturaDoPeriodo(cartao.getId(), cartao.getApelido(), cartao.getCor(),
+                            fatura.mes(), vencimento, fatura.total(), fatura.situacao(), pagaEm));
+                }
+            });
+        }
+        resposta.sort(Comparator.comparing(FaturaDoPeriodo::vencimento).thenComparing(FaturaDoPeriodo::apelido));
+        return resposta;
+    }
+
+    /**
+     * O próximo vencimento de cada cartão em uso, para o calendário do aparelho (#409). Vem mesmo sem compras
+     * ainda: o lembrete se repete todo mês, e o arquivo é adicionado uma vez só.
+     */
+    public List<LembreteDaFatura> lembretes() {
+        UUID usuarioId = usuarioAtual.id();
+        List<Cartao> emUso = nasProximasContas(usuarioId).stream().filter(cartao -> !cartao.isArquivado()).toList();
+        if (emUso.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Map<YearMonth, LocalDate>> pagamentos = pagasPorCartao(usuarioId);
+        LocalDate hoje = hoje();
+        return emUso.stream()
+                .map(cartao -> lembrete(cartao, pagamentos.getOrDefault(cartao.getId(), Map.of()).keySet(), hoje))
+                .toList();
+    }
+
+    private static LembreteDaFatura lembrete(Cartao cartao, Set<YearMonth> pagas, LocalDate hoje) {
+        CicloDaFatura ciclo = cartao.ciclo();
+        YearMonth proxima = YearMonth.from(hoje);
+        while (ciclo.vencimento(proxima).isBefore(hoje) || pagas.contains(proxima)) {
+            proxima = proxima.plusMonths(1);
+        }
+        YearMonth primeira = proxima;
+        return new LembreteDaFatura(cartao.getId(), cartao.getApelido(), cartao.getDiaVencimento(),
+                ciclo.vencimento(primeira),
+                pagas.stream().filter(mes -> mes.isAfter(primeira)).sorted().map(ciclo::vencimento).toList());
+    }
+
+    private List<Cartao> nasProximasContas(UUID usuarioId) {
+        return cartoes.findDaPessoa(usuarioId).stream().filter(Cartao::isNasProximasContas).toList();
+    }
+
+    private Map<UUID, Map<YearMonth, BigDecimal>> totaisPorCartao(UUID usuarioId) {
+        return parcelas.somarPorFatura(usuarioId).stream()
+                .collect(Collectors.groupingBy(TotalDaFatura::getCartaoId,
+                        Collectors.toMap(total -> YearMonth.parse(total.getMes()), TotalDaFatura::getTotal)));
+    }
+
+    /** O dia em que cada fatura foi paga. */
+    private Map<UUID, Map<YearMonth, LocalDate>> pagasPorCartao(UUID usuarioId) {
+        return pagas.findByUsuarioId(usuarioId).stream()
+                .collect(Collectors.groupingBy(CartaoFaturaPaga::getCartaoId,
+                        Collectors.toMap(CartaoFaturaPaga::fatura, CartaoFaturaPaga::getPagaEm)));
+    }
+
     /** O resumo das faturas de cada cartão, pelo id. Duas consultas ao todo, e não duas por cartão. */
     public Map<UUID, FaturasDoCartao> resumir(List<Cartao> daPessoa) {
         UUID usuarioId = usuarioAtual.id();
-        Map<UUID, Map<YearMonth, BigDecimal>> totais = parcelas.somarPorFatura(usuarioId).stream()
-                .collect(Collectors.groupingBy(TotalDaFatura::getCartaoId,
-                        Collectors.toMap(total -> YearMonth.parse(total.getMes()), TotalDaFatura::getTotal)));
+        Map<UUID, Map<YearMonth, BigDecimal>> totais = totaisPorCartao(usuarioId);
         Map<UUID, Map<YearMonth, BigDecimal>> pagos = pagas.findByUsuarioId(usuarioId).stream()
                 .collect(Collectors.groupingBy(CartaoFaturaPaga::getCartaoId,
                         Collectors.toMap(CartaoFaturaPaga::fatura, CartaoFaturaPaga::getTotal)));
@@ -162,6 +256,21 @@ public class FaturaService {
 
     private LocalDate hoje() {
         return LocalDate.now(clock.withZone(FUSO));
+    }
+
+    private static void validarPeriodo(LocalDate de, LocalDate ate) {
+        if (de == null) {
+            throw new CampoInvalidoException("de", "Informe a data inicial ('de').");
+        }
+        if (ate == null) {
+            throw new CampoInvalidoException("ate", "Informe a data final ('ate').");
+        }
+        if (de.isAfter(ate)) {
+            throw new CampoInvalidoException("ate", "A data final deve ser igual ou posterior à data inicial.");
+        }
+        if (ate.isAfter(de.plus(PERIODO_MAXIMO))) {
+            throw new CampoInvalidoException("ate", "O período pode ter no máximo 2 anos.");
+        }
     }
 
     private static YearMonth lerMes(String mes) {

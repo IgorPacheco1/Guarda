@@ -1,5 +1,7 @@
 package io.github.igorpacheco1.guarda.conta;
 
+import io.github.igorpacheco1.guarda.cartao.FaturaService;
+import io.github.igorpacheco1.guarda.cartao.LembreteDaFatura;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
@@ -46,6 +48,9 @@ class CalendarioDasContasServiceTests {
     private ContaPagamentoRepository pagamentos;
 
     @Mock
+    private FaturaService faturas;
+
+    @Mock
     private UsuarioAtual usuarioAtual;
 
     private CalendarioDasContasService service;
@@ -58,7 +63,7 @@ class CalendarioDasContasServiceTests {
     @BeforeEach
     void preparar() {
         Clock hoje = Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), ZoneOffset.UTC);
-        service = new CalendarioDasContasService(contas, pagamentos, usuarioAtual, hoje);
+        service = new CalendarioDasContasService(contas, pagamentos, faturas, usuarioAtual, hoje);
         lenient().when(usuarioAtual.id()).thenReturn(DONO);
         lenient().when(contas.findDaPessoa(DONO)).thenReturn(daPessoa);
         lenient().when(pagamentos.findByUsuarioIdAndContaIdIn(eq(DONO), anyCollection())).thenReturn(pagos);
@@ -184,6 +189,28 @@ class CalendarioDasContasServiceTests {
         conta("Água", "80.00", moradia, HOJE, Repeticao.NAO_REPETE, null);
 
         assertThat(eventos(todas()).getFirst()).contains("DTSTART;VALUE=DATE:20261207");
+    }
+
+    // ---------------------------------------------------------------- faturas do cartão (#409)
+
+    @Test
+    void cartaoEUmEventoMensalNoVencimentoDaFaturaSemOValor() {
+        UUID cartao = UUID.randomUUID();
+        lenient().when(faturas.lembretes()).thenReturn(List.of(new LembreteDaFatura(cartao, "Roxinho", 31,
+                LocalDate.of(2027, 2, 28), List.of(LocalDate.of(2027, 3, 31)))));
+
+        assertThat(eventos(todas())).singleElement().satisfies(evento -> {
+            assertThat(evento).contains(
+                    "UID:cartao-" + cartao + "@guarda",
+                    "DTSTART;VALUE=DATE:20270228",
+                    // O dia vem do cartão (31), e não de fevereiro, que só tem 28.
+                    "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
+                    "EXDATE;VALUE=DATE:20270331",
+                    "SUMMARY:Pagar fatura Roxinho",
+                    "TRIGGER;RELATED=START:-PT15H");
+            assertThat(evento).noneMatch(l -> l.contains("R$"));
+        });
+        assertThat(eventos(new OpcoesDoCalendario(EnumSet.of(TipoDeConta.RECEBER), true, true, null))).isEmpty();
     }
 
     // ---------------------------------------------------------------- opções

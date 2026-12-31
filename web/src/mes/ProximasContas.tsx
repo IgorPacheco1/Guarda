@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
 import { Aviso } from '../componentes/Aviso.tsx'
@@ -31,6 +31,8 @@ type Props = {
  * de pagar ou receber ali mesmo; nos outros meses, as contas daquele mês. "Ver todas" abre as
  * Contas.
  *
+ * As faturas dos cartões aparecem entre as contas (#409), com "Ver fatura" no lugar de "Pagar".
+ *
  * Sem contas, o cartão não aparece. Se só ele falhar, o resto do Mês continua. Sem internet, as
  * contas vêm da cópia do aparelho, sem o botão de pagar (#336); sem cópia, o cartão some quieto.
  */
@@ -40,7 +42,13 @@ export function ProximasContas({ mes, aoMudar }: Props) {
   // Sem internet, o cartão vem da cópia do aparelho, sem o botão de pagar (#336).
   const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
     usarCopia: true,
+    comFaturas: true,
   })
+  // A conexão voltou: busca na API, e o botão de pagar e as faturas voltam (#409).
+  useEffect(() => {
+    window.addEventListener('online', recarregar)
+    return () => window.removeEventListener('online', recarregar)
+  }, [recarregar])
   const [aberto, setAberto] = useState<Vencimento | null>(null)
   const { aviso, fecharAviso, pagou, desfez } = useAvisoDoPagamento(() => {
     recarregar()

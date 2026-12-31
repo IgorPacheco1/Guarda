@@ -744,7 +744,7 @@ export interface paths {
         };
         /**
          * Calendário das contas (.ics)
-         * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as que têm fim, só com os vencimentos que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na hora e não guardado no servidor.
+         * @description As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição (as que têm fim, só com os vencimentos que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Entre as a pagar, cada cartão com `nasProximasContas` tem um evento mensal no vencimento da fatura, sem o valor. Gerado na hora e não guardado no servidor.
          */
         get: operations["calendario"];
         put?: never;
@@ -767,6 +767,26 @@ export interface paths {
          * @description A situação é calculada com o dia de hoje em Brasília: `FUTURA`, `ABERTA`, `FECHADA`, `ATRASADA` ou `PAGA`. Um mês sem compras vem com o total zero.
          */
         get: operations["buscarFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cartoes/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faturas que vencem no período
+         * @description Para aparecerem junto das contas: as faturas com algo a pagar que vencem entre `de` e `ate` (até 2 anos), em ordem de data, de todos os cartões com `nasProximasContas`. Também vêm as atrasadas de antes de `de`, de até 1 ano atrás de hoje: quem mostra só o período filtra pela data.
+         */
+        get: operations["faturasDoPeriodo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1999,6 +2019,40 @@ export interface components {
             categoria: components["schemas"]["CategoriaResumo"];
             /** @description Só quando PAGA: o lançamento que o pagamento gerou. */
             pagamento: components["schemas"]["Pagamento"];
+        };
+        FaturaDoPeriodo: {
+            /** Format: uuid */
+            cartaoId: string;
+            /** @example Roxinho */
+            apelido: string;
+            /** @example roxo */
+            cor: string;
+            /**
+             * @description O mês do vencimento.
+             * @example 2027-01
+             */
+            mes: string;
+            /**
+             * Format: date
+             * @example 2027-01-05
+             */
+            vencimento: string;
+            /**
+             * @description Despesas menos estornos, sempre maior que zero.
+             * @example 570.2
+             */
+            total: number;
+            /**
+             * @example FECHADA
+             * @enum {string}
+             */
+            situacao: "FUTURA" | "ABERTA" | "FECHADA" | "ATRASADA" | "PAGA";
+            /**
+             * Format: date
+             * @description O dia do pagamento; null se não foi paga.
+             * @example 2027-01-04
+             */
+            pagaEm: string | null;
         };
         VerificacaoResponse: {
             /**
@@ -4874,6 +4928,55 @@ export interface operations {
             };
             /** @description Cartão não encontrado. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    faturasDoPeriodo: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Primeiro dia do período.
+                 * @example 2027-01-01
+                 */
+                de?: string;
+                /**
+                 * @description Último dia do período.
+                 * @example 2027-01-31
+                 */
+                ate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As faturas, sem as compras. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FaturaDoPeriodo"][];
+                };
+            };
+            /** @description Período inválido: faltando uma das datas, `de` depois de `ate`, mais de 2 anos ou data em formato inválido. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,5 +1,7 @@
 package io.github.igorpacheco1.guarda.conta;
 
+import io.github.igorpacheco1.guarda.cartao.FaturaService;
+import io.github.igorpacheco1.guarda.cartao.LembreteDaFatura;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,8 @@ import java.util.stream.Collectors;
  *       Vencimentos já pagos adiantado saem com {@code EXDATE}.</li>
  *   <li>Conta sem vencimento em aberto daqui para frente (paga, ou com a última parcela no passado)
  *       não entra.</li>
+ *   <li>Cada cartão de crédito em uso é um evento que se repete no dia do vencimento da fatura (#409), entre
+ *       as contas a pagar. Sem o valor: ele muda todo mês, e o calendário não se atualiza sozinho.</li>
  * </ul>
  */
 @Service
@@ -53,6 +57,7 @@ public class CalendarioDasContasService {
 
     private final ContaRepository contas;
     private final ContaPagamentoRepository pagamentos;
+    private final FaturaService faturas;
     private final UsuarioAtual usuarioAtual;
     private final Clock clock;
 
@@ -78,8 +83,21 @@ public class CalendarioDasContasService {
                 eventos.add(evento);
             }
         }
+        if (tipos.contains(TipoDeConta.PAGAR)) {
+            faturas.lembretes().forEach(lembrete -> eventos.add(evento(lembrete, opcoes.detalhes())));
+        }
         eventos.sort(Comparator.comparing(ArquivoIcs.Evento::inicio).thenComparing(ArquivoIcs.Evento::titulo));
         return ArquivoIcs.gerar(nome, clock.instant(), eventos);
+    }
+
+    private static ArquivoIcs.Evento evento(LembreteDaFatura lembrete, boolean detalhes) {
+        return new ArquivoIcs.Evento(
+                "cartao-" + lembrete.cartaoId() + "@guarda",
+                lembrete.proximoVencimento(),
+                "Pagar fatura " + lembrete.apelido(),
+                detalhes ? "Cartão de crédito. O valor de cada mês está na tela da fatura, no Guardá." : null,
+                mensal(lembrete.diaVencimento()),
+                lembrete.pagosDepois());
     }
 
     /** O evento da conta, ou {@code null} se ela não tem vencimento em aberto de hoje em diante. */

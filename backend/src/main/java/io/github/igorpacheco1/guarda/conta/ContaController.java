@@ -86,8 +86,9 @@ public class ContaController {
             description = "As contas em aberto num arquivo iCalendar, para o calendário do aparelho (ADR-0040): um "
                     + "evento de dia inteiro por conta, a partir do próximo vencimento em aberto, com a repetição "
                     + "(as que têm fim, só com os vencimentos que faltam) e um aviso 1 dia antes, às 9h. O `UID` é fixo "
-                    + "por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Gerado na "
-                    + "hora e não guardado no servidor.")
+                    + "por conta: adicionar de novo atualiza o evento, onde o calendário respeita o `UID`. Entre as a "
+                    + "pagar, cada cartão com `nasProximasContas` tem um evento mensal no vencimento da fatura, sem o "
+                    + "valor. Gerado na hora e não guardado no servidor.")
     @ApiResponse(responseCode = "200", description = "O arquivo `.ics`.",
             content = @Content(mediaType = "text/calendar", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "400", description = "Opção inválida: tipo desconhecido ou nome com mais de 60 "

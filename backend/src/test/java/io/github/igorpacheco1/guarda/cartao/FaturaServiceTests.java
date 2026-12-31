@@ -137,6 +137,34 @@ class FaturaServiceTests {
         assertThat(service.buscar(id, "2027-01").vencimento()).isEqualTo(LocalDate.of(2027, 1, 5));
     }
 
+    /** O próximo vencimento sem pagamento, e os pagos adiantado depois dele (#409). */
+    @Test
+    void lembreteComecaNoProximoVencimentoQueNaoFoiPago() {
+        UUID dono = UUID.randomUUID();
+        Cartao cartao = new Cartao(dono, "Roxinho", "roxo", 10, 31, null, true);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(cartao, "id", id);
+        Cartao foraDasContas = new Cartao(dono, "Outro", "azul", 10, 17, null, false);
+        Cartao arquivado = new Cartao(dono, "Antigo", "azul", 10, 17, null, true);
+        arquivado.arquivar(true);
+        FaturaService service = new FaturaService(cartoes, parcelas, pagas, usuarioAtual,
+                Clock.fixed(Instant.parse("2027-01-03T12:00:00Z"), ZoneOffset.UTC));
+        when(usuarioAtual.id()).thenReturn(dono);
+        when(cartoes.findDaPessoa(dono)).thenReturn(List.of(cartao, foraDasContas, arquivado));
+        when(pagas.findByUsuarioId(dono)).thenReturn(List.of(paga(id, JANEIRO), paga(id, MARCO)));
+
+        assertThat(service.lembretes()).containsExactly(new LembreteDaFatura(id, "Roxinho", 31,
+                LocalDate.of(2027, 2, 28), List.of(LocalDate.of(2027, 3, 31))));
+    }
+
+    private static CartaoFaturaPaga paga(UUID cartao, YearMonth mes) {
+        CartaoFaturaPaga paga = new CartaoFaturaPaga();
+        ReflectionTestUtils.setField(paga, "cartaoId", cartao);
+        ReflectionTestUtils.setField(paga, "mesDaFatura", mes.atDay(1));
+        ReflectionTestUtils.setField(paga, "pagaEm", HOJE);
+        return paga;
+    }
+
     private record Total(UUID getCartaoId, String getMes, BigDecimal getTotal)
             implements CartaoLancamentoRepository.TotalDaFatura {
     }

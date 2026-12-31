@@ -90,6 +90,11 @@ export type PagamentoDoVencimento = Esquemas['Pagamento']
  */
 export type Vencimento = Omit<Esquemas['VencimentoResponse'], 'pagamento'> & {
   pagamento: PagamentoDoVencimento | null
+  /**
+   * Só no app (#409): este vencimento é a fatura de um cartão, e não uma conta. A linha leva à tela da
+   * fatura e nunca abre o "Pagar", que criaria um lançamento.
+   */
+  fatura?: FaturaDoPeriodo
 }
 export type SituacaoDoVencimento = Vencimento['situacao']
 /** O que se manda para pagar ou receber um vencimento (#303): valor e data de verdade. */
@@ -100,6 +105,8 @@ export type ResumoDaFatura = Esquemas['ResumoDaFatura']
 export type SituacaoDaFatura = ResumoDaFatura['situacao']
 /** Uma fatura com as compras e, se foi paga, o dia e o total daquela hora (#405). */
 export type Fatura = Esquemas['FaturaResponse']
+/** Uma fatura entre as contas do período, com o apelido e a cor do cartão (#409). */
+export type FaturaDoPeriodo = Esquemas['FaturaDoPeriodo']
 export type CompraDaFatura = Esquemas['CompraDaFatura']
 /**
  * Um cartão de crédito (#403), com as faturas que a lista mostra. A `faturaAPagar` vem `null` quando
