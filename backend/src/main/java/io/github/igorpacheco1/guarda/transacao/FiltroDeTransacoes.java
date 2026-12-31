@@ -17,6 +17,7 @@ import java.util.UUID;
  * @param descricao   texto contido na descrição, sem diferenciar maiúsculas de minúsculas
  * @param valorMinimo valor mínimo, incluído
  * @param valorMaximo valor máximo, incluído
+ * @param cartaoId    só as compras deste cartão (#407). Um que não existe, ou de outra pessoa, não acha nada
  */
 public record FiltroDeTransacoes(
         LocalDate de,
@@ -25,20 +26,21 @@ public record FiltroDeTransacoes(
         TipoCategoria tipo,
         String descricao,
         BigDecimal valorMinimo,
-        BigDecimal valorMaximo
+        BigDecimal valorMaximo,
+        UUID cartaoId
 ) {
 
     /** Sem nenhum filtro: todas as transações. */
     public static final FiltroDeTransacoes NENHUM =
-            new FiltroDeTransacoes(null, null, null, null, null, null, null);
+            new FiltroDeTransacoes(null, null, null, null, null, null, null, null);
 
     /** Só o período, como a tela do mês usa. */
     public static FiltroDeTransacoes doPeriodo(LocalDate de, LocalDate ate) {
-        return new FiltroDeTransacoes(de, ate, null, null, null, null, null);
+        return new FiltroDeTransacoes(de, ate, null, null, null, null, null, null);
     }
 
     /** Uma cópia com a descrição trocada (o service usa para guardar a versão já limpa). */
     public FiltroDeTransacoes comDescricao(String novaDescricao) {
-        return new FiltroDeTransacoes(de, ate, categoriaId, tipo, novaDescricao, valorMinimo, valorMaximo);
+        return new FiltroDeTransacoes(de, ate, categoriaId, tipo, novaDescricao, valorMinimo, valorMaximo, cartaoId);
     }
 }

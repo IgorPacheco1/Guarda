@@ -8,6 +8,7 @@ import io.github.igorpacheco1.guarda.shared.ErroDeCampo;
 import io.github.igorpacheco1.guarda.shared.PaginaResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.CriarTransacaoRequest;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoDiarioResponse;
+import io.github.igorpacheco1.guarda.transacao.dto.ResumoMensalResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.SaldoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.TransacaoRequest;
@@ -552,6 +553,97 @@ class TransacaoServiceTests {
         verifyNoInteractions(repository);
     }
 
+    // ---------------------------------------------------------------- totais por mês (#398)
+
+    @Test
+    void resumoMensalTemUmItemPorMesComZeroNosMesesVazios() {
+        LocalDate de = LocalDate.parse("2026-11-01");
+        LocalDate ate = LocalDate.parse("2027-02-28");
+        List<TotaisDoMes> linhas = List.of(
+                mes("2026-11", "3200.00", "1300.50"),
+                mes("2027-01", "0", "80.00"));
+        when(repository.somarPorMes(USUARIO, de, ate)).thenReturn(linhas);
+
+        ResumoMensalResponse resumo = service.resumirPorMes(de, ate);
+
+        assertThat(resumo.meses())
+                .extracting(ResumoMensalResponse.TotalDoMes::mes, m -> m.receitas().toPlainString(),
+                        m -> m.despesas().toPlainString(), m -> m.saldo().toPlainString())
+                .containsExactly(
+                        tuple("2026-11", "3200.00", "1300.50", "1899.50"),
+                        tuple("2026-12", "0.00", "0.00", "0.00"),
+                        tuple("2027-01", "0.00", "80.00", "-80.00"),
+                        tuple("2027-02", "0.00", "0.00", "0.00"));
+        assertThat(resumo.receitas().toPlainString()).isEqualTo("3200.00");
+        assertThat(resumo.despesas().toPlainString()).isEqualTo("1380.50");
+        assertThat(resumo.saldo().toPlainString()).isEqualTo("1819.50");
+    }
+
+    @Test
+    void resumoMensalSemDataInicialComecaNoMesDoPrimeiroLancamento() {
+        LocalDate ate = LocalDate.parse("2026-12-31");
+        when(repository.buscarPrimeiraData(USUARIO)).thenReturn(Optional.of(LocalDate.parse("2026-10-17")));
+        when(repository.somarPorMes(USUARIO, LocalDate.parse("2026-10-01"), ate)).thenReturn(List.of());
+
+        ResumoMensalResponse resumo = service.resumirPorMes(null, ate);
+
+        assertThat(resumo.de()).isEqualTo("2026-10-01");
+        assertThat(resumo.meses()).extracting(ResumoMensalResponse.TotalDoMes::mes)
+                .containsExactly("2026-10", "2026-11", "2026-12");
+    }
+
+    @Test
+    void resumoMensalDeQuemNaoTemLancamentosDaSoOMesFinalZerado() {
+        LocalDate ate = LocalDate.parse("2026-12-31");
+        when(repository.buscarPrimeiraData(USUARIO)).thenReturn(Optional.empty());
+
+        ResumoMensalResponse resumo = service.resumirPorMes(null, ate);
+
+        assertThat(resumo.meses()).extracting(ResumoMensalResponse.TotalDoMes::mes).containsExactly("2026-12");
+        assertThat(resumo.saldo().toPlainString()).isEqualTo("0.00");
+    }
+
+    @Test
+    void resumoMensalDeQuemSoTemLancamentosDepoisDoFimDaSoOMesFinal() {
+        when(repository.buscarPrimeiraData(USUARIO)).thenReturn(Optional.of(LocalDate.parse("2027-03-10")));
+
+        assertThat(service.resumirPorMes(null, LocalDate.parse("2026-12-31")).meses())
+                .extracting(ResumoMensalResponse.TotalDoMes::mes).containsExactly("2026-12");
+    }
+
+    @Test
+    void resumoMensalSemDataInicialFicaNosUltimos120Meses() {
+        when(repository.buscarPrimeiraData(USUARIO)).thenReturn(Optional.of(LocalDate.parse("2010-05-20")));
+
+        ResumoMensalResponse resumo = service.resumirPorMes(null, LocalDate.parse("2026-12-31"));
+
+        assertThat(resumo.de()).isEqualTo("2017-01-01");
+        assertThat(resumo.meses()).hasSize(120);
+    }
+
+    @Test
+    void resumoMensalAceitaAte120Meses() {
+        assertThat(service.resumirPorMes(LocalDate.parse("2017-01-31"), LocalDate.parse("2026-12-01")).meses())
+                .hasSize(120);
+    }
+
+    @Test
+    void resumoMensalComMaisDe120MesesNemConsultaOBanco() {
+        assertThatThrownBy(() -> service.resumirPorMes(LocalDate.parse("2016-12-31"), LocalDate.parse("2026-12-01")))
+                .isInstanceOfSatisfying(CampoInvalidoException.class, erro -> assertThat(errosDe(erro))
+                        .extracting(ErroDeCampo::campo, ErroDeCampo::mensagem)
+                        .containsExactly(tuple("ate", "O período pode ter no máximo 120 meses.")));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void resumoMensalComDataInicialDepoisDaFinalRetornaErroNoAte() {
+        assertThatThrownBy(() -> service.resumirPorMes(LocalDate.parse("2026-11-30"), LocalDate.parse("2026-11-01")))
+                .isInstanceOfSatisfying(CampoInvalidoException.class, erro -> assertThat(errosDe(erro))
+                        .extracting(ErroDeCampo::campo).containsExactly("ate"));
+        verifyNoInteractions(repository);
+    }
+
     // ---------------------------------------------------------------- saldo
 
     @Test
@@ -711,6 +803,26 @@ class TransacaoServiceTests {
         };
     }
 
+    /** Uma linha da soma por mês, como o banco devolveria. */
+    private static TotaisDoMes mes(String mes, String receitas, String despesas) {
+        return new TotaisDoMes() {
+            @Override
+            public String getMes() {
+                return mes;
+            }
+
+            @Override
+            public BigDecimal getReceitas() {
+                return new BigDecimal(receitas);
+            }
+
+            @Override
+            public BigDecimal getDespesas() {
+                return new BigDecimal(despesas);
+            }
+        };
+    }
+
     private static Slice<Transacao> fatiaVazia() {
         return new SliceImpl<>(List.of());
     }
@@ -747,7 +859,7 @@ class TransacaoServiceTests {
         }
 
         FiltroDeTransacoes criar() {
-            return new FiltroDeTransacoes(null, null, categoriaId, null, descricao, valorMinimo, valorMaximo);
+            return new FiltroDeTransacoes(null, null, categoriaId, null, descricao, valorMinimo, valorMaximo, null);
         }
     }
 }

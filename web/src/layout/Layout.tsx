@@ -29,8 +29,9 @@ export function Layout() {
   )
 
   const telaLarga = useTelaLarga()
-  // Mês e Buscar aproveitam a largura do computador para a lista; as outras ficam na coluna normal.
+  // Mês, Visão geral e Buscar aproveitam a largura do computador; as outras ficam na coluna normal.
   const noMes = useMatch('/mes')
+  const naVisaoGeral = useMatch('/visao-geral')
   const naBusca = useMatch('/buscar')
   const conteudo = useRef<HTMLElement>(null)
 
@@ -42,7 +43,7 @@ export function Layout() {
 
   const classesDaColuna = [
     styles.coluna,
-    noMes && styles.colunaLarga,
+    (noMes || naVisaoGeral) && styles.colunaLarga,
     naBusca && styles.colunaMedia,
   ]
     .filter(Boolean)

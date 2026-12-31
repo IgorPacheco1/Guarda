@@ -22,6 +22,9 @@ coluna e cada restrição existe. As decisões maiores estão registradas em ADR
 - **Conta** (M9, V12 / #301): uma conta a pagar ou a receber, com ou sem repetição. Não mexe no
   saldo: vira lançamento quando é paga ou recebida (ADR-0039).
 - **Pagamento de conta** (M9, V12 / #301): um vencimento pago e o lançamento que ele gerou.
+- **Cartão** (M12, V15 / #402): um cartão de crédito, sem número, validade nem código (ADR-0045).
+- **Lançamento no cartão** (M12, V15 / #402): de que cartão, compra, parcela e fatura é um lançamento.
+- **Fatura paga** (M12, V15 / #402): a marca de que uma fatura foi paga. Não cria lançamento.
 - **Transação excluída** (M4, #98): só o `id` de uma transação que foi apagada e o instante da
   exclusão. Existe para um reenvio atrasado não "ressuscitar" o lançamento (ver abaixo).
 
@@ -39,6 +42,9 @@ erDiagram
     CATEGORIA ||--o{ CONTA : "classifica"
     CONTA ||--o{ CONTA_PAGAMENTO : "tem os vencimentos pagos"
     TRANSACAO ||--o| CONTA_PAGAMENTO : "nasceu do pagamento"
+    TRANSACAO ||--o| CARTAO_LANCAMENTO : "é a parcela"
+    CARTAO ||--o{ CARTAO_LANCAMENTO : "tem as compras"
+    CARTAO ||--o{ CARTAO_FATURA_PAGA : "tem as faturas pagas"
 
     CATEGORIA {
         uuid id PK
@@ -68,6 +74,7 @@ erDiagram
         date primeiro_vencimento "NOT NULL"
         varchar(10) repeticao "NOT NULL"
         integer parcelas "NULL, só na parcelada"
+        integer meses "NULL, só na de todo mês com fim"
     }
 
     CONTA_PAGAMENTO {
@@ -75,6 +82,35 @@ erDiagram
         uuid conta_id FK "NOT NULL"
         date vencimento "NOT NULL"
         uuid transacao_id FK "NOT NULL, único"
+    }
+
+    CARTAO {
+        uuid id PK
+        varchar(50) apelido "NOT NULL, sem número de cartão"
+        varchar(20) cor "NOT NULL"
+        integer dia_fechamento "NOT NULL, 1 a 31"
+        integer dia_vencimento "NOT NULL, 1 a 31"
+        numeric limite "NULL, (19,2), maior que 0"
+        boolean nas_proximas_contas "NOT NULL, default true"
+        boolean arquivado "NOT NULL, default false"
+    }
+
+    CARTAO_LANCAMENTO {
+        uuid id PK
+        uuid transacao_id FK "NOT NULL, único"
+        uuid cartao_id FK "NOT NULL"
+        uuid compra_id "NOT NULL, igual em todas as parcelas"
+        integer parcela "NOT NULL"
+        integer total_parcelas "NOT NULL, 1 a 24"
+        date mes_da_fatura "NOT NULL, sempre dia 1"
+    }
+
+    CARTAO_FATURA_PAGA {
+        uuid id PK
+        uuid cartao_id FK "NOT NULL"
+        date mes_da_fatura "NOT NULL, único por cartão"
+        date paga_em "NOT NULL"
+        numeric total "NOT NULL, (19,2), quando foi paga"
     }
 
     TRANSACAO_EXCLUIDA {
@@ -202,6 +238,7 @@ gerou.
 | `primeiro_vencimento` | `DATE` | `NOT NULL`. |
 | `repeticao` | `VARCHAR(10)` | `NAO_REPETE`, `MENSAL`, `ANUAL` ou `PARCELADA`. |
 | `parcelas` | `INTEGER` | Só na parcelada, de 2 a 120; nula nas outras. |
+| `meses` | `INTEGER` | Só na de todo mês com data para acabar, de 2 a 120 (V14, #400); nula na sem fim e nas outras. |
 
 | Coluna (`conta_pagamento`) | Tipo | Regra |
 |---|---|---|
@@ -216,6 +253,49 @@ gerou.
 - No `CHECK` das parcelas, o `parcelas IS NOT NULL` é necessário: uma comparação com nulo não reprova a
   linha (dá "desconhecido"), e uma parcelada sem parcelas passaria.
 - As duas tabelas têm `usuario_id` (`ON DELETE CASCADE`) e RLS, como a `transacao` (ADR-0034).
+
+## Tabelas do cartão de crédito (M12, V15 / #402)
+
+O desenho e o porquê estão no [ADR-0045](../adr/0045-cartao-de-credito.md). Cada parcela é uma linha normal da
+`transacao`; estas tabelas guardam só o que é do cartão, e nenhuma soma de dinheiro que já existia muda.
+
+| Coluna (`cartao`) | Tipo | Regra |
+|---|---|---|
+| `apelido` | `VARCHAR(50)` | `NOT NULL`, não vazio e com menos de 13 dígitos. |
+| `cor` | `VARCHAR(20)` | Uma das cores das categorias, conferida no Java. |
+| `dia_fechamento`, `dia_vencimento` | `INTEGER` | De 1 a 31. Num mês mais curto, vale o último dia. |
+| `limite` | `NUMERIC(19,2)` | Opcional, maior que zero. Só informa. |
+| `nas_proximas_contas` | `BOOLEAN` | Se a fatura aparece junto das próximas contas. |
+| `arquivado` | `BOOLEAN` | Some das escolhas; as compras antigas continuam. |
+
+| Coluna (`cartao_lancamento`) | Tipo | Regra |
+|---|---|---|
+| `transacao_id` | `UUID` | Único. FK composta com `usuario_id`, `ON DELETE CASCADE`. |
+| `cartao_id` | `UUID` | FK composta com `usuario_id`, `ON DELETE RESTRICT`. |
+| `compra_id` | `UUID` | O mesmo em todas as parcelas. Vem do aparelho, para um reenvio não duplicar. |
+| `parcela`, `total_parcelas` | `INTEGER` | De 1 a 24, e a parcela não passa do total. |
+| `mes_da_fatura` | `DATE` | O mês do **vencimento** da fatura, sempre no dia 1. Gravado na hora da compra. |
+
+| Coluna (`cartao_fatura_paga`) | Tipo | Regra |
+|---|---|---|
+| `cartao_id` | `UUID` | FK composta com `usuario_id`, `ON DELETE CASCADE`. |
+| `mes_da_fatura` | `DATE` | Único por cartão, sempre no dia 1. |
+| `paga_em` | `DATE` | O dia em que a pessoa pagou. |
+| `total` | `NUMERIC(19,2)` | O total da fatura naquela hora (V16). |
+
+- **Não existe coluna para número, validade ou código do cartão**, e um teste falha se aparecer uma coluna nova. O
+  `CHECK` do apelido é a última barreira: um número de cartão tem 13 dígitos ou mais.
+- **As FKs compostas** garantem que o lançamento e o cartão são da **mesma** pessoa. Para isso, a `transacao` ganhou o
+  `UNIQUE (id, usuario_id)`.
+- **A parcela é única por pessoa** (`usuario_id`, `compra_id`, `parcela`): o id da compra vem do aparelho, e o de uma
+  pessoa não pode atrapalhar nem revelar o de outra.
+- **O lançamento da primeira parcela tem o id da compra** (#404). Assim, excluir esse lançamento por qualquer tela também
+  registra a compra em `transacao_excluida`, e um reenvio atrasado da fila não a traz de volta.
+- **Excluir o lançamento**, por qualquer tela, tira ele da fatura. **Excluir o cartão** só funciona sem compras; com
+  compras, ele é arquivado.
+- O total e a situação da fatura são **calculados**: não há um total gravado que possa ficar diferente da soma. O `total`
+  da fatura paga é outro dado, quanto a pessoa pagou: se a soma de agora é diferente, o app avisa que ela mudou.
+- As três têm `usuario_id` (`ON DELETE CASCADE`) e RLS (ADR-0034).
 
 ## Tabela `tentativa_login` (M5, V6 / #126)
 
@@ -250,6 +330,10 @@ Os links de uso único mandados por e-mail ([ADR-0043](../adr/0043-emails-transa
 | `transacao (usuario_id, id_externo)` único, só onde `id_externo` não é nulo | A mesma pessoa não importa o mesmo lançamento duas vezes (V11). Índice parcial: os lançamentos feitos à mão nem entram nele. |
 | `conta (usuario_id)`, `conta (categoria_id)`, `conta_pagamento (usuario_id)` | As listas são por pessoa, e o PostgreSQL não indexa FK sozinho (V12). |
 | `conta_pagamento (conta_id, vencimento)` e `(transacao_id)` únicos | Um vencimento é pago uma vez, e um lançamento paga um vencimento só. Também servem de índice para as FKs (V12). |
+| `cartao_lancamento (cartao_id, mes_da_fatura)` | A fatura soma as compras de um cartão num mês (V15). |
+| `cartao_lancamento (usuario_id, compra_id, parcela)` e `(transacao_id)` únicos | Cada parcela entra uma vez, e um lançamento é de uma compra só. Também servem de índice para as FKs (V15). |
+| `cartao (usuario_id)`, `cartao_fatura_paga (usuario_id)` | As listas são por pessoa, e o PostgreSQL não indexa FK sozinho (V15). |
+| `transacao (id, usuario_id)` único | Alvo da FK composta do cartão (V15). |
 
 Índices têm custo (espaço e escrita mais lenta), por isso só entram os que têm uma consulta
 prevista.

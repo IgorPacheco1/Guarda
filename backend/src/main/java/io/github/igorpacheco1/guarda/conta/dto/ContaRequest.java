@@ -14,8 +14,8 @@ import java.util.UUID;
 
 /**
  * Corpo do {@code POST} e do {@code PUT} de {@code /api/v1/contas} (#302). As regras que dependem
- * de mais de um campo (parcelas só na parcelada) ou de hoje (o primeiro vencimento) ficam no
- * {@code ContaService}.
+ * de mais de um campo (parcelas só na parcelada, meses só na de todo mês) ou de hoje (o primeiro
+ * vencimento) ficam no {@code ContaService}.
  */
 public record ContaRequest(
 
@@ -48,6 +48,10 @@ public record ContaRequest(
 
         @Schema(description = "Só na PARCELADA: em quantas vezes, de 2 a 120. Nas outras, não envie.",
                 example = "10")
-        Integer parcelas
+        Integer parcelas,
+
+        @Schema(description = "Só na MENSAL, e opcional: por quantos meses, de 2 a 120. Sem ele, a conta não "
+                + "tem data para acabar. Nas outras, não envie.", example = "12")
+        Integer meses
 ) {
 }

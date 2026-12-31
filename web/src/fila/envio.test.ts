@@ -8,7 +8,7 @@ import {
   lerFila,
   prepararParaOUsuario,
 } from './banco.ts'
-import { enviarFila, lancarOuGuardar } from './envio.ts'
+import { enviarFila, lancarCompraOuGuardar, lancarOuGuardar } from './envio.ts'
 
 function novo(id: string, valor = 10) {
   return { id, valor, data: '2026-11-05', categoriaId: MERCADO.id }
@@ -267,6 +267,99 @@ describe('fila de lançamentos (#100)', () => {
       await enviarFila()
 
       expect(recebidos).toEqual(['meu'])
+    })
+  })
+  describe('compra no cartão (#411)', () => {
+    const NO_ROXINHO = {
+      cartaoId: 'roxinho',
+      apelido: 'Roxinho',
+      cor: 'roxo',
+      parcelas: 3,
+    }
+
+    /** Uma API que cria as parcelas uma vez só por id de compra, como a de verdade (#404). */
+    function combinarCompras() {
+      const criadas = new Map<string, number>()
+      const pedidos: unknown[] = []
+      servidor.use(
+        http.post(`${API}/cartoes/:id/compras`, async ({ request, params }) => {
+          const corpo = (await request.json()) as {
+            id: string
+            parcelas: number
+          }
+          pedidos.push({ cartaoId: params.id, ...corpo })
+          const nova = !criadas.has(corpo.id)
+          if (nova) criadas.set(corpo.id, corpo.parcelas)
+          return HttpResponse.json(
+            { id: corpo.id },
+            { status: nova ? 201 : 200 },
+          )
+        }),
+      )
+      return { criadas, pedidos }
+    }
+
+    it('em modo avião fica na fila, e depois vira exatamente três parcelas', async () => {
+      servidor.use(
+        http.post(`${API}/cartoes/:id/compras`, () => HttpResponse.error()),
+      )
+      expect(
+        await lancarCompraOuGuardar(novo('tenis', 100), NO_ROXINHO),
+      ).toEqual({ situacao: 'guardado' })
+
+      const { criadas, pedidos } = combinarCompras()
+      expect(await enviarFila()).toEqual({
+        enviados: 1,
+        recusados: 0,
+        pendentes: 0,
+      })
+      expect(pedidos).toEqual([
+        { cartaoId: 'roxinho', ...novo('tenis', 100), parcelas: 3 },
+      ])
+      expect([...criadas]).toEqual([['tenis', 3]])
+      expect(await lerFila()).toEqual([])
+    })
+
+    it('se a resposta se perde, o reenvio usa o mesmo id e não cria as parcelas de novo', async () => {
+      const { criadas, pedidos } = combinarCompras()
+      await guardarNaFila(novo('tenis', 100), NO_ROXINHO)
+      await enviarFila()
+      // O aparelho não soube que chegou, e mandou outra vez.
+      await guardarNaFila(novo('tenis', 100), NO_ROXINHO)
+
+      expect((await enviarFila()).enviados).toBe(1)
+      expect(pedidos).toHaveLength(2)
+      expect([...criadas]).toEqual([['tenis', 3]])
+    })
+
+    it('os lançamentos guardados antes da atualização continuam indo, na ordem', async () => {
+      await guardarNaFila(novo('antigo'))
+      await guardarNaFila(novo('tenis', 100), NO_ROXINHO)
+      const recebidos = combinarPost((id) =>
+        HttpResponse.json(transacao({ id }), { status: 201 }),
+      )
+      const { pedidos } = combinarCompras()
+
+      expect((await lerFila())[0]).not.toHaveProperty('compra')
+      expect((await enviarFila()).enviados).toBe(2)
+      expect(recebidos).toEqual(['antigo'])
+      expect(pedidos).toHaveLength(1)
+    })
+
+    it('se o cartão foi excluído, a compra fica parada para a pessoa decidir', async () => {
+      servidor.use(
+        http.post(`${API}/cartoes/:id/compras`, () =>
+          problema(404, 'Cartão não encontrado'),
+        ),
+      )
+      await guardarNaFila(novo('tenis', 100), NO_ROXINHO)
+
+      expect((await enviarFila()).recusados).toBe(1)
+      expect((await lerFila())[0]).toMatchObject({
+        situacao: 'recusado',
+        motivo: 'invalida',
+        compra: NO_ROXINHO,
+      })
     })
   })
 })

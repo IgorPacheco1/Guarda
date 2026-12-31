@@ -21,6 +21,8 @@ export type FiltroDeTransacoes = {
   /** Pontas incluídas. */
   valorMinimo?: number
   valorMaximo?: number
+  /** Só as compras deste cartão (#407). */
+  cartaoId?: string
   /** Começa em 1. */
   pagina?: number
   /** De 1 a 100. */
@@ -44,6 +46,7 @@ export function listarTransacoes(
       descricao: filtro.descricao,
       valorMinimo: valorMinimo?.toString(),
       valorMaximo: valorMaximo?.toString(),
+      cartaoId: filtro.cartaoId,
       pagina: pagina?.toString(),
       tamanho: tamanho?.toString(),
     },

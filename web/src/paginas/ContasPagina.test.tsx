@@ -257,6 +257,91 @@ describe('nova conta e editar (#305)', () => {
     expect(enviada).toMatchObject({ repeticao: 'PARCELADA', parcelas: 10 })
   })
 
+  it('a de todo mês pode ter um fim, com a data da última e o total (#400)', async () => {
+    let enviada: ContaEnviada | undefined
+    servidor.use(
+      http.post(`${API}/contas`, async ({ request }) => {
+        enviada = (await request.json()) as ContaEnviada
+        return HttpResponse.json(conta(), { status: 201 })
+      }),
+    )
+    responderVencimentos()
+    const { usuario } = renderizarApp('/contas/nova')
+    await usuario.type(screen.getByLabelText('Descrição'), 'Academia')
+    await usuario.type(screen.getByRole('textbox', { name: 'Valor' }), '9990')
+    await usuario.type(
+      screen.getByLabelText('Primeiro vencimento'),
+      '2027-01-05',
+    )
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Transporte' }),
+    )
+    expect(screen.getByRole('radio', { name: 'Sem fim' })).toBeChecked()
+
+    await usuario.click(screen.getByRole('radio', { name: 'Alguns meses' }))
+    const campo = screen.getByRole('textbox', { name: 'Por quantos meses?' })
+    expect(campo).toHaveValue('12')
+    expect(campo).toHaveAccessibleDescription(
+      'A última vence em 05/12/2027. No total, R$\u00a01.198,80.',
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Um mês a menos' }))
+    expect(campo).toHaveValue('11')
+    await usuario.clear(campo)
+    await usuario.type(campo, '1')
+    await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
+    expect(campo).toHaveAccessibleDescription(
+      'Informe por quantos meses, de 2 a 120.',
+    )
+
+    await usuario.click(screen.getByRole('button', { name: 'Um mês a mais' }))
+    expect(campo).toHaveValue('2')
+    expect(
+      screen.getByRole('button', { name: 'Um mês a menos' }),
+    ).toBeDisabled()
+    await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
+    await screen.findByText('Conta criada.')
+    expect(enviada).toMatchObject({ repeticao: 'MENSAL', meses: 2 })
+  })
+
+  it('editar: abre com o fim salvo, e o erro da API sobre um mês já pago aparece no campo (#400)', async () => {
+    servidor.use(
+      http.get(`${API}/contas/:id`, () =>
+        HttpResponse.json(conta({ meses: 12, ultimoVencimento: '2027-10-10' })),
+      ),
+      http.put(`${API}/contas/:id`, () =>
+        HttpResponse.json(
+          {
+            status: 400,
+            detail: 'Confira os campos.',
+            erros: [
+              {
+                campo: 'meses',
+                mensagem:
+                  'O vencimento de 10/12/2026 já foi pago. A conta precisa ir pelo menos até ele.',
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/contas/id-da-conta')
+    const campo = await screen.findByRole('textbox', {
+      name: 'Por quantos meses?',
+    })
+    expect(campo).toHaveValue('12')
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Salvar alterações' }),
+    )
+
+    await waitFor(() =>
+      expect(campo).toHaveAccessibleDescription(
+        'O vencimento de 10/12/2026 já foi pago. A conta precisa ir pelo menos até ele.',
+      ),
+    )
+  })
+
   it('confere os campos antes de enviar', async () => {
     const enviar = vi.fn()
     servidor.use(http.post(`${API}/contas`, enviar))

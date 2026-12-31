@@ -3,6 +3,8 @@ package io.github.igorpacheco1.guarda.transacao;
 import io.github.igorpacheco1.guarda.ComoUsuarioDeTeste;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoDiarioResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoDiarioResponse.GastoDoDia;
+import io.github.igorpacheco1.guarda.transacao.dto.ResumoMensalResponse;
+import io.github.igorpacheco1.guarda.transacao.dto.ResumoMensalResponse.TotalDoMes;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse.ResumoDaCategoria;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse.ResumoDoTipo;
@@ -97,5 +99,48 @@ class ResumoControllerTests {
                 .andExpect(jsonPath("$.detail").value("O parâmetro 'ate' é obrigatório."));
 
         verify(service, never()).resumirPorDia(any(), any());
+    }
+
+    // ---------------------------------------------------------------- totais por mês (#398)
+
+    @Test
+    void retornaOsTotaisDeCadaMesNoFormatoDaApi() throws Exception {
+        LocalDate de = LocalDate.parse("2026-11-01");
+        LocalDate ate = LocalDate.parse("2026-11-30");
+        BigDecimal receitas = new BigDecimal("3200.00");
+        BigDecimal despesas = new BigDecimal("1300.00");
+        BigDecimal saldo = new BigDecimal("1900.00");
+        when(service.resumirPorMes(de, ate)).thenReturn(new ResumoMensalResponse(de, ate, receitas, despesas, saldo,
+                List.of(new TotalDoMes("2026-11", receitas, despesas, saldo))));
+
+        mockMvc.perform(get(URL + "/mensal").param("de", "2026-11-01").param("ate", "2026-11-30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.de").value("2026-11-01"))
+                .andExpect(jsonPath("$.ate").value("2026-11-30"))
+                .andExpect(jsonPath("$.receitas").value(3200.00))
+                .andExpect(jsonPath("$.despesas").value(1300.00))
+                .andExpect(jsonPath("$.saldo").value(1900.00))
+                .andExpect(jsonPath("$.meses[0].mes").value("2026-11"))
+                .andExpect(jsonPath("$.meses[0].receitas").value(3200.00))
+                .andExpect(jsonPath("$.meses[0].despesas").value(1300.00))
+                .andExpect(jsonPath("$.meses[0].saldo").value(1900.00));
+    }
+
+    @Test
+    void totaisPorMesSemADataInicialChamaOServiceSemEla() throws Exception {
+        mockMvc.perform(get(URL + "/mensal").param("ate", "2026-11-30"))
+                .andExpect(status().isOk());
+
+        verify(service).resumirPorMes(null, LocalDate.parse("2026-11-30"));
+    }
+
+    @Test
+    void totaisPorMesSemADataFinalNemChamaOService() throws Exception {
+        mockMvc.perform(get(URL + "/mensal").param("de", "2026-11-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("O parâmetro 'ate' é obrigatório."));
+
+        verify(service, never()).resumirPorMes(any(), any());
     }
 }

@@ -1,10 +1,13 @@
 package io.github.igorpacheco1.guarda.conta;
 
+import io.github.igorpacheco1.guarda.cartao.FaturaService;
+import io.github.igorpacheco1.guarda.cartao.LembreteDaFatura;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.shared.ErroDeCampo;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +48,9 @@ class CalendarioDasContasServiceTests {
     private ContaPagamentoRepository pagamentos;
 
     @Mock
+    private FaturaService faturas;
+
+    @Mock
     private UsuarioAtual usuarioAtual;
 
     private CalendarioDasContasService service;
@@ -57,7 +63,7 @@ class CalendarioDasContasServiceTests {
     @BeforeEach
     void preparar() {
         Clock hoje = Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), ZoneOffset.UTC);
-        service = new CalendarioDasContasService(contas, pagamentos, usuarioAtual, hoje);
+        service = new CalendarioDasContasService(contas, pagamentos, faturas, usuarioAtual, hoje);
         lenient().when(usuarioAtual.id()).thenReturn(DONO);
         lenient().when(contas.findDaPessoa(DONO)).thenReturn(daPessoa);
         lenient().when(pagamentos.findByUsuarioIdAndContaIdIn(eq(DONO), anyCollection())).thenReturn(pagos);
@@ -67,7 +73,14 @@ class CalendarioDasContasServiceTests {
 
     private Conta conta(String descricao, String valor, Categoria categoria, LocalDate primeiro,
                         Repeticao repeticao, Integer parcelas) {
-        Conta conta = new Conta(DONO, categoria, descricao, new BigDecimal(valor), primeiro, repeticao, parcelas);
+        Conta conta = new Conta(DONO, categoria, descricao, new BigDecimal(valor), primeiro, repeticao, parcelas, null);
+        ReflectionTestUtils.setField(conta, "id", UUID.randomUUID());
+        daPessoa.add(conta);
+        return conta;
+    }
+
+    private Conta contaPorMeses(LocalDate primeiro, int meses) {
+        Conta conta = new Conta(DONO, moradia, "Academia", new BigDecimal("99.90"), primeiro, Repeticao.MENSAL, null, meses);
         ReflectionTestUtils.setField(conta, "id", UUID.randomUUID());
         daPessoa.add(conta);
         return conta;
@@ -134,6 +147,24 @@ class CalendarioDasContasServiceTests {
     }
 
     @Test
+    void todoMesComFimContaSoOsMesesQueFaltam() {
+        contaPorMeses(LocalDate.of(2026, 10, 31), 12);
+
+        // Outubro e novembro já passaram: faltam do 3º (31/12) ao 12º.
+        assertThat(eventos(todas()).getFirst()).contains("DTSTART;VALUE=DATE:20261231",
+                "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=10", "DESCRIPTION:Categoria: Moradia\\nMeses 3 a 12 de 12");
+    }
+
+    @Test
+    void ultimoMesTemDescricaoPropriaEAContaAcabadaNaoEntra() {
+        contaPorMeses(LocalDate.of(2026, 11, 20), 2);
+        contaPorMeses(LocalDate.of(2026, 10, 1), 3);
+
+        assertThat(eventos(todas())).singleElement().asInstanceOf(InstanceOfAssertFactories.LIST)
+                .contains("RRULE:FREQ=MONTHLY;COUNT=1", "DESCRIPTION:Categoria: Moradia\\nÚltimo mês (2 de 2)");
+    }
+
+    @Test
     void contaSemNadaEmAbertoDaquiParaFrenteNaoEntra() {
         conta("IPTU velho", "500.00", moradia, LocalDate.of(2026, 12, 1), Repeticao.NAO_REPETE, null);
         Conta ja = conta("Seguro", "800.00", moradia, LocalDate.of(2026, 12, 20), Repeticao.NAO_REPETE, null);
@@ -158,6 +189,28 @@ class CalendarioDasContasServiceTests {
         conta("Água", "80.00", moradia, HOJE, Repeticao.NAO_REPETE, null);
 
         assertThat(eventos(todas()).getFirst()).contains("DTSTART;VALUE=DATE:20261207");
+    }
+
+    // ---------------------------------------------------------------- faturas do cartão (#409)
+
+    @Test
+    void cartaoEUmEventoMensalNoVencimentoDaFaturaSemOValor() {
+        UUID cartao = UUID.randomUUID();
+        lenient().when(faturas.lembretes()).thenReturn(List.of(new LembreteDaFatura(cartao, "Roxinho", 31,
+                LocalDate.of(2027, 2, 28), List.of(LocalDate.of(2027, 3, 31)))));
+
+        assertThat(eventos(todas())).singleElement().satisfies(evento -> {
+            assertThat(evento).contains(
+                    "UID:cartao-" + cartao + "@guarda",
+                    "DTSTART;VALUE=DATE:20270228",
+                    // O dia vem do cartão (31), e não de fevereiro, que só tem 28.
+                    "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
+                    "EXDATE;VALUE=DATE:20270331",
+                    "SUMMARY:Pagar fatura Roxinho",
+                    "TRIGGER;RELATED=START:-PT15H");
+            assertThat(evento).noneMatch(l -> l.contains("R$"));
+        });
+        assertThat(eventos(new OpcoesDoCalendario(EnumSet.of(TipoDeConta.RECEBER), true, true, null))).isEmpty();
     }
 
     // ---------------------------------------------------------------- opções

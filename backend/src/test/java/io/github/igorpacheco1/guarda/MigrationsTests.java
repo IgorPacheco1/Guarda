@@ -450,6 +450,35 @@ class MigrationsTests {
                 .hasMessageContaining("ck_conta_parcelas");
     }
 
+    private UUID criarContaPorMeses(String repeticao, Integer parcelas, int meses) {
+        UUID conta = criarConta(DONO, repeticao, parcelas);
+        jdbc.update("UPDATE conta SET meses = ? WHERE id = ?", meses, conta);
+        return conta;
+    }
+
+    /** O fim da conta de todo mês (V14, #400). */
+    @Test
+    void aceitaContaDeTodoMesDe2A120Meses() {
+        criarContaPorMeses("MENSAL", null, 2);
+        criarContaPorMeses("MENSAL", null, 120);
+
+        assertThat(contar("conta", DONO)).isEqualTo(2);
+    }
+
+    @Test
+    void recusaMesesForaDe2A120() {
+        assertThatThrownBy(() -> criarContaPorMeses("MENSAL", null, 1))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_meses");
+    }
+
+    @Test
+    void recusaMesesEmContaQueNaoEDeTodoMes() {
+        assertThatThrownBy(() -> criarContaPorMeses("PARCELADA", 10, 12))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_conta_meses");
+    }
+
     @Test
     void recusaContaComValorZero() {
         assertThatThrownBy(() -> jdbc.update("""
@@ -554,5 +583,220 @@ class MigrationsTests {
 
         assertThat(contar("conta", saindo)).isZero();
         assertThat(contar("conta_pagamento", saindo)).isZero();
+    }
+
+    // ---------------------------------------------------------------- cartão de crédito (V15, #402)
+
+    private UUID criarCartao(UUID dono, String apelido) {
+        return jdbc.queryForObject("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento)
+                VALUES (?, ?, 'roxo', 28, 5) RETURNING id
+                """, UUID.class, dono, apelido);
+    }
+
+    private void porNoCartao(UUID dono, UUID cartao, UUID lancamento, UUID compra, int parcela, int total, LocalDate mes) {
+        jdbc.update("""
+                INSERT INTO cartao_lancamento (usuario_id, cartao_id, transacao_id, compra_id, parcela, total_parcelas,
+                                               mes_da_fatura)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, dono, cartao, lancamento, compra, parcela, total, mes);
+    }
+
+    private void compraAVista(UUID dono, UUID cartao, UUID lancamento) {
+        porNoCartao(dono, cartao, lancamento, UUID.randomUUID(), 1, 1, LocalDate.of(2027, 1, 1));
+    }
+
+    private void marcarComoPaga(UUID dono, UUID cartao, LocalDate mes) {
+        jdbc.update("INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total) "
+                        + "VALUES (?, ?, ?, ?, 100.00)",
+                dono, cartao, mes, LocalDate.of(2027, 1, 5));
+    }
+
+    /**
+     * O Guardá não guarda número, validade nem código do cartão (ADR-0045). A lista é fechada de
+     * propósito: uma coluna nova no cartão faz este teste falhar, e alguém precisa olhar o que ela guarda.
+     */
+    @Test
+    void oCartaoSoTemAsColunasCombinadasENenhumaParaONumero() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cartao'",
+                String.class))
+                .containsExactlyInAnyOrder("id", "usuario_id", "apelido", "cor", "dia_fechamento", "dia_vencimento",
+                        "limite", "nas_proximas_contas", "arquivado", "criado_em", "atualizado_em");
+    }
+
+    @Test
+    void recusaApelidoComNumeroDeCartao() {
+        criarCartao(DONO, "Roxinho 2026"); // alguns números podem
+
+        assertThatThrownBy(() -> criarCartao(DONO, "Meu 4111 1111-1111 1111"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_apelido_sem_numero");
+    }
+
+    @Test
+    void recusaApelidoSoDeEspacos() {
+        assertThatThrownBy(() -> criarCartao(DONO, "   "))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_apelido_nao_vazio");
+    }
+
+    @Test
+    void recusaDiaForaDe1A31() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE cartao SET dia_fechamento = 0 WHERE id = ?", cartao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_dia_fechamento");
+    }
+
+    @Test
+    void recusaLimiteZero() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE cartao SET limite = 0 WHERE id = ?", cartao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_limite_positivo");
+    }
+
+    @Test
+    void recusaOMesmoLancamentoEmDuasCompras() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID lancamento = lancar(DONO);
+        compraAVista(DONO, cartao, lancamento);
+
+        assertThatThrownBy(() -> compraAVista(DONO, cartao, lancamento))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_cartao_lancamento_transacao");
+    }
+
+    @Test
+    void recusaAMesmaParcelaDuasVezes() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID compra = UUID.randomUUID();
+        LocalDate janeiro = LocalDate.of(2027, 1, 1);
+        porNoCartao(DONO, cartao, lancar(DONO), compra, 1, 3, janeiro);
+        porNoCartao(DONO, cartao, lancar(DONO), compra, 2, 3, janeiro.plusMonths(1));
+        UUID outroLancamento = lancar(DONO);
+
+        assertThatThrownBy(() -> porNoCartao(DONO, cartao, outroLancamento, compra, 2, 3, janeiro.plusMonths(1)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_cartao_lancamento_parcela");
+    }
+
+    @Test
+    void recusaParcelaMaiorQueOTotal() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID lancamento = lancar(DONO);
+
+        assertThatThrownBy(() -> porNoCartao(DONO, cartao, lancamento, UUID.randomUUID(), 4, 3, LocalDate.of(2027, 1, 1)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_lancamento_parcelas");
+    }
+
+    @Test
+    void recusaMaisDe24Parcelas() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID lancamento = lancar(DONO);
+
+        assertThatThrownBy(() -> porNoCartao(DONO, cartao, lancamento, UUID.randomUUID(), 1, 25, LocalDate.of(2027, 1, 1)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_lancamento_parcelas");
+    }
+
+    @Test
+    void oMesDaFaturaESempreODia1() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID lancamento = lancar(DONO);
+
+        assertThatThrownBy(() -> porNoCartao(DONO, cartao, lancamento, UUID.randomUUID(), 1, 1, LocalDate.of(2027, 1, 5)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_cartao_lancamento_mes_da_fatura");
+    }
+
+    /** O critério de aceite da #402. A FK não passa pelo RLS: quem barra é a chave composta. */
+    @Test
+    void recusaLigarUmLancamentoAoCartaoDeOutraPessoa() {
+        UUID cartaoDaDona = criarCartao(DONO, "Roxinho");
+        UUID intrusa = criarUsuario("intrusa.cartao@email.com");
+        PessoaNoBanco.definir(jdbc, intrusa);
+        UUID lancamentoDaIntrusa = lancar(intrusa);
+
+        assertThatThrownBy(() -> compraAVista(intrusa, cartaoDaDona, lancamentoDaIntrusa))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_cartao_lancamento_cartao");
+    }
+
+    @Test
+    void recusaPorNoCartaoOLancamentoDeOutraPessoa() {
+        UUID lancamentoDaDona = lancar(DONO);
+        UUID intrusa = criarUsuario("intrusa.lancamento@email.com");
+        PessoaNoBanco.definir(jdbc, intrusa);
+        UUID cartaoDaIntrusa = criarCartao(intrusa, "Azulzinho");
+
+        assertThatThrownBy(() -> compraAVista(intrusa, cartaoDaIntrusa, lancamentoDaDona))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_cartao_lancamento_transacao");
+    }
+
+    @Test
+    void recusaMarcarComoPagaAFaturaDoCartaoDeOutraPessoa() {
+        UUID cartaoDaDona = criarCartao(DONO, "Roxinho");
+        UUID intrusa = criarUsuario("intrusa.fatura@email.com");
+        PessoaNoBanco.definir(jdbc, intrusa);
+
+        assertThatThrownBy(() -> marcarComoPaga(intrusa, cartaoDaDona, LocalDate.of(2027, 1, 1)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_cartao_fatura_paga_cartao");
+    }
+
+    @Test
+    void recusaPagarAMesmaFaturaDuasVezes() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        marcarComoPaga(DONO, cartao, LocalDate.of(2027, 1, 1));
+
+        assertThatThrownBy(() -> marcarComoPaga(DONO, cartao, LocalDate.of(2027, 1, 1)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_cartao_fatura_paga_fatura");
+    }
+
+    @Test
+    void naoApagaCartaoQueTemCompras() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        compraAVista(DONO, cartao, lancar(DONO));
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM cartao WHERE id = ?", cartao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_cartao_lancamento_cartao");
+    }
+
+    @Test
+    void excluirOLancamentoTiraEleDaFaturaEOCartaoVazioPodeSair() {
+        UUID cartao = criarCartao(DONO, "Roxinho");
+        UUID lancamento = lancar(DONO);
+        compraAVista(DONO, cartao, lancamento);
+        marcarComoPaga(DONO, cartao, LocalDate.of(2027, 1, 1));
+
+        jdbc.update("DELETE FROM transacao WHERE id = ?", lancamento);
+        assertThat(contar("cartao_lancamento", DONO)).isZero();
+
+        jdbc.update("DELETE FROM cartao WHERE id = ?", cartao);
+        assertThat(contar("cartao", DONO)).isZero();
+        assertThat(contar("cartao_fatura_paga", DONO)).isZero();
+    }
+
+    @Test
+    void excluirOUsuarioApagaOsCartoesAsComprasEAsFaturasDele() {
+        UUID saindo = criarUsuario("vai.sair.cartao@email.com");
+        PessoaNoBanco.definir(jdbc, saindo);
+        UUID cartao = criarCartao(saindo, "Roxinho");
+        compraAVista(saindo, cartao, lancar(saindo));
+        marcarComoPaga(saindo, cartao, LocalDate.of(2027, 1, 1));
+
+        jdbc.update("DELETE FROM usuario WHERE id = ?", saindo);
+
+        assertThat(contar("cartao", saindo)).isZero();
+        assertThat(contar("cartao_lancamento", saindo)).isZero();
+        assertThat(contar("cartao_fatura_paga", saindo)).isZero();
     }
 }

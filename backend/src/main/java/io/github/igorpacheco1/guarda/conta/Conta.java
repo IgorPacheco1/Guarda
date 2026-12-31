@@ -24,12 +24,12 @@ import java.util.UUID;
  * Entidade JPA da tabela {@code conta} (V12, #301, ADR-0039): uma conta a pagar ou a receber.
  *
  * <p>Como o lançamento, não tem {@code tipo}: pagar ou receber vem da categoria. Os vencimentos não
- * ficam aqui: saem da regra ({@link #primeiroVencimento}, {@link #repeticao} e {@link #parcelas}). Só
- * os pagamentos são gravados, em {@link ContaPagamento}.
+ * ficam aqui: saem da regra ({@link #primeiroVencimento}, {@link #repeticao} e
+ * {@link #totalDeVencimentos()}). Só os pagamentos são gravados, em {@link ContaPagamento}.
  *
  * <p>Sem setters: tudo que muda passa por {@link #atualizar}, que também atualiza
- * {@code atualizadoEm}. As regras de valor (positivo, parcelas só na parcelada) são conferidas pelo
- * service e, de novo, pelo banco.
+ * {@code atualizadoEm}. As regras de valor (positivo, parcelas só na parcelada, meses só na de todo
+ * mês) são conferidas pelo service e, de novo, pelo banco.
  */
 @Entity
 @Table(name = "conta")
@@ -68,6 +68,9 @@ public class Conta {
     /** Só na parcelada; {@code null} nas outras. */
     private Integer parcelas;
 
+    /** Só na de todo mês com data para acabar (V14, #400); {@code null} na sem fim e nas outras. */
+    private Integer meses;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
 
@@ -75,10 +78,10 @@ public class Conta {
     private Instant atualizadoEm;
 
     public Conta(UUID usuarioId, Categoria categoria, String descricao, BigDecimal valor,
-                 LocalDate primeiroVencimento, Repeticao repeticao, Integer parcelas) {
+                 LocalDate primeiroVencimento, Repeticao repeticao, Integer parcelas, Integer meses) {
         this.usuarioId = usuarioId;
         this.criadoEm = Instant.now();
-        atualizar(categoria, descricao, valor, primeiroVencimento, repeticao, parcelas);
+        atualizar(categoria, descricao, valor, primeiroVencimento, repeticao, parcelas, meses);
     }
 
     /**
@@ -86,13 +89,22 @@ public class Conta {
      * pagos continuam como estão, porque o lançamento deles já existe (ADR-0039).
      */
     public void atualizar(Categoria categoria, String descricao, BigDecimal valor,
-                          LocalDate primeiroVencimento, Repeticao repeticao, Integer parcelas) {
+                          LocalDate primeiroVencimento, Repeticao repeticao, Integer parcelas, Integer meses) {
         this.categoria = categoria;
         this.descricao = descricao;
         this.valor = valor;
         this.primeiroVencimento = primeiroVencimento;
         this.repeticao = repeticao;
         this.parcelas = parcelas;
+        this.meses = meses;
         this.atualizadoEm = Instant.now();
+    }
+
+    /**
+     * Quantos vencimentos a conta tem ao todo, na parcelada e na de todo mês com fim. {@code null} nas
+     * que não têm um total: sem repetição, todo ano ou todo mês sem data para acabar.
+     */
+    public Integer totalDeVencimentos() {
+        return repeticao == Repeticao.PARCELADA ? parcelas : meses;
     }
 }

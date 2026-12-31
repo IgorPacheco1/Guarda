@@ -9,7 +9,61 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+### Adicionado
+- Cartão na exportação, no PDF e na política de privacidade (#412): o .zip traz `cartoes.csv` e `faturas_pagas.csv`, e o
+  `transacoes.csv` ganha o cartão, a parcela e a fatura, no fim de cada linha. O PDF do mês mostra a parcela ao lado da
+  descrição. A política de privacidade diz o que o app guarda do cartão e o que ele nunca pede.
+- Cartão sem internet (#411): a compra no cartão, à vista ou parcelada, fica guardada no aparelho e é enviada quando a
+  conexão volta, uma vez só. No Mês, ela aparece como "Aguardando envio", com a parcela de cada mês. Os cartões e as
+  faturas entram na cópia criptografada, para ver sem internet; marcar como paga, cadastrar e editar pedem conexão.
+- Importar a fatura para um cartão (#410): antes do arquivo, quem tem cartão diz se ele é da conta ou de qual cartão, e
+  de que mês. "Parcela 2/10" é reconhecida, sem criar as outras parcelas. A compra que já estava no app fora do cartão
+  passa para ele, em vez de entrar de novo, e o pagamento da fatura chega desmarcado, com o motivo, na fatura e no
+  extrato da conta. Dá para começar pela tela da fatura.
+- Faturas junto das contas (#409): bloco "Cartões" no Mês, e a fatura entre as próximas contas, na lista e no calendário
+  das Contas, com o aviso de atrasada, hoje ou amanhã. Tocar abre a tela da fatura: por ali não existe "Pagar", que
+  criaria um segundo gasto. Em "Adicionar ao calendário", cada cartão é um lembrete mensal no dia do vencimento.
+- Tela da fatura (#408): datas, total, situação e compras de cada mês, com setas para passar de uma fatura para outra.
+  "Marcar como paga" é um toque, não muda o saldo e dá para desfazer. Se entrar uma compra depois, a tela avisa que o
+  total mudou. Abre tocando no cartão, em Conta › Cartões de crédito.
+- Lançar no cartão (#407): quem tem cartão vê "Como você pagou?" no Lançar, com as parcelas de 1 a 24, o valor de cada
+  uma e a fatura em que entra. O app lembra a última forma usada. Na lista do Mês e na Busca, a compra mostra o cartão
+  e a parcela ("2 de 10"), e a Busca filtra por cartão. Ao editar, dá para mudar só a parcela ou a compra inteira, e
+  trocar de cartão ou de fatura. A API traz `cartao` em cada lançamento e aceita o filtro `cartaoId`.
+- Cartões (#406), em Conta › Cartões de crédito: quanto vence no mês somando os cartões e, em cada um, a situação da
+  fatura e o limite usado. O cadastro pede só o apelido, a cor e as duas datas, e mostra em que fatura entraria uma
+  compra de hoje. Dá para arquivar e, sem compras, excluir.
+- API: `/api/v1/cartoes` (#403) cadastra os cartões de crédito, com apelido, cor, dias de fechamento e de vencimento e
+  limite opcional. O número do cartão nunca é pedido, e o apelido recusa um. Cartão com compras não é excluído, só
+  arquivado.
+- API: compras no cartão (#404), à vista ou em até 24 vezes. Cada parcela é um lançamento no seu mês, e a compra já
+  entra na fatura certa pelo dia do fechamento, com a opção de passar para a anterior ou a próxima. O estorno é uma
+  receita no cartão. Dá para mexer só numa parcela ou na compra inteira.
+- API: faturas do cartão (#405), com fechamento, vencimento, total, situação e compras. Marcar como paga não cria
+  lançamento nem muda o saldo, e uma fatura que muda depois de paga avisa. A lista de cartões traz a fatura a pagar, a
+  aberta e o limite usado.
+- Importar extrato (#401): "Como baixar o extrato do seu banco", com o passo a passo do Nubank, do Inter e do Itaú
+  tirado da ajuda oficial de cada um, com o link e a data em que foi conferido. Para os outros, os passos gerais.
+- Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
+  começo, a média por mês, o mês mais caro, o gráfico mês a mês e os gastos por categoria. Sem internet, soma os
+  meses guardados no aparelho e avisa quais são.
+- API: `GET /api/v1/resumo/mensal` (#398) dá as receitas, as despesas e o saldo de cada mês de um período de até
+  120 meses, com zero nos meses sem lançamento. Sem a data inicial, começa no primeiro lançamento da pessoa. É a
+  base da Visão geral.
+- Contas (#400): a conta de todo mês pode ter data para acabar, de 2 a 120 meses (academia, curso). O formulário
+  mostra quando vence a última e quanto dá no total, a lista diz "Todo mês, 3 de 12", e o calendário do aparelho
+  para no último mês. As contas que já existem continuam sem fim.
+
+### Alterado
+- Gasto por dia (#397): tocar numa barra ou arrastar o dedo mostra o dia e o valor, com um link para as
+  despesas dele. Pelo teclado, as setas trocam o dia. O valor da média fica junto da linha tracejada, e o
+  eixo mostra mais dias.
+
 ### Corrigido
+- "Sem o lançamento aguardando envio", no quadro do saldo, tinha pouco contraste no tema escuro (#411).
+- A faixa "Sem internet" podia ficar presa no Mês depois que a conexão voltava, e as próximas contas continuavam vindo da
+  cópia do aparelho (#409).
+- Demonstração (#399): tocar numa categoria abre a Busca só com os lançamentos dela. Antes, vinham todos.
 - Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
   letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
 

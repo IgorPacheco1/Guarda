@@ -49,6 +49,7 @@ export function CalendarioDasContas({ hoje, versao, aoAbrir }: Props) {
   // Sem internet, o calendário vem da cópia do aparelho, sem pagar (#339).
   const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
     usarCopia: true,
+    comFaturas: true,
   })
   const dias = useRef(new Map<string, HTMLButtonElement>())
   const focarOEscolhido = useRef(false)

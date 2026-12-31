@@ -37,6 +37,7 @@ const PREVIA: PreviaDaImportacao = {
   origem: 'Nubank (conta)',
   de: '2026-10-28',
   ate: '2026-11-20',
+  deCartao: false,
   lancamentos: [
     linha({ descricao: 'PADARIA', valor: 12.5, idExterno: ID_A }),
     linha({
@@ -81,7 +82,13 @@ const PREVIA: PreviaDaImportacao = {
 function aoConfirmar(
   resposta: () => Response = () =>
     HttpResponse.json(
-      { salvos: 3, ignorados: 0, receitas: 4800, despesas: 20.5 },
+      {
+        salvos: 3,
+        ignorados: 0,
+        levadosParaOCartao: 0,
+        receitas: 4800,
+        despesas: 20.5,
+      },
       { status: 201 },
     ),
 ) {
@@ -370,7 +377,13 @@ describe('Importar extrato: revisar e salvar (#278)', () => {
   it('a conclusão conta os ignorados e fala no singular; "Importar outro extrato" recomeça', async () => {
     aoConfirmar(() =>
       HttpResponse.json(
-        { salvos: 1, ignorados: 1, receitas: 0, despesas: 12.5 },
+        {
+          salvos: 1,
+          ignorados: 1,
+          levadosParaOCartao: 0,
+          receitas: 0,
+          despesas: 12.5,
+        },
         { status: 201 },
       ),
     )

@@ -1,20 +1,35 @@
+import {
+  buscarCartao,
+  buscarFatura,
+  listarCartoes,
+  listarFaturasDoPeriodo,
+} from '../api/cartoes.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { listarVencimentos } from '../api/contas.ts'
-import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
+import {
+  buscarResumo,
+  buscarResumoDiario,
+  buscarResumoMensal,
+} from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import type {
+  Cartao,
+  Fatura,
+  FaturaDoPeriodo,
   PaginaDeTransacoes,
   Periodo,
   Resumo,
   ResumoDiario,
+  ResumoMensal,
   Saldo,
   Transacao,
   Vencimento,
 } from '../api/tipos.ts'
 import { listarTransacoes, type FiltroDeTransacoes } from '../api/transacoes.ts'
-import { hoje } from '../formatacao/datas.ts'
+import { hoje, type Mes } from '../formatacao/datas.ts'
 import * as calculos from './calculos.ts'
 import {
+  lerCartoes,
   lerContas,
   lerInfo,
   lerMes,
@@ -49,19 +64,29 @@ function semResposta(erro: unknown): boolean {
   return erro instanceof ErroDaApi && erro.status === 0
 }
 
+/**
+ * A ordem dos pedidos: um pedido antigo que falha depois de um mais novo ter tido resposta não diz mais
+ * nada sobre a conexão de agora. Sem isso, ao voltar a internet, a faixa "Sem internet" podia religar e
+ * ficar presa na tela (#409).
+ */
+let ultimoPedido = 0
+let ultimoComResposta = 0
+
 async function comCopia<T>(
   daApi: () => Promise<T>,
   daCopia: () => Promise<T | undefined>,
 ): Promise<T> {
+  const pedido = ++ultimoPedido
   try {
     const resposta = await daApi()
+    ultimoComResposta = Math.max(ultimoComResposta, pedido)
     marcarComInternet()
     return resposta
   } catch (erro) {
     if (!semResposta(erro)) throw erro
     const info = await lerInfo().catch(() => undefined)
     if (!info) throw erro
-    marcarSemInternet(info)
+    if (pedido > ultimoComResposta) marcarSemInternet(info)
     const daCopiaLida = await daCopia().catch(() => undefined)
     if (daCopiaLida === undefined) throw new ErroForaDaCopia()
     return daCopiaLida
@@ -109,6 +134,32 @@ export function buscarResumoDiarioOuCopia(
     async () => {
       const transacoes = await transacoesDoPeriodo(periodo)
       return transacoes && calculos.resumoDiario(transacoes, periodo)
+    },
+  )
+}
+
+/**
+ * Os totais de cada mês, para a Visão geral (#399). A cópia só tem 12 meses: um período maior, ou
+ * "tudo" (sem `de`), soma só a parte guardada, e a tela avisa qual é. Como na API, "tudo" começa no
+ * mês do primeiro lançamento.
+ */
+export function buscarResumoMensalOuCopia(periodo: {
+  de?: string
+  ate: string
+}): Promise<ResumoMensal> {
+  return comCopia(
+    () => buscarResumoMensal(periodo),
+    async () => {
+      const info = await lerInfo()
+      const transacoes = await lerTodasAsTransacoes()
+      if (!info || !transacoes) return undefined
+      const ate = periodo.ate > info.ate ? info.ate : periodo.ate
+      // A cópia vem em ordem de data: a primeira é a mais antiga.
+      const primeira = transacoes.find(({ data }) => data <= ate)?.data ?? ate
+      const pedido = periodo.de ?? `${primeira.slice(0, 7)}-01`
+      const de = pedido < info.de ? info.de : pedido
+      if (de > ate) return undefined
+      return calculos.resumoMensal(transacoes, { de, ate })
     },
   )
 }
@@ -186,6 +237,72 @@ export function listarVencimentosOuCopia(
         ),
         daCopia: true,
       }
+    },
+  )
+}
+
+/* ---------------------------------------------------- cartões (#411) */
+
+export function listarCartoesOuCopia(): Promise<Cartao[]> {
+  return comCopia(listarCartoes, async () => {
+    const guardados = await lerCartoes()
+    return guardados?.cartoes.map((c) =>
+      calculos.cartao(c, guardados.faturas, hoje()),
+    )
+  })
+}
+
+export function buscarCartaoOuCopia(id: string): Promise<Cartao> {
+  return comCopia(
+    () => buscarCartao(id),
+    async () => {
+      const guardados = await lerCartoes()
+      const encontrado = guardados?.cartoes.find((c) => c.id === id)
+      return (
+        guardados &&
+        encontrado &&
+        calculos.cartao(encontrado, guardados.faturas, hoje())
+      )
+    },
+  )
+}
+
+/** Uma fatura. A cópia vai de 12 meses atrás a 3 meses à frente: fora disso, `ErroForaDaCopia`. */
+export function buscarFaturaOuCopia(id: string, mes: Mes): Promise<Fatura> {
+  return comCopia(
+    () => buscarFatura(id, mes),
+    async () => {
+      const info = await lerInfo()
+      const guardados = await lerCartoes()
+      const cartao = guardados?.cartoes.find((c) => c.id === id)
+      if (!info || !guardados || !cartao) return undefined
+      if (mes < info.de.slice(0, 7) || mes > info.vencimentosAte.slice(0, 7)) {
+        return undefined
+      }
+      return calculos.fatura(cartao, guardados.faturas, mes, hoje())
+    },
+  )
+}
+
+/**
+ * As faturas entre as contas. Uma cópia de antes da #411 não tem os cartões: volta vazio, em vez de esconder
+ * as contas, que ela tem.
+ */
+export function listarFaturasDoPeriodoOuCopia(
+  periodo: Periodo,
+): Promise<FaturaDoPeriodo[]> {
+  return comCopia(
+    () => listarFaturasDoPeriodo(periodo),
+    async () => {
+      const guardados = await lerCartoes()
+      return guardados
+        ? calculos.faturasDoPeriodo(
+            guardados.cartoes,
+            guardados.faturas,
+            periodo,
+            hoje(),
+          )
+        : []
     },
   )
 }

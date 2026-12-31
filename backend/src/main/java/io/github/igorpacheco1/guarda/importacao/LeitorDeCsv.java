@@ -94,7 +94,7 @@ public class LeitorDeCsv {
                     identificador.isEmpty() ? null
                             : new LancamentoLido.Identificacao(NUBANK_CONTA, List.of(identificador))));
         }
-        return new ExtratoLido("Nubank, conta", List.copyOf(lancamentos));
+        return new ExtratoLido("Nubank, conta", ExtratoLido.Tipo.CONTA, List.copyOf(lancamentos));
     }
 
     /** Na fatura, a compra vem positiva e o pagamento ou estorno, negativo: o sinal é o contrário da conta. */
@@ -108,7 +108,7 @@ public class LeitorDeCsv {
             }
             lancamentos.add(lancamento(data(linha.celula(0), linha.numero()), valor.negate(), linha.celula(1), null));
         }
-        return new ExtratoLido("Nubank, cartão", List.copyOf(lancamentos));
+        return new ExtratoLido("Nubank, cartão", ExtratoLido.Tipo.CARTAO, List.copyOf(lancamentos));
     }
 
     /**
@@ -131,7 +131,7 @@ public class LeitorDeCsv {
             lancamentos.add(lancamento(data(linha.celula(colunas.data()), linha.numero()),
                     colunas.despesaNegativa() ? valor : valor.negate(), linha.celula(colunas.descricao()), null));
         }
-        return new ExtratoLido("CSV", List.copyOf(lancamentos));
+        return new ExtratoLido("CSV", ExtratoLido.Tipo.DESCONHECIDO, List.copyOf(lancamentos));
     }
 
     /** {@code valorComSinal}: negativo é despesa, positivo é receita (como na conta e no OFX). */

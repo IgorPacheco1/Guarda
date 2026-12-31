@@ -1,5 +1,16 @@
-import type { Categoria, Conta, Transacao, Usuario } from '../api/tipos.ts'
-import { somarDias, somarMeses, ultimaParcela } from '../contas/vencimentos.ts'
+import type {
+  Cartao,
+  Categoria,
+  Conta,
+  Transacao,
+  Usuario,
+} from '../api/tipos.ts'
+import { faturaDaCompra, vencimentoDaFatura } from '../cartoes/ciclo.ts'
+import {
+  somarDias,
+  somarMeses,
+  ultimoVencimento,
+} from '../contas/vencimentos.ts'
 import { paraTextoDaApi } from '../formatacao/datas.ts'
 
 /**
@@ -21,7 +32,17 @@ export type BancoDaDemonstracao = {
   contas: Conta[]
   /** Os vencimentos pagos: cada um aponta para o lançamento que gerou (ADR-0039). */
   pagamentos: PagamentoDaDemonstracao[]
+  /** Cartões de crédito (#406). As faturas são calculadas na hora, como na API. */
+  cartoes: CartaoDaDemonstracao[]
+  /** As faturas pagas, pela chave "id do cartão 2026-11", com o dia e o total da hora do pagamento. */
+  faturasPagas: Map<string, { pagaEm: string; total: number }>
 }
+
+/** O que o banco guarda de um cartão; o resto da resposta é calculado (api.ts). */
+export type CartaoDaDemonstracao = Omit<
+  Cartao,
+  'temCompras' | 'limiteUsado' | 'faturaAPagar' | 'faturaAberta'
+>
 
 export type PagamentoDaDemonstracao = {
   contaId: string
@@ -69,10 +90,16 @@ const CATEGORIAS_DO_SISTEMA: Record<
   ],
 }
 
-/** "Alimentação fora" vira "categoria-alimentacao-fora". */
-function idDaCategoria(nome: string): string {
-  const semAcento = nome.normalize('NFD').replace(/[̀-ͯ]/g, '')
-  return `categoria-${semAcento.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+/**
+ * Um id fixo por categoria, no formato dos ids da API (UUID): a Busca ignora no endereço um id de
+ * outro formato, e o link de uma categoria mostraria todos os lançamentos.
+ */
+export function idDaCategoria(nome: string): string {
+  const nomes = Object.values(CATEGORIAS_DO_SISTEMA)
+    .flat()
+    .map(([daLista]) => daLista)
+  const numero = nomes.indexOf(nome) + 1
+  return `00000000-0000-4000-8000-${String(numero).padStart(12, '0')}`
 }
 
 /** Lançamentos de um mês típico: dia, valor, categoria e descrição. */
@@ -160,7 +187,74 @@ export function criarBancoDeExemplo(
     importados: new Set(),
     contas,
     pagamentos,
+    ...cartoesDeExemplo(paraTextoDaApi(agora), transacoes),
   }
+}
+
+/** Quais lançamentos de um mês típico foram no cartão, pela descrição. */
+const NO_CARTAO: Record<string, string> = {
+  'Compra do mês': 'demonstracao-cartao-principal',
+  'Pizza com amigos': 'demonstracao-cartao-principal',
+  Streaming: 'demonstracao-cartao-principal',
+  Cinema: 'demonstracao-cartao-principal',
+  Farmácia: 'demonstracao-cartao-loja',
+}
+
+/**
+ * Dois cartões de exemplo (#406), com as datas contadas a partir de hoje: o principal acabou de fechar e
+ * vence em poucos dias; o da loja está com a fatura aberta. As compras são lançamentos que já existem,
+ * então nenhum total da demonstração muda. As faturas mais antigas já estão pagas.
+ */
+function cartoesDeExemplo(hoje: string, transacoes: Transacao[]) {
+  const dia = (dias: number) => Number(somarDias(hoje, dias).slice(8))
+  const cartoes: CartaoDaDemonstracao[] = [
+    {
+      id: 'demonstracao-cartao-principal',
+      apelido: 'Cartão principal',
+      cor: 'roxo',
+      diaFechamento: dia(-3),
+      diaVencimento: dia(5),
+      limite: 3000,
+      nasProximasContas: true,
+      arquivado: false,
+    },
+    {
+      id: 'demonstracao-cartao-loja',
+      apelido: 'Cartão da loja',
+      cor: 'ciano',
+      diaFechamento: dia(10),
+      diaVencimento: dia(17),
+      limite: null,
+      nasProximasContas: true,
+      arquivado: false,
+    },
+  ]
+  const faturasPagas: BancoDaDemonstracao['faturasPagas'] = new Map()
+  for (const transacao of transacoes) {
+    const cartaoId = NO_CARTAO[transacao.descricao ?? '']
+    const cartao = cartoes.find((c) => c.id === cartaoId)
+    if (!cartao) continue
+    const fatura = faturaDaCompra(cartao, transacao.data)
+    transacao.cartao = {
+      id: cartaoId,
+      apelido: cartao.apelido,
+      cor: cartao.cor,
+      compraId: transacao.id,
+      parcela: 1,
+      totalDeParcelas: 1,
+      fatura,
+    }
+    // As que já venceram estão pagas: na demonstração nada está atrasado nos cartões.
+    if (vencimentoDaFatura(cartao, fatura) < hoje) {
+      const chave = `${cartaoId} ${fatura}`
+      const antes = faturasPagas.get(chave)?.total ?? 0
+      faturasPagas.set(chave, {
+        pagaEm: vencimentoDaFatura(cartao, fatura),
+        total: Math.round((antes + transacao.valor) * 100) / 100,
+      })
+    }
+  }
+  return { cartoes, faturasPagas }
 }
 
 /**
@@ -186,8 +280,11 @@ function contasDeExemplo(hoje: string, porNome: Map<string, Categoria>) {
       primeiroVencimento,
       repeticao,
       parcelas,
+      meses: null,
       ultimoVencimento:
-        parcelas === null ? null : ultimaParcela(primeiroVencimento, parcelas),
+        parcelas === null
+          ? null
+          : ultimoVencimento(primeiroVencimento, parcelas),
       categoria: {
         id: categoria.id,
         nome: categoria.nome,

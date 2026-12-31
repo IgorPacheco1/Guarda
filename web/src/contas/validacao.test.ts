@@ -11,6 +11,7 @@ function dados(mudancas: Partial<DadosDaConta> = {}): DadosDaConta {
     primeiroVencimento: '2026-12-10',
     repeticao: 'MENSAL',
     parcelas: '',
+    meses: null,
     ...mudancas,
   }
 }
@@ -79,6 +80,19 @@ describe('validação da conta (#305)', () => {
     // Fora da parcelada, o campo não conta.
     expect(
       validarConta(dados({ repeticao: 'MENSAL', parcelas: '1' }), HOJE),
+    ).toEqual({})
+  })
+
+  it('a de todo mês com fim pede de 2 a 120 meses (#400)', () => {
+    for (const meses of ['', '1', '121']) {
+      expect(validarConta(dados({ meses }), HOJE)).toEqual({
+        meses: 'Informe por quantos meses, de 2 a 120.',
+      })
+    }
+    expect(validarConta(dados({ meses: '12' }), HOJE)).toEqual({})
+    // Nas outras repetições, o campo não conta.
+    expect(
+      validarConta(dados({ repeticao: 'ANUAL', meses: '1' }), HOJE),
     ).toEqual({})
   })
 

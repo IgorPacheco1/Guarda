@@ -168,7 +168,79 @@ class ResumoApiTests {
                 .andExpect(jsonPath("$.erros[0].mensagem").value("O período pode ter no máximo 31 dias."));
     }
 
+    // ---------------------------------------------------------------- totais por mês (#398)
+
+    @Test
+    void somaCadaMesNaViradaDoAnoEBateComOSaldo() throws Exception {
+        inserir(mercado, "1000.00", "2026-10-31");   // fora
+        inserir(salario, "3200.00", "2026-11-05");
+        inserir(mercado, "10.10", "2026-11-01");
+        inserir(transporte, "20.20", "2026-11-30");
+        inserir(mercado, "300.00", "2027-01-01");    // dezembro fica vazio
+        inserir(rendaExtra, "150.00", "2027-01-31");
+        inserir(transporte, "1000.00", "2027-02-01"); // fora
+
+        mensal("2026-11-01", "2027-01-31")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meses[*].mes", contains("2026-11", "2026-12", "2027-01")))
+                .andExpect(jsonPath("$.meses[*].receitas", contains(3200.00, 0.0, 150.00)))
+                .andExpect(jsonPath("$.meses[*].despesas", contains(30.30, 0.0, 300.00)))
+                .andExpect(jsonPath("$.meses[*].saldo", contains(3169.70, 0.0, -150.00)))
+                .andExpect(jsonPath("$.receitas").value(3350.00))
+                .andExpect(jsonPath("$.despesas").value(330.30))
+                .andExpect(jsonPath("$.saldo").value(3019.70));
+        mockMvc.perform(get("/api/v1/saldo").param("de", "2026-11-01").param("ate", "2027-01-31"))
+                .andExpect(jsonPath("$.receitas").value(3350.00))
+                .andExpect(jsonPath("$.despesas").value(330.30))
+                .andExpect(jsonPath("$.saldo").value(3019.70));
+    }
+
+    @Test
+    void periodoNoMeioDoMesSomaSoOsDiasPedidos() throws Exception {
+        inserir(mercado, "1000.00", "2026-11-09"); // fora
+        inserir(mercado, "15.00", "2026-11-10");
+        inserir(mercado, "25.00", "2026-12-05");
+        inserir(mercado, "1000.00", "2026-12-06"); // fora
+
+        mensal("2026-11-10", "2026-12-05")
+                .andExpect(jsonPath("$.meses[*].despesas", contains(15.00, 25.00)));
+    }
+
+    @Test
+    void semDataInicialComecaNoMesDoPrimeiroLancamento() throws Exception {
+        inserir(mercado, "50.00", "2026-10-17");
+        inserir(mercado, "70.00", "2026-12-02");
+
+        mockMvc.perform(get(URL + "/mensal").param("ate", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.de").value("2026-10-01"))
+                .andExpect(jsonPath("$.meses[*].mes", contains("2026-10", "2026-11", "2026-12")))
+                .andExpect(jsonPath("$.despesas").value(120.00));
+    }
+
+    @Test
+    void semDataInicialESemLancamentosDaSoOMesFinalZerado() throws Exception {
+        mockMvc.perform(get(URL + "/mensal").param("ate", "2026-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.de").value("2026-12-01"))
+                .andExpect(jsonPath("$.meses", hasSize(1)))
+                .andExpect(jsonPath("$.meses[0].mes").value("2026-12"))
+                .andExpect(jsonPath("$.meses[0].saldo").value(0.0));
+    }
+
+    @Test
+    void totaisPorMesComMaisDe120MesesRetorna400() throws Exception {
+        mensal("2016-12-01", "2026-12-31")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("ate"))
+                .andExpect(jsonPath("$.erros[0].mensagem").value("O período pode ter no máximo 120 meses."));
+    }
+
     // ---------------------------------------------------------------- auxiliares
+
+    private ResultActions mensal(String de, String ate) throws Exception {
+        return mockMvc.perform(get(URL + "/mensal").param("de", de).param("ate", ate));
+    }
 
     private ResultActions resumo(String de, String ate) throws Exception {
         return mockMvc.perform(get(URL).param("de", de).param("ate", ate));

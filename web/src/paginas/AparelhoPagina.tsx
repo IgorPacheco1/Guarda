@@ -28,7 +28,7 @@ function quantos(total: number, um: string, varios: string): string {
 
 /**
  * Conta › Dados neste aparelho (#340, ADR-0041, protótipo aprovado): o que fica guardado para ver
- * o Mês, a Busca e as Contas sem internet, como é protegido, e o controle da pessoa sobre isso.
+ * o Mês, a Busca, as Contas e os Cartões sem internet, como é protegido, e o controle da pessoa sobre isso.
  *
  * - "Ver sem internet" vem ligado e é do aparelho (não volta a ligar ao sair). Desligar apaga a
  *   cópia e a chave na hora; ligar pede uma cópia nova.
@@ -76,7 +76,7 @@ export function AparelhoPagina() {
       </Link>
       <CabecalhoPagina
         titulo="Dados neste aparelho"
-        descricao="Para ver o Mês, a Busca e as Contas sem internet, o Guardá guarda uma cópia dos últimos 12 meses aqui."
+        descricao="Para ver o Mês, a Busca, as Contas e os Cartões sem internet, o Guardá guarda uma cópia dos últimos 12 meses aqui."
       />
 
       <div className={styles.lista}>
@@ -118,6 +118,9 @@ export function AparelhoPagina() {
                   mesesGuardadosEmTexto(copia.info.meses),
                   quantos(copia.lancamentos, 'lançamento', 'lançamentos'),
                   quantos(copia.contas, 'conta', 'contas'),
+                  ...(copia.cartoes > 0
+                    ? [quantos(copia.cartoes, 'cartão', 'cartões')]
+                    : []),
                 ].join(' · ')
               : ligado
                 ? 'A cópia é baixada quando houver internet'

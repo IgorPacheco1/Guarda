@@ -14,10 +14,13 @@ import {
   conta,
   transacao,
   vencimento,
+  cartao,
+  fatura,
 } from '../testes/dados.ts'
 import {
   apagarCopia,
   guardarCopia,
+  lerCartoes,
   lerContas,
   lerInfo,
   lerMes,
@@ -48,6 +51,8 @@ function copia(dados: Partial<CopiaOffline> = {}): CopiaOffline {
     categorias: CATEGORIAS,
     contas: [conta()],
     vencimentos: [vencimento()],
+    cartoes: [cartao()],
+    faturas: [fatura()],
     ...dados,
   }
 }
@@ -85,6 +90,10 @@ describe('cópia criptografada no aparelho (#334, ADR-0041)', () => {
       categorias: CATEGORIAS,
       contas: [conta()],
       vencimentos: [vencimento()],
+    })
+    expect(await lerCartoes()).toEqual({
+      cartoes: [cartao()],
+      faturas: [fatura()],
     })
     expect(await lerInfo()).toEqual({
       geradaEm: '2026-12-10T16:50:00Z',
@@ -145,7 +154,7 @@ describe('cópia criptografada no aparelho (#334, ADR-0041)', () => {
     const ivs = (await registrosCrus())
       .filter((registro) => 'iv' in (registro as object))
       .map((registro) => (registro as { iv: Uint8Array }).iv.join(','))
-    expect(ivs.length).toBe(13) // 12 meses + as contas
+    expect(ivs.length).toBe(14) // 12 meses + as contas + os cartões
     expect(new Set(ivs).size).toBe(ivs.length)
   })
 
@@ -165,6 +174,16 @@ describe('cópia criptografada no aparelho (#334, ADR-0041)', () => {
 
     expect(await lerChaveDaCopia()).not.toBe(primeira)
     expect(await lerMes('2026-01')).toBeUndefined()
+    expect(await lerMes('2026-12')).toEqual([DEZEMBRO])
+  })
+
+  it('uma cópia de antes dos cartões (#411) continua valendo, sem eles', async () => {
+    await guardarCopia(copia())
+    const db = await openDB('guarda')
+    await db.delete('copia', 'cartoes')
+    db.close()
+
+    expect(await lerCartoes()).toBeUndefined()
     expect(await lerMes('2026-12')).toEqual([DEZEMBRO])
   })
 

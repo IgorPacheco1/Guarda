@@ -5,6 +5,8 @@ import categorias from '../categorias/Categorias.module.css'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import formulario from '../componentes/Formulario.module.css'
 import type { Mes } from '../formatacao/datas.ts'
+import { AvisoDoDestino } from './AvisoDoDestino.tsx'
+import { naFatura, type Destino } from './destino.ts'
 import { FolhaDeCategoria } from './FolhaDeCategoria.tsx'
 import styles from './Importacao.module.css'
 import { LinhaDaRevisao } from './LinhaDaRevisao.tsx'
@@ -24,6 +26,10 @@ import {
 
 type Props = {
   previa: PreviaDaImportacao
+  /** O cartão e a fatura (#410), ou `null` para o extrato da conta. */
+  destino: Destino | null
+  temCartoes: boolean
+  aoTrocar: () => void
   aoSalvar: (resultado: ImportacaoConcluida, mes: Mes) => void
 }
 
@@ -37,7 +43,13 @@ const FILTROS: { valor: FiltroDaRevisao; rotulo: string }[] = [
  * Passo 2 da importação (#278): a pessoa escolhe o que salvar e confere as categorias. Nada fica
  * no servidor até "Salvar" (ADR-0038): a revisão vive só nesta tela.
  */
-export function RevisarLancamentos({ previa, aoSalvar }: Props) {
+export function RevisarLancamentos({
+  previa,
+  destino,
+  temCartoes,
+  aoTrocar,
+  aoSalvar,
+}: Props) {
   const [itens, setItens] = useState(() => itensDaPrevia(previa))
   const [filtro, setFiltro] = useState<FiltroDaRevisao>('todos')
   const [trocando, setTrocando] = useState<number>()
@@ -60,7 +72,10 @@ export function RevisarLancamentos({ previa, aoSalvar }: Props) {
     setErro(undefined)
     setSalvando(true)
     try {
-      const resultado = await confirmarImportacao(lancamentos)
+      const resultado = await confirmarImportacao(
+        lancamentos,
+        naFatura(destino),
+      )
       aoSalvar(resultado, mesMaisRecente(lancamentos))
     } catch (falha) {
       setErro(mensagemDaImportacao(falha))
@@ -70,7 +85,13 @@ export function RevisarLancamentos({ previa, aoSalvar }: Props) {
 
   return (
     <div className={styles.revisao}>
-      <ResumoDaPrevia previa={previa} />
+      <ResumoDaPrevia previa={previa} destino={destino} />
+      <AvisoDoDestino
+        previa={previa}
+        destino={destino}
+        temCartoes={temCartoes}
+        aoTrocar={aoTrocar}
+      />
 
       <div
         className={`${categorias.alternador} ${styles.filtros}`}

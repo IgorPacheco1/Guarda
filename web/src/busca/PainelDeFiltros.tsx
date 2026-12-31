@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { TipoCategoria } from '../api/tipos.ts'
+import { useCartoes } from '../cartoes/useCartoes.ts'
 import { ordenarPorNome } from '../categorias/regras.ts'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import { digitosDoCampo, formatarDigitos } from '../lancamento/valor.ts'
@@ -26,6 +27,8 @@ export function PainelDeFiltros({ filtro, aoAplicar }: Props) {
   const { estado } = useCategorias(undefined, {
     lerDoAparelhoSemInternet: true,
   })
+
+  const cartoes = useCartoes()
 
   function mudar(mudanca: Partial<FiltroDaBusca>) {
     setRascunho((atual) => ({ ...atual, ...mudanca }))
@@ -100,6 +103,28 @@ export function PainelDeFiltros({ filtro, aoAplicar }: Props) {
           </select>
         </div>
       </div>
+
+      {/* Só para quem tem cartão (#407). Os arquivados entram: as compras deles continuam no histórico. */}
+      {cartoes.length > 0 && (
+        <div className={styles.grupo}>
+          <label htmlFor="filtro-cartao" className={styles.rotulo}>
+            Cartão
+          </label>
+          <select
+            id="filtro-cartao"
+            className={styles.campo}
+            value={rascunho.cartaoId}
+            onChange={(evento) => mudar({ cartaoId: evento.target.value })}
+          >
+            <option value="">Todos os lançamentos</option>
+            {cartoes.map((cartao) => (
+              <option key={cartao.id} value={cartao.id}>
+                {cartao.apelido}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className={styles.linha}>
         <CampoDeValor

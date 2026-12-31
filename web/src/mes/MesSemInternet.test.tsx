@@ -1,10 +1,11 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarCopia } from '../offline/copia.ts'
 import {
   COPIA_VAZIA,
   respostasPadrao,
+  sessaoPadrao,
   transacao,
   vencimento,
 } from '../testes/dados.ts'
@@ -21,6 +22,8 @@ function semInternet() {
     http.get(`${API}/resumo`, () => HttpResponse.error()),
     http.get(`${API}/resumo/diario`, () => HttpResponse.error()),
     http.get(`${API}/contas/vencimentos`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes/faturas`, () => HttpResponse.error()),
   )
 }
 
@@ -90,12 +93,43 @@ describe('Mês sem internet (#336, ADR-0041)', () => {
     expect(await screen.findByText('Feira')).toBeInTheDocument()
   })
 
+  it('um pedido antigo que falha depois de a conexão voltar não religa a faixa (#409)', async () => {
+    let falhar = () => {}
+    const espera = new Promise<void>((resolver) => {
+      falhar = resolver
+    })
+    semInternet()
+    let pedidos = 0
+    servidor.use(
+      http.get(`${API}/saldo`, async () => {
+        pedidos++
+        await espera
+        return HttpResponse.error()
+      }),
+    )
+    renderizarApp('/mes?m=2026-12')
+    await screen.findByText('Sem internet · dados de hoje, 13:50')
+    expect(pedidos).toBeGreaterThan(0)
+
+    servidor.use(...sessaoPadrao(), ...respostasPadrao())
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() =>
+      expect(screen.queryByText(/Sem internet · dados de/)).toBeNull(),
+    )
+    falhar()
+    await act(() => new Promise((resolver) => setTimeout(resolver, 50)))
+
+    expect(screen.queryByText(/Sem internet · dados de/)).toBeNull()
+  })
+
   it('quando a conexão volta, busca na API e a faixa some', async () => {
     semInternet()
     renderizarApp('/mes?m=2026-12')
     await screen.findByText('Sem internet · dados de hoje, 13:50')
 
-    servidor.use(...respostasPadrao())
+    servidor.use(...sessaoPadrao(), ...respostasPadrao())
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
@@ -103,7 +137,9 @@ describe('Mês sem internet (#336, ADR-0041)', () => {
     expect(
       await screen.findByText('Nenhum lançamento em dezembro de 2026'),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/Sem internet · dados de/)).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByText(/Sem internet · dados de/)).toBeNull(),
+    )
   })
 })
 

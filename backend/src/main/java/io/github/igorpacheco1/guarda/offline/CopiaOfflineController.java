@@ -24,8 +24,8 @@ public class CopiaOfflineController {
     private final CopiaOfflineService service;
 
     @Operation(summary = "Cópia para usar sem internet",
-            description = "Os lançamentos dos últimos 12 meses, as categorias, as contas e os vencimentos "
-                    + "até 3 meses à frente, de uma vez. Limitada a 30 por hora por pessoa.")
+            description = "Os lançamentos dos últimos 12 meses, as categorias, as contas, os cartões, e os "
+                    + "vencimentos e as faturas até 3 meses à frente, de uma vez. Limitada a 30 por hora por pessoa.")
     @ApiResponse(responseCode = "200", description = "A cópia.")
     @ApiResponse(responseCode = "401", description = "Sem login (ou sessão expirada).")
     @ApiResponse(responseCode = "429", description = "Pedida muitas vezes em pouco tempo (com Retry-After).")

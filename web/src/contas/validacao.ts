@@ -11,12 +11,19 @@ export type DadosDaConta = {
   repeticao: Repeticao
   /** O texto do campo "Em quantas vezes?" (só vale na parcelada). */
   parcelas: string
+  /** O texto do campo "Por quantos meses?" (#400); `null` na conta sem data para acabar. */
+  meses: string | null
 }
 
 /** Erros por campo, com os mesmos nomes de campo e mensagens que a API usa. */
 export type ErrosDaConta = Partial<
   Record<
-    'descricao' | 'valor' | 'categoriaId' | 'primeiroVencimento' | 'parcelas',
+    | 'descricao'
+    | 'valor'
+    | 'categoriaId'
+    | 'primeiroVencimento'
+    | 'parcelas'
+    | 'meses',
     string
   >
 >
@@ -24,6 +31,8 @@ export type ErrosDaConta = Partial<
 export const TAMANHO_MAXIMO_DA_DESCRICAO = 255
 export const PARCELAS_MINIMAS = 2
 export const PARCELAS_MAXIMAS = 120
+export const MESES_MINIMOS = 2
+export const MESES_MAXIMOS = 120
 
 /** O primeiro vencimento vai de 1 ano atrás a 2 anos à frente, como na API. */
 export function limitesDoVencimento(hoje: string): {
@@ -36,6 +45,14 @@ export function limitesDoVencimento(hoje: string): {
 /** "10" vira 10; vazio ou não número vira `null`. */
 export function numeroDeParcelas(texto: string): number | null {
   return /^\d+$/.test(texto.trim()) ? Number(texto.trim()) : null
+}
+
+/** O texto de "Por quantos meses?" em número, ou `null` se não está entre 2 e 120. */
+export function mesesValidos(texto: string): number | null {
+  const meses = numeroDeParcelas(texto)
+  return meses !== null && meses >= MESES_MINIMOS && meses <= MESES_MAXIMOS
+    ? meses
+    : null
 }
 
 /**
@@ -80,6 +97,13 @@ export function validarConta(
     ) {
       erros.parcelas = `Informe em quantas vezes, de ${PARCELAS_MINIMAS} a ${PARCELAS_MAXIMAS}.`
     }
+  }
+  if (
+    dados.repeticao === 'MENSAL' &&
+    dados.meses !== null &&
+    mesesValidos(dados.meses) === null
+  ) {
+    erros.meses = `Informe por quantos meses, de ${MESES_MINIMOS} a ${MESES_MAXIMOS}.`
   }
   return erros
 }

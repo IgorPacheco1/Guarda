@@ -23,7 +23,13 @@ function linha(dados: Partial<LinhaDaPrevia>): LinhaDaPrevia {
 }
 
 function itens(...linhas: LinhaDaPrevia[]) {
-  return itensDaPrevia({ origem: 'x', de: '', ate: '', lancamentos: linhas })
+  return itensDaPrevia({
+    origem: 'x',
+    de: '',
+    ate: '',
+    deCartao: false,
+    lancamentos: linhas,
+  })
 }
 
 describe('revisão da importação (#278)', () => {
