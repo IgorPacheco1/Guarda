@@ -54,19 +54,29 @@ function semResposta(erro: unknown): boolean {
   return erro instanceof ErroDaApi && erro.status === 0
 }
 
+/**
+ * A ordem dos pedidos: um pedido antigo que falha depois de um mais novo ter tido resposta não diz mais
+ * nada sobre a conexão de agora. Sem isso, ao voltar a internet, a faixa "Sem internet" podia religar e
+ * ficar presa na tela (#409).
+ */
+let ultimoPedido = 0
+let ultimoComResposta = 0
+
 async function comCopia<T>(
   daApi: () => Promise<T>,
   daCopia: () => Promise<T | undefined>,
 ): Promise<T> {
+  const pedido = ++ultimoPedido
   try {
     const resposta = await daApi()
+    ultimoComResposta = Math.max(ultimoComResposta, pedido)
     marcarComInternet()
     return resposta
   } catch (erro) {
     if (!semResposta(erro)) throw erro
     const info = await lerInfo().catch(() => undefined)
     if (!info) throw erro
-    marcarSemInternet(info)
+    if (pedido > ultimoComResposta) marcarSemInternet(info)
     const daCopiaLida = await daCopia().catch(() => undefined)
     if (daCopiaLida === undefined) throw new ErroForaDaCopia()
     return daCopiaLida
