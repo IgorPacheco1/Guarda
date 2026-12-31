@@ -367,6 +367,9 @@ class IsolamentoEntreUsuariosApiTests {
         como(bia, get(daAna)).andExpect(status().isNotFound());
         como(bia, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isNotFound());
         como(bia, delete(daAna)).andExpect(status().isNotFound());
+        // #407: filtrar pelo cartão da Ana não acha nada.
+        como(bia, get(TRANSACOES).param("cartaoId", cartaoDaAna.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
         // #405: nem a fatura, nem pagar ou desfazer.
         String faturaDaAna = CARTOES + "/" + cartaoDaAna + "/faturas/2026-12";
         como(bia, get(faturaDaAna)).andExpect(status().isNotFound());

@@ -83,7 +83,8 @@ class PagamentoDeContaServiceTests {
     private void transacaoCriada() {
         TransacaoResponse lancamento = new TransacaoResponse(LANCAMENTO, new BigDecimal("104.50"),
                 LocalDate.of(2026, 12, 8), "Internet",
-                new TransacaoResponse.CategoriaResumo(MORADIA, "Moradia", TipoCategoria.DESPESA, "home", "azul"));
+                new TransacaoResponse.CategoriaResumo(MORADIA, "Moradia", TipoCategoria.DESPESA, "home", "azul"),
+                null);
         when(transacoes.criar(any())).thenReturn(new ResultadoDaCriacao(lancamento, true));
     }
 

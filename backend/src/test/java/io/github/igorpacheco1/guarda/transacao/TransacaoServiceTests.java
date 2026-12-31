@@ -859,7 +859,7 @@ class TransacaoServiceTests {
         }
 
         FiltroDeTransacoes criar() {
-            return new FiltroDeTransacoes(null, null, categoriaId, null, descricao, valorMinimo, valorMaximo);
+            return new FiltroDeTransacoes(null, null, categoriaId, null, descricao, valorMinimo, valorMaximo, null);
         }
     }
 }

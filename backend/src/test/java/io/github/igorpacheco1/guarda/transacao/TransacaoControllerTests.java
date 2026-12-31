@@ -45,9 +45,11 @@ class TransacaoControllerTests {
     private static final String URL = "/api/v1/transacoes";
     private static final UUID ID = UUID.fromString("9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d");
     private static final UUID MERCADO = UUID.fromString("3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d");
+    private static final UUID CARTAO = UUID.fromString("5c1a7e90-2b3d-4f6a-8c1e-9d0b7a6f5e4d");
     private static final TransacaoResponse FEIRA = new TransacaoResponse(
             ID, new BigDecimal("52.90"), LocalDate.parse("2026-11-03"), "Feira",
-            new TransacaoResponse.CategoriaResumo(MERCADO, "Mercado", TipoCategoria.DESPESA, "shopping-cart", "verde"));
+            new TransacaoResponse.CategoriaResumo(MERCADO, "Mercado", TipoCategoria.DESPESA, "shopping-cart", "verde"),
+            null);
     private static final String CORPO = """
             {"id": "%s", "valor": 52.90, "data": "2026-11-03", "descricao": "Feira", "categoriaId": "%s"}
             """.formatted(ID, MERCADO);
@@ -142,11 +144,12 @@ class TransacaoControllerTests {
     @Test
     void listarLeTodosOsFiltros() throws Exception {
         FiltroDeTransacoes esperado = new FiltroDeTransacoes(null, null, MERCADO, TipoCategoria.DESPESA, "uber",
-                new BigDecimal("10.00"), new BigDecimal("500"));
+                new BigDecimal("10.00"), new BigDecimal("500"), CARTAO);
         when(service.listar(esperado, 1, 20)).thenReturn(new PaginaResponse<>(List.of(FEIRA), 1, 20, false));
 
         mockMvc.perform(get(URL).param("categoriaId", MERCADO.toString()).param("tipo", "DESPESA")
-                        .param("descricao", "uber").param("valorMinimo", "10.00").param("valorMaximo", "500"))
+                        .param("descricao", "uber").param("valorMinimo", "10.00").param("valorMaximo", "500")
+                        .param("cartaoId", CARTAO.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itens[0].descricao").value("Feira"));
 
