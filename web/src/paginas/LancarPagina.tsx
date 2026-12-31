@@ -66,7 +66,8 @@ export function LancarPagina() {
   const visor = useRef<HTMLInputElement>(null)
 
   // Os atalhos do ícone do app abrem o Lançar já no tipo (#311): /?tipo=receita.
-  const pedido = tipoPedido(useSearchParams()[0].get('tipo'))
+  const [parametros] = useSearchParams()
+  const pedido = tipoPedido(parametros.get('tipo'))
   const [tipo, setTipo] = useState<TipoCategoria>(pedido ?? 'DESPESA')
   const [digitos, setDigitos] = useState('')
   const [categoriaId, setCategoriaId] = useState<string | null>(null)
@@ -88,7 +89,10 @@ export function LancarPagina() {
   const [id, setId] = useState(() => gerarId())
 
   const cartoes = useCartoes().filter((cartao) => !cartao.arquivado)
-  const [pagoCom, setPagoCom] = useState(lerFormaDePagar)
+  // "Lançar compra neste cartão", na tela da fatura (#408), já traz o cartão escolhido no endereço.
+  const [pagoCom, setPagoCom] = useState(
+    () => parametros.get('cartao') ?? lerFormaDePagar(),
+  )
   // O estorno é raro: a receita sempre começa fora do cartão, e não na última forma de pagar.
   const [estornoEm, setEstornoEm] = useState<string | null>(null)
   const [parcelas, setParcelas] = useState(1)

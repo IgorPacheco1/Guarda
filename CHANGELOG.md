@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Tela da fatura (#408): datas, total, situação e compras de cada mês, com setas para passar de uma fatura para outra.
+  "Marcar como paga" é um toque, não muda o saldo e dá para desfazer. Se entrar uma compra depois, a tela avisa que o
+  total mudou. Abre tocando no cartão, em Conta › Cartões de crédito.
 - Lançar no cartão (#407): quem tem cartão vê "Como você pagou?" no Lançar, com as parcelas de 1 a 24, o valor de cada
   uma e a fatura em que entra. O app lembra a última forma usada. Na lista do Mês e na Busca, a compra mostra o cartão
   e a parcela ("2 de 10"), e a Busca filtra por cartão. Ao editar, dá para mudar só a parcela ou a compra inteira, e

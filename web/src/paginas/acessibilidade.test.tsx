@@ -8,6 +8,7 @@ import {
   CATEGORIA_DO_SALARIO,
   conta,
   COPIA_VAZIA,
+  fatura,
   MERCADO,
   pagina,
   respostasPadrao,
@@ -142,6 +143,26 @@ describe('acessibilidade das telas (#154)', () => {
     )
     renderizarApp('/cartoes')
     await screen.findByRole('article', { name: 'Antigo' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Fatura paga que mudou depois (#408)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes/:id`, () => HttpResponse.json(cartao())),
+      http.get(`${API}/cartoes/:id/faturas/:mes`, () =>
+        HttpResponse.json(
+          fatura({
+            situacao: 'PAGA',
+            pagaEm: '2027-01-04',
+            totalPago: 500,
+            mudouDepoisDePaga: true,
+          }),
+        ),
+      ),
+    )
+    renderizarApp('/cartoes/x')
+    await screen.findByText('Supermercado')
 
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })

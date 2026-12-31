@@ -1,0 +1,168 @@
+/* Tela da fatura (#408). Cores e medidas vêm de estilos/tema.css. */
+
+.topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.topo h1 {
+  overflow-wrap: anywhere;
+}
+
+/* As setas nas pontas e o mês no meio, como na tela do Mês. */
+.navegacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--espaco-4);
+  padding: var(--espaco-1);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.mesDaFatura {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+  text-align: center;
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.resumo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.resumo p {
+  margin: 0;
+}
+
+.topoDoResumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  margin: calc(-1 * var(--espaco-2)) calc(-1 * var(--espaco-2))
+    calc(-1 * var(--espaco-3)) 0;
+}
+
+.datas {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+}
+
+.linhaDoTotal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.total {
+  font-size: var(--texto-display);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* A situação sempre em texto, com a cor por cima. */
+.situacao {
+  padding: var(--espaco-1) var(--espaco-3);
+  border: var(--espessura-borda-campo) solid currentColor;
+  border-radius: var(--raio-pilula);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-titulo);
+}
+
+.neutra {
+  color: var(--cor-texto-secundario);
+}
+
+.fechada {
+  color: var(--cor-destaque);
+}
+
+.atrasada {
+  color: var(--cor-erro);
+}
+
+.paga {
+  color: var(--cor-receita);
+}
+
+.mudou {
+  padding: var(--espaco-3);
+  border: 1px solid var(--cor-destaque);
+  border-radius: var(--raio-medio);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+  line-height: 1.5;
+}
+
+.botao {
+  min-height: 52px;
+  font-size: var(--texto-corpo);
+}
+
+.explicacao {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  line-height: 1.5;
+}
+
+.compras {
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.tituloDasCompras {
+  margin: 0 0 var(--espaco-1);
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.compras li:last-child > a {
+  border-bottom: none;
+}
+
+.lancar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
+.editar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  border-radius: var(--raio-medio);
+  color: var(--cor-texto);
+}

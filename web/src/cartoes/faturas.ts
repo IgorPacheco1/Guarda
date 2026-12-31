@@ -1,4 +1,9 @@
-import type { Cartao, ResumoDaFatura } from '../api/tipos.ts'
+import type {
+  Cartao,
+  Fatura,
+  ResumoDaFatura,
+  SituacaoDaFatura,
+} from '../api/tipos.ts'
 import { formatarData, type Mes } from '../formatacao/datas.ts'
 
 /** "05/01": as faturas são sempre de agora, então o dia e o mês bastam. */
@@ -68,4 +73,39 @@ export function totalQueVence(
     .filter((fatura) => fatura.mes === mes)
     .reduce((soma, fatura) => soma + centavos(fatura.total), 0)
   return { mes, total: total / 100 }
+}
+
+export const NOME_DA_SITUACAO: Record<SituacaoDaFatura, string> = {
+  FUTURA: 'Futura',
+  ABERTA: 'Aberta',
+  FECHADA: 'Fechada',
+  ATRASADA: 'Atrasada',
+  PAGA: 'Paga',
+}
+
+/** "Fechou 28/12, vence 05/01": o verbo acompanha o dia de hoje. */
+export function datasDaFatura(
+  fatura: Pick<Fatura, 'fechamento' | 'vencimento'>,
+  hoje: string,
+): string {
+  // No dia do fechamento ela já não recebe compras.
+  const fecha = fatura.fechamento <= hoje ? 'Fechou' : 'Fecha'
+  const vence = fatura.vencimento < hoje ? 'venceu' : 'vence'
+  return `${fecha} ${diaEMes(fatura.fechamento)}, ${vence} ${diaEMes(fatura.vencimento)}`
+}
+
+/** O que a situação quer dizer, em uma frase, sempre lembrando que pagar não muda o saldo. */
+export function explicarFatura(fatura: Fatura): string {
+  switch (fatura.situacao) {
+    case 'PAGA':
+      return `Paga em ${formatarData(fatura.pagaEm ?? fatura.vencimento)}. Nada mudou no seu saldo, porque as compras já tinham contado.`
+    case 'ABERTA':
+      return 'Ainda pode receber compras até o dia do fechamento.'
+    case 'FUTURA':
+      return 'Por enquanto, só o que já está parcelado.'
+    default:
+      return fatura.compras.length > 0
+        ? 'Pagar só marca a fatura. As compras já contaram como gasto.'
+        : 'Nada para pagar nesta fatura.'
+  }
 }
