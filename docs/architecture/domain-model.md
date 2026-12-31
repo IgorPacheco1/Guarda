@@ -110,6 +110,7 @@ erDiagram
         uuid cartao_id FK "NOT NULL"
         date mes_da_fatura "NOT NULL, único por cartão"
         date paga_em "NOT NULL"
+        numeric total "NOT NULL, (19,2), quando foi paga"
     }
 
     TRANSACAO_EXCLUIDA {
@@ -280,6 +281,7 @@ O desenho e o porquê estão no [ADR-0045](../adr/0045-cartao-de-credito.md). Ca
 | `cartao_id` | `UUID` | FK composta com `usuario_id`, `ON DELETE CASCADE`. |
 | `mes_da_fatura` | `DATE` | Único por cartão, sempre no dia 1. |
 | `paga_em` | `DATE` | O dia em que a pessoa pagou. |
+| `total` | `NUMERIC(19,2)` | O total da fatura naquela hora (V16). |
 
 - **Não existe coluna para número, validade ou código do cartão**, e um teste falha se aparecer uma coluna nova. O
   `CHECK` do apelido é a última barreira: um número de cartão tem 13 dígitos ou mais.
@@ -291,7 +293,8 @@ O desenho e o porquê estão no [ADR-0045](../adr/0045-cartao-de-credito.md). Ca
   registra a compra em `transacao_excluida`, e um reenvio atrasado da fila não a traz de volta.
 - **Excluir o lançamento**, por qualquer tela, tira ele da fatura. **Excluir o cartão** só funciona sem compras; com
   compras, ele é arquivado.
-- O total e a situação da fatura são calculados: não há um total gravado que possa ficar diferente da soma.
+- O total e a situação da fatura são **calculados**: não há um total gravado que possa ficar diferente da soma. O `total`
+  da fatura paga é outro dado, quanto a pessoa pagou: se a soma de agora é diferente, o app avisa que ela mudou.
 - As três têm `usuario_id` (`ON DELETE CASCADE`) e RLS (ADR-0034).
 
 ## Tabela `tentativa_login` (M5, V6 / #126)

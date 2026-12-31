@@ -209,6 +209,7 @@ Table cartao_fatura_paga {
   cartao_id uuid [not null]
   mes_da_fatura date [not null, note: 'Sempre no dia 1']
   paga_em date [not null]
+  total numeric(19,2) [not null, note: 'O total quando foi marcada como paga (V16)']
   criado_em timestamptz [not null, default: `now()`]
 
   indexes {

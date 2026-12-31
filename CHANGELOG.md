@@ -16,6 +16,9 @@ primeiro número da versão.
 - API: compras no cartão (#404), à vista ou em até 24 vezes. Cada parcela é um lançamento no seu mês, e a compra já
   entra na fatura certa pelo dia do fechamento, com a opção de passar para a anterior ou a próxima. O estorno é uma
   receita no cartão. Dá para mexer só numa parcela ou na compra inteira.
+- API: faturas do cartão (#405), com fechamento, vencimento, total, situação e compras. Marcar como paga não cria
+  lançamento nem muda o saldo, e uma fatura que muda depois de paga avisa. A lista de cartões traz a fatura a pagar, a
+  aberta e o limite usado.
 - Importar extrato (#401): "Como baixar o extrato do seu banco", com o passo a passo do Nubank, do Inter e do Itaú
   tirado da ajuda oficial de cada um, com o link e a data em que foi conferido. Para os outros, os passos gerais.
 - Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
