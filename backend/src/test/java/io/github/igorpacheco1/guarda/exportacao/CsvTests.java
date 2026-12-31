@@ -76,4 +76,10 @@ class CsvTests {
     void dataNoFormatoDiaMesAno() {
         assertThat(Csv.data(LocalDate.of(2026, 1, 5))).isEqualTo("05/01/2026");
     }
+
+    @Test
+    void mesDaFaturaSaiComOAnoEForaDoCartaoFicaVazio() {
+        assertThat(Csv.mes(LocalDate.of(2027, 1, 1))).isEqualTo("01/2027");
+        assertThat(Csv.mes(null)).isEmpty();
+    }
 }
