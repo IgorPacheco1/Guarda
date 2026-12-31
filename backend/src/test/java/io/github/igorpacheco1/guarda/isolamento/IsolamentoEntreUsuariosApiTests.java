@@ -370,6 +370,12 @@ class IsolamentoEntreUsuariosApiTests {
         // #407: filtrar pelo cartão da Ana não acha nada.
         como(bia, get(TRANSACOES).param("cartaoId", cartaoDaAna.toString())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.itens", hasSize(0)));
+        // #409: nem as faturas do período, nem o cartão no calendário das contas.
+        como(bia, get(CARTOES + "/faturas").param("de", "2026-11-01").param("ate", "2027-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(cartaoDaAna.toString()))));
+        como(bia, get("/api/v1/contas/calendario.ics")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(cartaoDaAna.toString()))));
         // #405: nem a fatura, nem pagar ou desfazer.
         String faturaDaAna = CARTOES + "/" + cartaoDaAna + "/faturas/2026-12";
         como(bia, get(faturaDaAna)).andExpect(status().isNotFound());
@@ -467,6 +473,7 @@ class IsolamentoEntreUsuariosApiTests {
                 get(CARTOES), get(CARTOES + "/" + qualquer), post(CARTOES), put(CARTOES + "/" + qualquer),
                 post(CARTOES + "/" + qualquer + "/compras"), get(CARTOES + "/compras/" + qualquer),
                 put(CARTOES + "/compras/" + qualquer), delete(CARTOES + "/compras/" + qualquer),
+                get(CARTOES + "/faturas").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get(CARTOES + "/" + qualquer + "/faturas/2026-12"),
                 put(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 delete(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),

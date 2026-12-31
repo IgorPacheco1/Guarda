@@ -26,6 +26,8 @@ arquivo (planejamento na #299). Também foi pedida a visão de calendário dentr
 3. Cada conta em aberto é **um evento de dia inteiro** com `UID` fixo (onde o calendário respeita o
    `UID`, adicionar de novo atualiza em vez de duplicar), `RRULE` para as que se repetem (`COUNT` nas
    parceladas, contando só as que faltam) e **aviso 1 dia antes, às 9h** (`VALARM`).
+   Cada cartão de crédito em uso também é um evento (#409, ADR-0045): mensal, no dia do vencimento da fatura e
+   **sem o valor**, que muda todo mês e o calendário não atualiza sozinho.
 4. **Personalizado pela pessoa:** quais contas entram (a pagar, a receber ou as duas), valor no título
    ("Pagar Internet · R$ 99,90"; dá para tirar, porque a agenda costuma aparecer na tela bloqueada),
    categoria e parcela na descrição, e o nome do calendário (`X-WR-CALNAME`, padrão "Guardá — Contas").
