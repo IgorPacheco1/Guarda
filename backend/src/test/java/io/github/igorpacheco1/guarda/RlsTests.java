@@ -188,8 +188,8 @@ class RlsTests {
                 VALUES (?, ?, ?, ?, 1, 1, DATE '2027-01-01')
                 """, ana, cartao, lancamento, UUID.randomUUID());
         jdbc.update("""
-                INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em)
-                VALUES (?, ?, DATE '2027-01-01', CURRENT_DATE)
+                INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total)
+                VALUES (?, ?, DATE '2027-01-01', CURRENT_DATE, 100.00)
                 """, ana, cartao);
 
         for (String tabela : new String[]{"cartao", "cartao_lancamento", "cartao_fatura_paga"}) {

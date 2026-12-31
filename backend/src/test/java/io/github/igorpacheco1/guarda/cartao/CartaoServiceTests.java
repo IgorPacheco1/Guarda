@@ -2,6 +2,7 @@ package io.github.igorpacheco1.guarda.cartao;
 
 import io.github.igorpacheco1.guarda.cartao.dto.CartaoRequest;
 import io.github.igorpacheco1.guarda.cartao.dto.CartaoResponse;
+import io.github.igorpacheco1.guarda.cartao.dto.ResumoDaFatura;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.shared.ErroDeCampo;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
@@ -14,7 +15,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,10 +34,17 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CartaoServiceTests {
 
+    private static final ResumoDaFatura ABERTA = new ResumoDaFatura("2027-02", LocalDate.of(2027, 1, 28),
+            LocalDate.of(2027, 2, 5), BigDecimal.ZERO, SituacaoDaFatura.ABERTA);
+    private static final FaturasDoCartao SEM_COMPRAS = new FaturasDoCartao(BigDecimal.ZERO, null, ABERTA);
+
     private static final UUID DONO = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
 
     @Mock
     private CartaoRepository cartoes;
+
+    @Mock
+    private FaturaService faturas;
 
     @Mock
     private UsuarioAtual usuarioAtual;
@@ -43,7 +53,8 @@ class CartaoServiceTests {
 
     @BeforeEach
     void preparar() {
-        service = new CartaoService(cartoes, usuarioAtual);
+        service = new CartaoService(cartoes, faturas, usuarioAtual);
+        lenient().when(faturas.resumir(any(Cartao.class))).thenReturn(SEM_COMPRAS);
         lenient().when(usuarioAtual.id()).thenReturn(DONO);
         lenient().when(cartoes.save(any(Cartao.class))).thenAnswer(chamada -> chamada.getArgument(0));
     }
@@ -108,7 +119,8 @@ class CartaoServiceTests {
 
         CartaoResponse editado = service.atualizar(cartao.getId(), new CartaoRequest("Roxinho", "roxo", 28, 5, null, true));
 
-        assertThat(editado).isEqualTo(new CartaoResponse(cartao.getId(), "Roxinho", "roxo", 28, 5, null, true, true, false));
+        assertThat(editado).isEqualTo(new CartaoResponse(cartao.getId(), "Roxinho", "roxo", 28, 5, null, true, true,
+                false, BigDecimal.ZERO, null, ABERTA));
     }
 
     @Test
@@ -117,8 +129,13 @@ class CartaoServiceTests {
         Cartao vazio = existente("Roxinho");
         when(cartoes.findDaPessoa(DONO)).thenReturn(List.of(comCompras, vazio));
         when(cartoes.findIdsComCompras(DONO)).thenReturn(List.of(comCompras.getId()));
+        when(faturas.resumir(List.of(comCompras, vazio))).thenReturn(Map.of(
+                comCompras.getId(), new FaturasDoCartao(BigDecimal.TEN, null, ABERTA), vazio.getId(), SEM_COMPRAS));
 
-        assertThat(service.listar()).extracting(CartaoResponse::temCompras).containsExactly(true, false);
+        List<CartaoResponse> lista = service.listar();
+
+        assertThat(lista).extracting(CartaoResponse::temCompras).containsExactly(true, false);
+        assertThat(lista).extracting(CartaoResponse::limiteUsado).containsExactly(BigDecimal.TEN, BigDecimal.ZERO);
     }
 
     @Test

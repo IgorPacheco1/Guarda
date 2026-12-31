@@ -48,7 +48,8 @@ class CartaoControllerTests {
     void criarRetorna201ComLocation() throws Exception {
         CartaoRequest pedido = new CartaoRequest("Roxinho", "roxo", 28, 5, new BigDecimal("3000.00"), true);
         when(service.criar(pedido)).thenReturn(
-                new CartaoResponse(ID, "Roxinho", "roxo", 28, 5, new BigDecimal("3000.00"), true, false, false));
+                new CartaoResponse(ID, "Roxinho", "roxo", 28, 5, new BigDecimal("3000.00"), true, false, false,
+                        BigDecimal.ZERO, null, null));
 
         criar("""
                 {"apelido": "Roxinho", "cor": "roxo", "diaFechamento": 28, "diaVencimento": 5, "limite": 3000.00,

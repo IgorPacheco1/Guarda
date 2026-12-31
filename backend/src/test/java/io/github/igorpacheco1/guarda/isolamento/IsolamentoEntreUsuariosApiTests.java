@@ -367,6 +367,11 @@ class IsolamentoEntreUsuariosApiTests {
         como(bia, get(daAna)).andExpect(status().isNotFound());
         como(bia, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isNotFound());
         como(bia, delete(daAna)).andExpect(status().isNotFound());
+        // #405: nem a fatura, nem pagar ou desfazer.
+        String faturaDaAna = CARTOES + "/" + cartaoDaAna + "/faturas/2026-12";
+        como(bia, get(faturaDaAna)).andExpect(status().isNotFound());
+        como(bia, put(faturaDaAna + "/pagamento"), "{\"pagaEm\": \"2026-11-03\"}").andExpect(status().isNotFound());
+        como(bia, delete(faturaDaAna + "/pagamento")).andExpect(status().isNotFound());
         como(bia, post(CARTOES + "/" + cartaoDaAna + "/compras"), compra(null, null)).andExpect(status().isNotFound());
         // O id da compra da Ana já é de um lançamento: conflito, sem dizer de quem (como na #129).
         como(bia, post(CARTOES + "/" + cartaoDaBia + "/compras"), compra(compra, null)).andExpect(status().isConflict());
@@ -459,6 +464,9 @@ class IsolamentoEntreUsuariosApiTests {
                 get(CARTOES), get(CARTOES + "/" + qualquer), post(CARTOES), put(CARTOES + "/" + qualquer),
                 post(CARTOES + "/" + qualquer + "/compras"), get(CARTOES + "/compras/" + qualquer),
                 put(CARTOES + "/compras/" + qualquer), delete(CARTOES + "/compras/" + qualquer),
+                get(CARTOES + "/" + qualquer + "/faturas/2026-12"),
+                put(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
+                delete(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),

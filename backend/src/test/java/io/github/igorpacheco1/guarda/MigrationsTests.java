@@ -607,7 +607,8 @@ class MigrationsTests {
     }
 
     private void marcarComoPaga(UUID dono, UUID cartao, LocalDate mes) {
-        jdbc.update("INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em) VALUES (?, ?, ?, ?)",
+        jdbc.update("INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total) "
+                        + "VALUES (?, ?, ?, ?, 100.00)",
                 dono, cartao, mes, LocalDate.of(2027, 1, 5));
     }
 
