@@ -98,6 +98,9 @@ export type PagamentoEnviado = Esquemas['PagarContaRequest']
 /** Uma fatura sem as compras: datas, total e situação (#405, ADR-0045). */
 export type ResumoDaFatura = Esquemas['ResumoDaFatura']
 export type SituacaoDaFatura = ResumoDaFatura['situacao']
+/** Uma fatura com as compras e, se foi paga, o dia e o total daquela hora (#405). */
+export type Fatura = Esquemas['FaturaResponse']
+export type CompraDaFatura = Esquemas['CompraDaFatura']
 /**
  * Um cartão de crédito (#403), com as faturas que a lista mostra. A `faturaAPagar` vem `null` quando
  * não há nenhuma fechada para pagar: o OpenAPI não diz que ela pode ser nula.

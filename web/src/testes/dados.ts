@@ -3,6 +3,7 @@ import type {
   Cartao,
   Categoria,
   Conta,
+  Fatura,
   PaginaDeTransacoes,
   Resumo,
   ResumoDaCategoria,
@@ -141,6 +142,54 @@ export function cartao(dados: Partial<Cartao> = {}): Cartao {
       total: 241.7,
       situacao: 'ABERTA',
     },
+    ...dados,
+  }
+}
+
+/** A fatura de janeiro do `cartao()`, fechada, com uma compra, uma parcela e um estorno (#408). */
+export function fatura(dados: Partial<Fatura> = {}): Fatura {
+  const compra = {
+    compraId: '00000000-0000-4000-8000-0000000000e1',
+    parcela: 1,
+    totalDeParcelas: 1,
+    categoria: resumoDe(MERCADO),
+  }
+  return {
+    cartaoId: cartao().id,
+    mes: '2027-01',
+    fechamento: '2026-12-28',
+    vencimento: '2027-01-05',
+    total: 570.2,
+    situacao: 'FECHADA',
+    pagaEm: null,
+    totalPago: null,
+    mudouDepoisDePaga: false,
+    compras: [
+      {
+        ...compra,
+        lancamentoId: 'supermercado',
+        descricao: 'Supermercado',
+        valor: 456.9,
+        data: '2026-12-23',
+      },
+      {
+        ...compra,
+        lancamentoId: 'mochila',
+        descricao: null,
+        valor: 133.3,
+        data: '2026-12-06',
+        parcela: 2,
+        totalDeParcelas: 3,
+      },
+      {
+        ...compra,
+        lancamentoId: 'estorno',
+        descricao: 'Devolução',
+        valor: 20,
+        data: '2026-12-05',
+        categoria: resumoDe(SALARIO),
+      },
+    ],
     ...dados,
   }
 }

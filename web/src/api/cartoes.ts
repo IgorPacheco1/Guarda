@@ -1,5 +1,5 @@
 import { requisicao } from './cliente.ts'
-import type { Cartao, CartaoEnviado } from './tipos.ts'
+import type { Cartao, CartaoEnviado, Fatura } from './tipos.ts'
 
 /** Cartões de crédito (#403, ADR-0045). Falam direto com o servidor. */
 
@@ -38,4 +38,33 @@ export function arquivarCartao(
 /** Só dá certo sem compras; com compras, 409. */
 export function excluirCartao(id: string): Promise<void> {
   return requisicao('DELETE', endereco(id))
+}
+
+const enderecoDaFatura = (id: string, mes: string) =>
+  `${endereco(id)}/faturas/${encodeURIComponent(mes)}`
+
+/** Uma fatura com as compras. `mes` é o do vencimento ("2027-01"). */
+export function buscarFatura(id: string, mes: string): Promise<Fatura> {
+  return requisicao('GET', enderecoDaFatura(id, mes))
+}
+
+/**
+ * Marca a fatura como paga. Não cria lançamento nem muda o saldo. Marcar de novo confirma o total de
+ * agora, numa fatura que mudou depois de paga.
+ */
+export function pagarFatura(
+  id: string,
+  mes: string,
+  pagaEm: string,
+): Promise<Fatura> {
+  return requisicao('PUT', `${enderecoDaFatura(id, mes)}/pagamento`, {
+    corpo: { pagaEm },
+  })
+}
+
+export function desfazerPagamentoDaFatura(
+  id: string,
+  mes: string,
+): Promise<void> {
+  return requisicao('DELETE', `${enderecoDaFatura(id, mes)}/pagamento`)
 }

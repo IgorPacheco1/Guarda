@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { cartao } from '../testes/dados.ts'
-import { textoDaFatura, totalQueVence } from './faturas.ts'
+import { cartao, fatura } from '../testes/dados.ts'
+import {
+  datasDaFatura,
+  explicarFatura,
+  textoDaFatura,
+  totalQueVence,
+} from './faturas.ts'
 
 const { faturaAPagar, faturaAberta } = cartao()
 const FECHADA = faturaAPagar!
@@ -31,6 +36,34 @@ describe('texto da fatura', () => {
     expect(
       textoDaFatura({ ...faturaAberta, situacao: 'PAGA' }, '2026-12-29'),
     ).toBe('Paga, vence 05/02')
+  })
+})
+
+describe('datas e explicação da fatura (#408)', () => {
+  it('o verbo acompanha o dia de hoje', () => {
+    expect(datasDaFatura(fatura(), '2026-12-27')).toBe(
+      'Fecha 28/12, vence 05/01',
+    )
+    expect(datasDaFatura(fatura(), '2026-12-28')).toBe(
+      'Fechou 28/12, vence 05/01',
+    )
+    expect(datasDaFatura(fatura(), '2027-01-06')).toBe(
+      'Fechou 28/12, venceu 05/01',
+    )
+  })
+
+  it('explica cada situação', () => {
+    expect(explicarFatura(fatura())).toContain('Pagar só marca')
+    expect(explicarFatura(fatura({ compras: [] }))).toContain('Nada para pagar')
+    expect(explicarFatura(fatura({ situacao: 'ABERTA' }))).toContain(
+      'receber compras',
+    )
+    expect(explicarFatura(fatura({ situacao: 'FUTURA' }))).toContain(
+      'parcelado',
+    )
+    expect(
+      explicarFatura(fatura({ situacao: 'PAGA', pagaEm: '2027-01-04' })),
+    ).toContain('Paga em 04/01/2027. Nada mudou no seu saldo')
   })
 })
 
