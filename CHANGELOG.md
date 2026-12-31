@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Cartão na exportação, no PDF e na política de privacidade (#412): o .zip traz `cartoes.csv` e `faturas_pagas.csv`, e o
+  `transacoes.csv` ganha o cartão, a parcela e a fatura, no fim de cada linha. O PDF do mês mostra a parcela ao lado da
+  descrição. A política de privacidade diz o que o app guarda do cartão e o que ele nunca pede.
 - Cartão sem internet (#411): a compra no cartão, à vista ou parcelada, fica guardada no aparelho e é enviada quando a
   conexão volta, uma vez só. No Mês, ela aparece como "Aguardando envio", com a parcela de cada mês. Os cartões e as
   faturas entram na cópia criptografada, para ver sem internet; marcar como paga, cadastrar e editar pedem conexão.
