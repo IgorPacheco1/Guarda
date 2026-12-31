@@ -287,6 +287,8 @@ O desenho e o porquê estão no [ADR-0045](../adr/0045-cartao-de-credito.md). Ca
   `UNIQUE (id, usuario_id)`.
 - **A parcela é única por pessoa** (`usuario_id`, `compra_id`, `parcela`): o id da compra vem do aparelho, e o de uma
   pessoa não pode atrapalhar nem revelar o de outra.
+- **O lançamento da primeira parcela tem o id da compra** (#404). Assim, excluir esse lançamento por qualquer tela também
+  registra a compra em `transacao_excluida`, e um reenvio atrasado da fila não a traz de volta.
 - **Excluir o lançamento**, por qualquer tela, tira ele da fatura. **Excluir o cartão** só funciona sem compras; com
   compras, ele é arquivado.
 - O total e a situação da fatura são calculados: não há um total gravado que possa ficar diferente da soma.

@@ -13,6 +13,9 @@ primeiro número da versão.
 - API: `/api/v1/cartoes` (#403) cadastra os cartões de crédito, com apelido, cor, dias de fechamento e de vencimento e
   limite opcional. O número do cartão nunca é pedido, e o apelido recusa um. Cartão com compras não é excluído, só
   arquivado.
+- API: compras no cartão (#404), à vista ou em até 24 vezes. Cada parcela é um lançamento no seu mês, e a compra já
+  entra na fatura certa pelo dia do fechamento, com a opção de passar para a anterior ou a próxima. O estorno é uma
+  receita no cartão. Dá para mexer só numa parcela ou na compra inteira.
 - Importar extrato (#401): "Como baixar o extrato do seu banco", com o passo a passo do Nubank, do Inter e do Itaú
   tirado da ajuda oficial de cada um, com o link e a data em que foi conferido. Para os outros, os passos gerais.
 - Visão geral (#399), aberta por um botão no Mês: quanto sobrou, recebeu e gastou em 6 meses, no ano ou desde o
