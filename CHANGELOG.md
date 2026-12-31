@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Cartões (#406), em Conta › Cartões de crédito: quanto vence no mês somando os cartões e, em cada um, a situação da
+  fatura e o limite usado. O cadastro pede só o apelido, a cor e as duas datas, e mostra em que fatura entraria uma
+  compra de hoje. Dá para arquivar e, sem compras, excluir.
 - API: `/api/v1/cartoes` (#403) cadastra os cartões de crédito, com apelido, cor, dias de fechamento e de vencimento e
   limite opcional. O número do cartão nunca é pedido, e o apelido recusa um. Cartão com compras não é excluído, só
   arquivado.
