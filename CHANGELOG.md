@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Faturas junto das contas (#409): bloco "Cartões" no Mês, e a fatura entre as próximas contas, na lista e no calendário
+  das Contas, com o aviso de atrasada, hoje ou amanhã. Tocar abre a tela da fatura: por ali não existe "Pagar", que
+  criaria um segundo gasto. Em "Adicionar ao calendário", cada cartão é um lembrete mensal no dia do vencimento.
 - Tela da fatura (#408): datas, total, situação e compras de cada mês, com setas para passar de uma fatura para outra.
   "Marcar como paga" é um toque, não muda o saldo e dá para desfazer. Se entrar uma compra depois, a tela avisa que o
   total mudou. Abre tocando no cartão, em Conta › Cartões de crédito.
@@ -47,6 +50,8 @@ primeiro número da versão.
   eixo mostra mais dias.
 
 ### Corrigido
+- A faixa "Sem internet" podia ficar presa no Mês depois que a conexão voltava, e as próximas contas continuavam vindo da
+  cópia do aparelho (#409).
 - Demonstração (#399): tocar numa categoria abre a Busca só com os lançamentos dela. Antes, vinham todos.
 - Categorias: na grade "Sem movimento este mês", o nome das categorias criadas pela pessoa não quebra mais
   letra por letra. Quando falta espaço ao lado do nome, os botões de editar e excluir ficam embaixo dele.
