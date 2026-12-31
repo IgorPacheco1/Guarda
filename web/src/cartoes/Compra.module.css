@@ -1,0 +1,146 @@
+/* Compra no cartão: a pergunta do Lançar, as parcelas e a marca na lista (#407). */
+
+.formas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.forma {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 52px;
+  padding: var(--espaco-1) var(--espaco-4);
+  border: var(--espessura-borda-campo) solid var(--cor-borda);
+  border-radius: var(--raio-medio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A escolhida: contorno forte e um visto no fim, e não só a cor (#157). */
+.forma[aria-pressed='true'] {
+  border: 2px solid var(--cor-texto);
+}
+
+.forma[aria-pressed='true']::after {
+  content: '✓' / '';
+  margin-left: auto;
+  font-weight: var(--peso-titulo);
+}
+
+.nomeDaForma {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Um cartãozinho na cor de cada um. */
+.amostra {
+  flex-shrink: 0;
+  width: 32px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--cor-da-categoria);
+}
+
+.parcelas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--espaco-4);
+  border: none;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.parcelas p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.contador {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.vezes {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.passo {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.passo:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- Marca na lista ---- */
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+}
+
+.amostraDaMarca {
+  flex-shrink: 0;
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--cor-da-categoria);
+}
+
+.textoDaMarca {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Edição ---- */
+
+/* "Só esta parcela" ou "A compra inteira". */
+.escopo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  margin: 0 0 var(--espaco-5);
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.escopo p {
+  margin: 0;
+}
