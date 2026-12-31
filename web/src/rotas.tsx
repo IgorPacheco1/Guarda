@@ -3,6 +3,7 @@ import { Layout } from './layout/Layout.tsx'
 import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagina.tsx'
 import { AparelhoPagina } from './paginas/AparelhoPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
+import { CartoesPagina } from './paginas/CartoesPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
 import { ComoBaixarExtratoPagina } from './paginas/ComoBaixarExtratoPagina.tsx'
 import { ConfiraSeuEmailPagina } from './paginas/ConfiraSeuEmailPagina.tsx'
@@ -14,6 +15,7 @@ import { EditarLancamentoPagina } from './paginas/EditarLancamentoPagina.tsx'
 import { EntrarPagina } from './paginas/EntrarPagina.tsx'
 import { EsqueciASenhaPagina } from './paginas/EsqueciASenhaPagina.tsx'
 import { ExportarPagina } from './paginas/ExportarPagina.tsx'
+import { FormularioDeCartaoPagina } from './paginas/FormularioDeCartaoPagina.tsx'
 import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
@@ -77,6 +79,9 @@ export const rotas: RouteObject[] = [
       { path: 'contas/nova', element: <FormularioDeContaPagina /> },
       { path: 'contas/calendario', element: <AdicionarAoCalendarioPagina /> },
       { path: 'contas/:id', element: <FormularioDeContaPagina /> },
+      { path: 'cartoes', element: <CartoesPagina /> },
+      { path: 'cartoes/novo', element: <FormularioDeCartaoPagina /> },
+      { path: 'cartoes/:id/editar', element: <FormularioDeCartaoPagina /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],
   },
