@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { Layout } from './layout/Layout.tsx'
 import { AdicionarAoCalendarioPagina } from './paginas/AdicionarAoCalendarioPagina.tsx'
 import { AparelhoPagina } from './paginas/AparelhoPagina.tsx'
+import { ApresentacaoPagina } from './paginas/ApresentacaoPagina.tsx'
 import { BuscarPagina } from './paginas/BuscarPagina.tsx'
 import { CartoesPagina } from './paginas/CartoesPagina.tsx'
 import { CategoriasPagina } from './paginas/CategoriasPagina.tsx'
@@ -18,6 +19,7 @@ import { ExportarPagina } from './paginas/ExportarPagina.tsx'
 import { FaturaPagina } from './paginas/FaturaPagina.tsx'
 import { FormularioDeCartaoPagina } from './paginas/FormularioDeCartaoPagina.tsx'
 import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
+import { FuncoesPagina } from './paginas/FuncoesPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
@@ -52,6 +54,15 @@ export const rotas: RouteObject[] = [
   // Abrem com ou sem login (#367).
   { path: '/privacidade', element: <PoliticaDePrivacidadePagina /> },
   { path: '/termos', element: <TermosDeUsoPagina /> },
+  // Tela cheia, sem a navegação (#433).
+  {
+    path: '/apresentacao',
+    element: (
+      <RotaProtegida semApresentacao>
+        <ApresentacaoPagina />
+      </RotaProtegida>
+    ),
+  },
   {
     path: '/',
     element: (
@@ -68,6 +79,7 @@ export const rotas: RouteObject[] = [
       { path: 'conta', element: <ContaPagina /> },
       { path: 'conta/senha', element: <TrocarSenhaPagina /> },
       { path: 'conta/privacidade', element: <PrivacidadePagina /> },
+      { path: 'conta/funcoes', element: <FuncoesPagina /> },
       { path: 'conta/exportar', element: <ExportarPagina /> },
       { path: 'conta/importar', element: <ImportarPagina /> },
       {

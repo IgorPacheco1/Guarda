@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  Compass,
   CreditCard,
   Download,
   FileText,
@@ -135,6 +136,13 @@ export function ContaPagina() {
         </section>
 
         <section className={styles.lista} aria-label="Sobre o Guardá">
+          <LinhaDaConta
+            icone={Compass}
+            cor="laranja"
+            titulo="O que o Guardá faz"
+            subtitulo="Todas as funções, num lugar só"
+            para="/conta/funcoes"
+          />
           <LinhaDaConta
             icone={Scale}
             cor="roxo"
