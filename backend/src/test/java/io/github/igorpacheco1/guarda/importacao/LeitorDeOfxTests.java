@@ -29,6 +29,7 @@ class LeitorDeOfxTests {
         ExtratoLido extrato = leitor.ler(arquivo("conta-sgml-1252.ofx"));
 
         assertThat(extrato.origem()).isEqualTo("OFX do banco 0999");
+        assertThat(extrato.tipo()).isEqualTo(ExtratoLido.Tipo.CONTA);
         assertThat(extrato.lancamentos()).extracting(LancamentoLido::data, LancamentoLido::valor,
                         LancamentoLido::tipo, LancamentoLido::descricao)
                 .containsExactly(
@@ -56,6 +57,7 @@ class LeitorDeOfxTests {
         ExtratoLido extrato = leitor.ler(arquivo("cartao-xml-utf8.ofx"));
 
         assertThat(extrato.origem()).isEqualTo("OFX");
+        assertThat(extrato.tipo()).isEqualTo(ExtratoLido.Tipo.CARTAO);
         assertThat(extrato.lancamentos()).hasSize(2);
         LancamentoLido ifood = extrato.lancamentos().get(0);
         assertThat(ifood.descricao()).isEqualTo("IFOOD *RESTAURANTE & CIA");

@@ -65,7 +65,17 @@ public class LeitorDeOfx {
         if (lancamentos.isEmpty()) {
             throw new ExtratoInvalidoException("O extrato não tem lançamentos.");
         }
-        return new ExtratoLido(banco == null ? "OFX" : "OFX do banco " + banco, List.copyOf(lancamentos));
+        return new ExtratoLido(banco == null ? "OFX" : "OFX do banco " + banco, tipo(texto), List.copyOf(lancamentos));
+    }
+
+    /** Conta ou cartão, pelo bloco que diz de onde é o extrato. Com os dois (ou nenhum), não dá para saber. */
+    private static ExtratoLido.Tipo tipo(String texto) {
+        boolean conta = indice(texto, "<BANKACCTFROM>", 0, texto.length()) >= 0;
+        boolean cartao = indice(texto, "<CCACCTFROM>", 0, texto.length()) >= 0;
+        if (conta == cartao) {
+            return ExtratoLido.Tipo.DESCONHECIDO;
+        }
+        return cartao ? ExtratoLido.Tipo.CARTAO : ExtratoLido.Tipo.CONTA;
     }
 
     /** Um lançamento, ou {@code null} para as linhas de valor zero (alguns bancos mandam saldos assim). */

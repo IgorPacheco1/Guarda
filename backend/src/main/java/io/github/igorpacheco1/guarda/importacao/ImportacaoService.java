@@ -1,5 +1,10 @@
 package io.github.igorpacheco1.guarda.importacao;
 
+import io.github.igorpacheco1.guarda.cartao.Cartao;
+import io.github.igorpacheco1.guarda.cartao.CartaoLancamento;
+import io.github.igorpacheco1.guarda.cartao.CartaoLancamentoRepository;
+import io.github.igorpacheco1.guarda.cartao.CartaoNaoEncontradoException;
+import io.github.igorpacheco1.guarda.cartao.CartaoRepository;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.CategoriaRepository;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
@@ -13,6 +18,7 @@ import io.github.igorpacheco1.guarda.importacao.dto.PreviaDaImportacaoResponse;
 import io.github.igorpacheco1.guarda.limites.LimiteDePrevias;
 import io.github.igorpacheco1.guarda.limites.LimiteExcedidoException;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
+import io.github.igorpacheco1.guarda.transacao.Transacao;
 import io.github.igorpacheco1.guarda.transacao.TransacaoRepository;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
@@ -27,16 +33,17 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * A prévia da importação de um extrato (#275, ADR-0038): confere o arquivo, lê com o leitor certo
@@ -68,16 +75,28 @@ public class ImportacaoService {
     private final TransacaoRepository transacoes;
     private final Clock clock;
 
+    private final CartaoRepository cartoes;
+    private final CartaoLancamentoRepository parcelas;
+
+    /** AAAA-MM, de 2000 a 2099: fora disso é erro de digitação. */
+    private static final String MES_VALIDO = "20\\d{2}-(0[1-9]|1[0-2])";
+
+    /** Quantos dias em volta do período da fatura a comparação com as compras do cartão alcança. */
+    private static final int FOLGA_EM_DIAS = 3;
+
     /**
-     * @param colunas as colunas indicadas pela pessoa, para um CSV que o Guardá não reconhece
-     *                ({@code null} na primeira tentativa)
+     * @param colunas  as colunas indicadas pela pessoa, para um CSV que o Guardá não reconhece
+     *                 ({@code null} na primeira tentativa)
+     * @param cartaoId o cartão, quando o arquivo é a fatura dele (#410); {@code null} no extrato da conta
+     * @param fatura   com o cartão: o mês do vencimento da fatura
      */
-    public PreviaDaImportacaoResponse previa(byte[] arquivo, ColunasIndicadas colunas) {
+    public PreviaDaImportacaoResponse previa(byte[] arquivo, ColunasIndicadas colunas, UUID cartaoId, String fatura) {
         UUID usuarioId = usuarioAtual.id();
         // Conta toda prévia, mesmo as recusadas: cada uma lê um arquivo inteiro.
         limite.contar(usuarioId.toString()).ifPresent(espera -> {
             throw LimiteExcedidoException.dePrevias(espera);
         });
+        FaturaDeDestino destino = destino(usuarioId, cartaoId, fatura);
         if (arquivo.length > TAMANHO_MAXIMO) {
             throw new ArquivoGrandeDemaisException();
         }
@@ -86,64 +105,74 @@ public class ImportacaoService {
         }
 
         ExtratoLido extrato = ler(arquivo, colunas);
-        List<LancamentoLido> lidos = extrato.lancamentos();
-        if (lidos.size() > MAXIMO_DE_LANCAMENTOS) {
+        if (extrato.lancamentos().size() > MAXIMO_DE_LANCAMENTOS) {
             throw new ExtratoInvalidoException("O extrato tem %d lançamentos, e o máximo por importação é %d. "
-                    .formatted(lidos.size(), MAXIMO_DE_LANCAMENTOS) + "Baixe um período menor no app do banco.");
+                    .formatted(extrato.lancamentos().size(), MAXIMO_DE_LANCAMENTOS)
+                    + "Baixe um período menor no app do banco.");
+        }
+        if (destino != null && extrato.tipo() == ExtratoLido.Tipo.CONTA) {
+            throw new ExtratoInvalidoException("Este arquivo é o extrato da conta, e não a fatura do cartão. Escolha "
+                    + "\"Conta do banco\" ou o arquivo da fatura.");
         }
 
-        List<String> ids = lidos.stream().map(lido -> lido.idExterno(usuarioId)).toList();
-        List<Existente> existentes = existentes(usuarioId, lidos, ids);
+        List<ConferenciaDaPrevia.Linha> lidas = extrato.lancamentos().stream()
+                .map(lido -> linha(lido, usuarioId, destino)).toList();
+        boolean temCartao = destino != null || cartoes.existsByUsuarioId(usuarioId);
+        List<ConferenciaDaPrevia.Resultado> resultados = new ConferenciaDaPrevia(
+                existentes(usuarioId, lidas, destino), destino, temCartao, extrato.tipo()).conferir(lidas);
         Sugestoes sugestoes = sugestoes(usuarioId);
 
-        // Primeiro os já importados (mesmo id externo): cada lançamento existente "casa" com uma
-        // linha só, e os que casaram não servem de "parecido" para outra linha.
-        Set<UUID> usados = new HashSet<>();
-        Set<String> idsNoArquivo = new HashSet<>();
-        SituacaoNaPrevia[] situacoes = new SituacaoNaPrevia[lidos.size()];
-        for (int i = 0; i < lidos.size(); i++) {
-            String id = ids.get(i);
-            if (id == null) {
-                continue;
-            }
-            Existente mesmoId = existentes.stream()
-                    .filter(e -> id.equals(e.idExterno()) && !usados.contains(e.id()))
-                    .findFirst().orElse(null);
-            if (mesmoId != null) {
-                usados.add(mesmoId.id());
-                situacoes[i] = SituacaoNaPrevia.JA_IMPORTADO;
-            } else if (!idsNoArquivo.add(id)) {
-                // O mesmo lançamento duas vezes no arquivo: só o primeiro entra.
-                situacoes[i] = SituacaoNaPrevia.JA_IMPORTADO;
-            }
-        }
-
         List<LinhaDaPreviaResponse> linhas = new ArrayList<>();
-        for (int i = 0; i < lidos.size(); i++) {
-            LancamentoLido lido = lidos.get(i);
-            LancamentoParecidoResponse parecido = null;
-            SituacaoNaPrevia situacao = situacoes[i];
-            if (situacao == null) {
-                Existente igual = existentes.stream()
-                        .filter(e -> !usados.contains(e.id()) && e.data().equals(lido.data())
-                                && e.valor().compareTo(lido.valor()) == 0 && e.tipo() == lido.tipo())
-                        .findFirst().orElse(null);
-                if (igual != null) {
-                    usados.add(igual.id());
-                    situacao = SituacaoNaPrevia.TALVEZ_JA_LANCADO;
-                    parecido = new LancamentoParecidoResponse(igual.id(), igual.data(), igual.valor(),
-                            igual.descricao(), igual.categoria());
-                } else {
-                    situacao = SituacaoNaPrevia.NOVO;
-                }
-            }
-            linhas.add(new LinhaDaPreviaResponse(lido.data(), lido.descricao(), lido.valor(), lido.tipo(),
-                    CategoriaResponse.de(sugestoes.para(lido)), situacao, ids.get(i), parecido));
+        for (int i = 0; i < lidas.size(); i++) {
+            linhas.add(resposta(lidas.get(i), resultados.get(i), sugestoes, destino != null));
         }
+        LocalDate de = lidas.stream().map(l -> l.lido().data()).min(Comparator.naturalOrder()).orElseThrow();
+        LocalDate ate = lidas.stream().map(l -> l.lido().data()).max(Comparator.naturalOrder()).orElseThrow();
+        return new PreviaDaImportacaoResponse(extrato.origem(), de, ate, extrato.tipo() == ExtratoLido.Tipo.CARTAO,
+                List.copyOf(linhas));
+    }
 
-        LocalDate de = lidos.stream().map(LancamentoLido::data).min(Comparator.naturalOrder()).orElseThrow();
-        LocalDate ate = lidos.stream().map(LancamentoLido::data).max(Comparator.naturalOrder()).orElseThrow();
-        return new PreviaDaImportacaoResponse(extrato.origem(), de, ate, List.copyOf(linhas));
+    /** O cartão e a fatura vêm juntos ou nenhum vem. O cartão de outra pessoa dá 404. */
+    private FaturaDeDestino destino(UUID usuarioId, UUID cartaoId, String fatura) {
+        if (cartaoId == null && fatura == null) {
+            return null;
+        }
+        if (cartaoId == null) {
+            throw new CampoInvalidoException("cartaoId", "Escolha o cartão da fatura.");
+        }
+        if (fatura == null || !fatura.matches(MES_VALIDO)) {
+            throw new CampoInvalidoException("fatura", "Informe o mês da fatura no formato AAAA-MM.");
+        }
+        Cartao cartao = cartoes.findByIdAndUsuarioId(cartaoId, usuarioId).orElseThrow(CartaoNaoEncontradoException::new);
+        return new FaturaDeDestino(cartaoId, cartao.ciclo(), YearMonth.parse(fatura));
+    }
+
+    /** A linha do extrato pronta para comparar. Numa fatura, com a parcela lida da descrição. */
+    private static ConferenciaDaPrevia.Linha linha(LancamentoLido lido, UUID usuarioId, FaturaDeDestino destino) {
+        // O id externo sai do que veio no arquivo, antes de qualquer ajuste.
+        String idExterno = lido.idExterno(usuarioId);
+        if (destino == null || lido.tipo() == TipoCategoria.RECEITA) {
+            return new ConferenciaDaPrevia.Linha(lido, lido.data(), 1, 1, idExterno);
+        }
+        TextosDaFatura.Parcela parcela = TextosDaFatura.parcela(lido.descricao());
+        LancamentoLido ajustado = new LancamentoLido(destino.dataDaParcela(lido.data(), parcela.numero()), lido.valor(),
+                lido.tipo(), parcela.descricao(), lido.identificacao());
+        return new ConferenciaDaPrevia.Linha(ajustado, lido.data(), parcela.numero(), parcela.total(), idExterno);
+    }
+
+    private static LinhaDaPreviaResponse resposta(ConferenciaDaPrevia.Linha linha, ConferenciaDaPrevia.Resultado resultado,
+                                                  Sugestoes sugestoes, boolean naFatura) {
+        LancamentoLido lido = linha.lido();
+        ConferenciaDaPrevia.Existente existente = resultado.existente();
+        // O que vai para o cartão já tem a categoria que a pessoa escolheu: fica com ela.
+        Categoria categoria = resultado.situacao() == SituacaoNaPrevia.FORA_DO_CARTAO
+                ? sugestoes.visiveis().getOrDefault(existente.categoriaId(), sugestoes.para(lido))
+                : sugestoes.para(lido);
+        return new LinhaDaPreviaResponse(lido.data(), lido.descricao(), lido.valor(), lido.tipo(),
+                CategoriaResponse.de(categoria), resultado.situacao(), linha.idExterno(),
+                existente == null ? null : new LancamentoParecidoResponse(existente.id(), existente.data(),
+                        existente.valor(), existente.descricao(), existente.categoria()),
+                naFatura ? linha.parcela() : null, naFatura ? linha.totalDeParcelas() : null);
     }
 
     /**
@@ -188,38 +217,53 @@ public class ImportacaoService {
         return false;
     }
 
-    /** Um lançamento que já está no app, para comparar com o extrato. */
-    private record Existente(UUID id, LocalDate data, BigDecimal valor, TipoCategoria tipo,
-                             String descricao, String categoria, String idExterno) {
-    }
-
     /**
      * Os lançamentos da pessoa no período do extrato e os que já têm um dos ids externos do
-     * extrato (que podem estar fora do período, se a data mudou no banco). O filtro por
-     * {@code usuario_id} vem junto do RLS (ADR-0034).
+     * extrato (que podem estar fora do período, se a data mudou no banco). Numa fatura, também as
+     * compras do cartão nela e nas vizinhas. O filtro por {@code usuario_id} vem junto do RLS (ADR-0034).
      */
-    private List<Existente> existentes(UUID usuarioId, List<LancamentoLido> lidos, List<String> ids) {
-        LocalDate de = lidos.stream().map(LancamentoLido::data).min(Comparator.naturalOrder()).orElseThrow();
-        LocalDate ate = lidos.stream().map(LancamentoLido::data).max(Comparator.naturalOrder()).orElseThrow();
+    private List<ConferenciaDaPrevia.Existente> existentes(UUID usuarioId, List<ConferenciaDaPrevia.Linha> linhas,
+                                                          FaturaDeDestino destino) {
+        int folga = destino == null ? 0 : FOLGA_EM_DIAS;
+        List<LocalDate> datas = linhas.stream()
+                .flatMap(linha -> Stream.of(linha.lido().data(), linha.dataNoArquivo())).toList();
+        LocalDate de = datas.stream().min(Comparator.naturalOrder()).orElseThrow().minusDays(folga);
+        LocalDate ate = datas.stream().max(Comparator.naturalOrder()).orElseThrow().plusDays(folga);
         // Os hashes só têm letras e números: juntos por vírgula, viram um array no SQL (string_to_array).
-        String comId = String.join(",", ids.stream().filter(id -> id != null).distinct().toList());
+        String comId = String.join(",", linhas.stream().map(ConferenciaDaPrevia.Linha::idExterno)
+                .filter(Objects::nonNull).distinct().toList());
         return jdbc.query("""
-                        SELECT t.id, t.data, t.valor, c.tipo, t.descricao, c.nome AS categoria, t.id_externo
+                        SELECT t.id, t.data, t.valor, c.tipo, t.descricao, t.categoria_id, c.nome AS categoria,
+                               t.id_externo, l.cartao_id, l.parcela, l.total_parcelas, l.mes_da_fatura
                         FROM transacao t
                         JOIN categoria c ON c.id = t.categoria_id
+                        LEFT JOIN cartao_lancamento l ON l.transacao_id = t.id
                         WHERE t.usuario_id = ?
-                          AND (t.data BETWEEN ? AND ? OR t.id_externo = ANY (string_to_array(?, ',')))
+                          AND (t.data BETWEEN ? AND ? OR t.id_externo = ANY (string_to_array(?, ','))
+                               OR (l.cartao_id = CAST(? AS UUID)
+                                   AND l.mes_da_fatura BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)))
                         ORDER BY t.data, t.criado_em, t.id
                         """,
-                (linha, n) -> new Existente(
-                        linha.getObject("id", UUID.class),
-                        linha.getObject("data", LocalDate.class),
-                        linha.getBigDecimal("valor"),
-                        TipoCategoria.valueOf(linha.getString("tipo")),
-                        linha.getString("descricao"),
-                        linha.getString("categoria"),
-                        linha.getString("id_externo")),
-                usuarioId, de, ate, comId);
+                (linha, n) -> {
+                    LocalDate mesDaFatura = linha.getObject("mes_da_fatura", LocalDate.class);
+                    return new ConferenciaDaPrevia.Existente(
+                            linha.getObject("id", UUID.class),
+                            linha.getObject("data", LocalDate.class),
+                            linha.getBigDecimal("valor"),
+                            TipoCategoria.valueOf(linha.getString("tipo")),
+                            linha.getString("descricao"),
+                            linha.getObject("categoria_id", UUID.class),
+                            linha.getString("categoria"),
+                            linha.getString("id_externo"),
+                            linha.getObject("cartao_id", UUID.class),
+                            linha.getObject("parcela", Integer.class),
+                            linha.getObject("total_parcelas", Integer.class),
+                            mesDaFatura == null ? null : YearMonth.from(mesDaFatura));
+                },
+                usuarioId, de, ate, comId,
+                destino == null ? null : destino.cartaoId().toString(),
+                destino == null ? null : destino.fatura().minusMonths(1).atDay(1).toString(),
+                destino == null ? null : destino.fatura().plusMonths(1).atDay(1).toString());
     }
 
     /** Uma descrição (normalizada) e o tipo: a mesma descrição pode ser despesa num dia e estorno no outro. */
@@ -279,10 +323,11 @@ public class ImportacaoService {
                     }
                 },
                 usuarioId, TAMANHO_DO_HISTORICO);
-        return new Sugestoes(historico, tolerante, doSistema, padroes);
+        return new Sugestoes(visiveis, historico, tolerante, doSistema, padroes);
     }
 
-    private record Sugestoes(Map<ChaveDoHistorico, Categoria> historico, Map<ChaveDoHistorico, Categoria> tolerante,
+    private record Sugestoes(Map<UUID, Categoria> visiveis, Map<ChaveDoHistorico, Categoria> historico,
+                             Map<ChaveDoHistorico, Categoria> tolerante,
                              Map<ChaveDoHistorico, Categoria> doSistema, Map<TipoCategoria, Categoria> padroes) {
 
         Categoria para(LancamentoLido lido) {
@@ -319,12 +364,16 @@ public class ImportacaoService {
      * Salva os lançamentos revisados (#276, ADR-0038). Tudo numa transação só: um lançamento
      * inválido não salva nenhum, e a resposta diz qual (por exemplo, {@code lancamentos[3].data}).
      * Um lançamento cujo id externo já está no app é ignorado e contado, sem erro.
+     *
+     * <p>Numa fatura (#410), cada lançamento entra no cartão como uma compra só dele: as outras parcelas não
+     * são criadas. Os que já existiam fora do cartão são levados para ele, sem criar outro.
      */
     @Transactional
     public ImportacaoConcluidaResponse confirmar(ConfirmarImportacaoRequest request) {
         UUID usuarioId = usuarioAtual.id();
         Map<UUID, Categoria> visiveis = new HashMap<>();
         categorias.findVisiveis(usuarioId).forEach(categoria -> visiveis.put(categoria.getId(), categoria));
+        FaturaDeDestino destino = destino(usuarioId, request.cartaoId(), request.fatura());
 
         // Primeiro confere tudo; só então grava. Assim um erro no fim da lista não deixa nada pela metade.
         List<LancamentoImportadoRequest> lancamentos = request.lancamentos();
@@ -340,19 +389,38 @@ public class ImportacaoService {
                 throw new CampoInvalidoException("lancamentos[%d].data".formatted(i), "A data deve estar entre %s e %s."
                         .formatted(minima.format(FORMATO_BR), maxima.format(FORMATO_BR)));
             }
+            validarNoCartao(lancamento, "lancamentos[%d]".formatted(i), destino != null,
+                    visiveis.get(lancamento.categoriaId()).getTipo());
         }
+        Map<UUID, Transacao> jaExistentes = jaExistentes(lancamentos, usuarioId, visiveis);
 
         int salvos = 0;
+        int levados = 0;
         BigDecimal receitas = BigDecimal.ZERO.setScale(2);
         BigDecimal despesas = BigDecimal.ZERO.setScale(2);
         Instant agora = Instant.now(clock);
         for (LancamentoImportadoRequest lancamento : lancamentos) {
             Categoria categoria = visiveis.get(lancamento.categoriaId());
-            int gravados = transacoes.inserirImportado(UUID.randomUUID(), usuarioId, categoria.getId(),
+            if (lancamento.lancamentoId() != null) {
+                // Já está num cartão: é o reenvio de uma confirmação que deu certo.
+                if (!parcelas.existsByUsuarioIdAndTransacaoId(usuarioId, lancamento.lancamentoId())) {
+                    Transacao existente = jaExistentes.get(lancamento.lancamentoId());
+                    existente.atualizar(categoria, existente.getValor(), existente.getData(), existente.getDescricao());
+                    porNoCartao(existente, lancamento, destino, usuarioId);
+                    levados++;
+                }
+                continue;
+            }
+            UUID id = UUID.randomUUID();
+            int gravados = transacoes.inserirImportado(id, usuarioId, categoria.getId(),
                     lancamento.valor(), lancamento.data(), Textos.descricao(lancamento.descricao()),
                     lancamento.idExterno(), agora);
             if (gravados == 0) {
                 continue;
+            }
+            if (destino != null) {
+                // getReferenceById: só o id é preciso para ligar as duas linhas.
+                porNoCartao(transacoes.getReferenceById(id), lancamento, destino, usuarioId);
             }
             salvos++;
             if (categoria.getTipo() == TipoCategoria.RECEITA) {
@@ -361,6 +429,56 @@ public class ImportacaoService {
                 despesas = despesas.add(lancamento.valor());
             }
         }
-        return new ImportacaoConcluidaResponse(salvos, lancamentos.size() - salvos, receitas, despesas);
+        return new ImportacaoConcluidaResponse(salvos, lancamentos.size() - salvos - levados, levados, receitas, despesas);
+    }
+
+    /** As regras que só existem numa fatura: a parcela faz sentido, e o estorno é à vista. */
+    private static void validarNoCartao(LancamentoImportadoRequest lancamento, String campo, boolean naFatura,
+                                        TipoCategoria tipo) {
+        Integer parcela = lancamento.parcela();
+        Integer total = lancamento.totalDeParcelas();
+        if (!naFatura) {
+            if (parcela != null || total != null || lancamento.lancamentoId() != null) {
+                throw new CampoInvalidoException("cartaoId", "Escolha o cartão da fatura.");
+            }
+            return;
+        }
+        if ((parcela == null) != (total == null) || (parcela != null && parcela > total)) {
+            throw new CampoInvalidoException(campo + ".parcela", "A parcela deve ser de 1 até o total de parcelas.");
+        }
+        if (total != null && total > 1 && tipo == TipoCategoria.RECEITA) {
+            throw new CampoInvalidoException(campo + ".totalDeParcelas", "O estorno é sempre à vista: use 1 parcela.");
+        }
+    }
+
+    /** Os lançamentos que vão para o cartão, conferidos: são da pessoa, e a categoria nova é do mesmo tipo. */
+    private Map<UUID, Transacao> jaExistentes(List<LancamentoImportadoRequest> lancamentos, UUID usuarioId,
+                                              Map<UUID, Categoria> visiveis) {
+        Map<UUID, Transacao> encontrados = new HashMap<>();
+        for (int i = 0; i < lancamentos.size(); i++) {
+            UUID id = lancamentos.get(i).lancamentoId();
+            if (id == null) {
+                continue;
+            }
+            String campo = "lancamentos[%d]".formatted(i);
+            Transacao existente = transacoes.findByIdAndUsuarioId(id, usuarioId).orElseThrow(() ->
+                    new CampoInvalidoException(campo + ".lancamentoId", "Lançamento não encontrado."));
+            if (encontrados.put(id, existente) != null) {
+                throw new CampoInvalidoException(campo + ".lancamentoId", "Este lançamento está repetido na lista.");
+            }
+            if (visiveis.get(lancamentos.get(i).categoriaId()).getTipo() != existente.getCategoria().getTipo()) {
+                throw new CampoInvalidoException(campo + ".categoriaId", "A categoria deve ser do mesmo tipo do lançamento.");
+            }
+        }
+        return encontrados;
+    }
+
+    /** Uma compra só com esta parcela. O id da compra é o do lançamento, como numa compra à vista. */
+    private void porNoCartao(Transacao transacao, LancamentoImportadoRequest lancamento, FaturaDeDestino destino,
+                             UUID usuarioId) {
+        int parcela = lancamento.parcela() == null ? 1 : lancamento.parcela();
+        int total = lancamento.totalDeParcelas() == null ? 1 : lancamento.totalDeParcelas();
+        parcelas.save(new CartaoLancamento(usuarioId, destino.cartaoId(), transacao.getId(), transacao, parcela, total,
+                destino.fatura()));
     }
 }
