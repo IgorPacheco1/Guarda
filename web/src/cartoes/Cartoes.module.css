@@ -76,6 +76,7 @@
 }
 
 .cartao {
+  position: relative;
   overflow: hidden;
   border-radius: var(--raio-cartao);
   background: var(--cor-superficie);
@@ -102,7 +103,33 @@
   overflow-wrap: anywhere;
 }
 
+/* O toque no cartão inteiro abre a fatura. */
+.abrir {
+  color: inherit;
+  text-decoration: none;
+}
+
+.abrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.abrir:focus-visible {
+  outline: none;
+}
+
+/* Por dentro: o cartão corta o que passa da borda. */
+.abrir:focus-visible::after {
+  border-radius: var(--raio-cartao);
+  outline: 3px solid var(--cor-foco);
+  outline-offset: -3px;
+}
+
 .editar {
+  position: relative; /* por cima do link que cobre o cartão */
+  z-index: 1;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;

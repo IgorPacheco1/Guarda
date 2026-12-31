@@ -15,6 +15,7 @@ import { EditarLancamentoPagina } from './paginas/EditarLancamentoPagina.tsx'
 import { EntrarPagina } from './paginas/EntrarPagina.tsx'
 import { EsqueciASenhaPagina } from './paginas/EsqueciASenhaPagina.tsx'
 import { ExportarPagina } from './paginas/ExportarPagina.tsx'
+import { FaturaPagina } from './paginas/FaturaPagina.tsx'
 import { FormularioDeCartaoPagina } from './paginas/FormularioDeCartaoPagina.tsx'
 import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
@@ -81,6 +82,7 @@ export const rotas: RouteObject[] = [
       { path: 'contas/:id', element: <FormularioDeContaPagina /> },
       { path: 'cartoes', element: <CartoesPagina /> },
       { path: 'cartoes/novo', element: <FormularioDeCartaoPagina /> },
+      { path: 'cartoes/:id', element: <FaturaPagina /> },
       { path: 'cartoes/:id/editar', element: <FormularioDeCartaoPagina /> },
       { path: '*', element: <PaginaNaoEncontrada /> },
     ],

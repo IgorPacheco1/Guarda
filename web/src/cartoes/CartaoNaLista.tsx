@@ -10,7 +10,7 @@ import { textoDaFatura } from './faturas.ts'
 
 /**
  * Um cartão na lista (#406): o apelido na cor dele, a fatura que falta pagar (ou, sem nenhuma, a
- * aberta) e quanto do limite já foi usado.
+ * aberta) e quanto do limite já foi usado. Tocar em qualquer parte dele abre a fatura (#408).
  */
 export function CartaoNaLista({
   cartao,
@@ -22,6 +22,7 @@ export function CartaoNaLista({
   const { faturaAPagar, faturaAberta } = cartao
   const principal = faturaAPagar ?? faturaAberta
   const titulo = `cartao-${cartao.id}`
+  const { visiveis } = useValoresVisiveis()
 
   return (
     <li>
@@ -31,7 +32,14 @@ export function CartaoNaLista({
       >
         <header className={styles.topoDoCartao}>
           <h2 id={titulo} className={styles.apelido}>
-            {cartao.apelido}
+            {/* O link cobre o cartão inteiro (CSS), e o lápis fica por cima dele. */}
+            <Link
+              to={`/cartoes/${cartao.id}`}
+              state={{ esconderValores: !visiveis }}
+              className={styles.abrir}
+            >
+              {cartao.apelido}
+            </Link>
           </h2>
           <Link
             to={`/cartoes/${cartao.id}/editar`}
