@@ -491,6 +491,7 @@ describe('API da demonstração (#162)', () => {
     expect(deNovo).toEqual({
       salvos: 0,
       ignorados: 1,
+      levadosParaOCartao: 0,
       receitas: 0,
       despesas: 0,
     })
@@ -508,6 +509,7 @@ describe('API da demonstração (#162)', () => {
     expect(resultado).toEqual({
       salvos: 1,
       ignorados: 0,
+      levadosParaOCartao: 0,
       receitas: 100,
       despesas: 0,
     })
@@ -980,5 +982,51 @@ describe('cartões na demonstração (#406)', () => {
 
     const ics = calendarioDeExemplo(banco, new URLSearchParams(), '2026-11-18')
     expect(ics).toContain(`SUMMARY:Pagar fatura ${aPagar.apelido}\r\n`)
+  })
+
+  it('importar a fatura põe as compras no cartão, e o pagamento chega à parte (#410)', async () => {
+    const [cartao] = (await listarCartoes()).filter((c) => c.faturaAPagar)
+    const naFatura = { cartaoId: cartao.id, fatura: cartao.faturaAPagar!.mes }
+    const { total } = await buscarFatura(naFatura.cartaoId, naFatura.fatura)
+    const previa = await fazerPrevia(
+      new File(['x'], 'fatura.csv'),
+      undefined,
+      naFatura,
+    )
+    expect(previa.deCartao).toBe(true)
+    expect(previa.lancamentos.map((l) => l.situacao)).toEqual([
+      'NOVO',
+      'NOVO',
+      'TALVEZ_JA_LANCADO',
+      'PAGAMENTO_DA_FATURA',
+    ])
+
+    const solto = banco.transacoes.find(
+      (t) => !t.cartao && t.categoria.tipo === 'DESPESA',
+    )!
+    const novas = previa.lancamentos.slice(0, 2).map((l) => ({
+      valor: l.valor,
+      data: l.data,
+      descricao: l.descricao,
+      categoriaId: l.categoriaSugerida.id,
+      parcela: l.parcela,
+      totalDeParcelas: l.totalDeParcelas,
+    }))
+    const resultado = await confirmarImportacao(
+      [
+        ...novas,
+        {
+          valor: solto.valor,
+          data: solto.data,
+          categoriaId: solto.categoria.id,
+          lancamentoId: solto.id,
+        },
+      ],
+      naFatura,
+    )
+    expect(resultado).toMatchObject({ salvos: 2, levadosParaOCartao: 1 })
+    expect(
+      (await buscarFatura(naFatura.cartaoId, naFatura.fatura)).total,
+    ).toBeCloseTo(total + novas[0].valor + novas[1].valor + solto.valor)
   })
 })
