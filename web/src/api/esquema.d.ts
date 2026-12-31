@@ -135,6 +135,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cartoes/compras/{compraId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca uma compra pelo id, com as parcelas */
+        get: operations["buscarCompra"];
+        /**
+         * Edita a compra inteira
+         * @description A descrição e a categoria valem para todas as parcelas. Se o valor total ou o número de parcelas mudar, a compra é dividida de novo; se não, os valores ficam como estão, inclusive os que foram mudados numa parcela só.
+         */
+        put: operations["editarCompra"];
+        post?: never;
+        /**
+         * Exclui a compra inteira
+         * @description Exclui os lançamentos de todas as parcelas.
+         */
+        delete: operations["excluirCompra"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transacoes": {
         parameters: {
             query?: never;
@@ -296,6 +321,26 @@ export interface paths {
          * @description O apelido recusa um número de cartão (13 dígitos ou mais): o Guardá não guarda esse dado.
          */
         post: operations["criar_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cartoes/{id}/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lança uma compra no cartão (idempotente)
+         * @description Cria um lançamento por parcela, todos ou nenhum. A parcela N cai N-1 meses depois da compra, e os centavos que sobram da divisão vão na primeira. A compra feita no dia do fechamento entra na próxima fatura. Reenviar o mesmo `id` com os mesmos dados devolve a compra que já existe. A data precisa estar entre 1 ano antes e 1 ano depois de hoje; as parcelas podem passar disso.
+         */
+        post: operations["lancarCompra"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1051,6 +1096,107 @@ export interface components {
              */
             arquivado: boolean;
         };
+        EditarCompraRequest: {
+            /**
+             * Format: uuid
+             * @description O cartão da compra. Pode mudar.
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            cartaoId: string;
+            /**
+             * @description O valor total da compra, sempre positivo, com até 2 casas decimais. A API divide nas parcelas.
+             * @example 100
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description O dia da compra (AAAA-MM-DD). A parcela N cai N-1 meses depois.
+             * @example 2026-12-29
+             */
+            data: string;
+            /**
+             * @description Opcional. Até 255 caracteres; em branco vira null.
+             * @example Tênis
+             */
+            descricao?: string;
+            /**
+             * Format: uuid
+             * @description Id de uma categoria. Uma de RECEITA faz da compra um estorno, que abate da fatura e é sempre à vista.
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            categoriaId: string;
+            /**
+             * Format: int32
+             * @description Em quantas vezes, de 1 (à vista) a 24.
+             * @example 3
+             */
+            parcelas: number;
+            /**
+             * @description Opcional: a fatura da primeira parcela, pelo mês do vencimento (AAAA-MM). Sem ela, a fatura só é recalculada se a data ou o cartão mudar. Só pode ser a que sai do dia do fechamento, a anterior ou a próxima.
+             * @example 2027-02
+             */
+            fatura?: string;
+        };
+        CompraResponse: {
+            /**
+             * Format: uuid
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id: string;
+            /** Format: uuid */
+            cartaoId: string;
+            /**
+             * @description A soma das parcelas que existem.
+             * @example 100
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description O dia da compra.
+             * @example 2026-12-29
+             */
+            data: string;
+            /** @example Tênis */
+            descricao: string | null;
+            categoria: components["schemas"]["CategoriaResumo"];
+            /**
+             * Format: int32
+             * @description Em quantas vezes, de 1 a 24.
+             * @example 3
+             */
+            totalDeParcelas: number;
+            /**
+             * @description A fatura da primeira parcela, pelo mês do vencimento.
+             * @example 2027-02
+             */
+            fatura: string;
+            /** @description Da primeira para a última. Uma parcela excluída sozinha não vem. */
+            parcelas: components["schemas"]["ParcelaDaCompra"][];
+        };
+        ParcelaDaCompra: {
+            /**
+             * Format: uuid
+             * @description O id do lançamento (`/transacoes/{id}`).
+             */
+            lancamentoId: string;
+            /**
+             * Format: int32
+             * @example 2
+             */
+            numero: number;
+            /** @example 33.33 */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2027-01-29
+             */
+            data: string;
+            /**
+             * @description O mês do vencimento.
+             * @example 2027-03
+             */
+            fatura: string;
+        };
         CriarTransacaoRequest: {
             /**
              * Format: uuid
@@ -1249,6 +1395,47 @@ export interface components {
              * @example laranja
              */
             cor?: string;
+        };
+        LancarCompraRequest: {
+            /**
+             * Format: uuid
+             * @description Opcional. UUID da compra, gerado pelo cliente, para reenviar sem duplicar. É também o id do lançamento da primeira parcela. Sem ele, o servidor gera um.
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id?: string;
+            /**
+             * @description O valor total da compra, sempre positivo, com até 2 casas decimais. A API divide nas parcelas.
+             * @example 100
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description O dia da compra (AAAA-MM-DD). A parcela N cai N-1 meses depois.
+             * @example 2026-12-29
+             */
+            data: string;
+            /**
+             * @description Opcional. Até 255 caracteres; em branco vira null.
+             * @example Tênis
+             */
+            descricao?: string;
+            /**
+             * Format: uuid
+             * @description Id de uma categoria. Uma de RECEITA faz da compra um estorno, que abate da fatura e é sempre à vista.
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            categoriaId: string;
+            /**
+             * Format: int32
+             * @description Em quantas vezes, de 1 (à vista) a 24.
+             * @example 3
+             */
+            parcelas: number;
+            /**
+             * @description Opcional: a fatura da primeira parcela, pelo mês do vencimento (AAAA-MM). Sem ela, a API calcula. Só pode ser a que sai do dia do fechamento, a anterior ou a próxima.
+             * @example 2027-02
+             */
+            fatura?: string;
         };
         ReenviarConfirmacaoRequest: {
             /**
@@ -2421,6 +2608,155 @@ export interface operations {
             };
         };
     };
+    buscarCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                compraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A compra. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraResponse"];
+                };
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Compra não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                compraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarCompraRequest"];
+            };
+        };
+        responses: {
+            /** @description Compra editada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`), inclusive cartão inexistente (`cartaoId`), ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Compra não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluirCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                compraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compra excluída. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Compra não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listar: {
         parameters: {
             query?: {
@@ -2998,6 +3334,86 @@ export interface operations {
             };
             /** @description Dados inválidos (lista `erros`). */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    lancarCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LancarCompraRequest"];
+            };
+        };
+        responses: {
+            /** @description Reenvio idêntico: devolve a compra que já existia. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraResponse"];
+                };
+            };
+            /** @description Compra lançada. O cabeçalho `Location` aponta para ela. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompraResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`), inclusive categoria inexistente (`categoriaId`), estorno parcelado (`parcelas`) e fatura longe da calculada (`fatura`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cartão não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O `id` já está em uso, com dados diferentes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O `id` é de uma compra que foi excluída; nada é criado. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
