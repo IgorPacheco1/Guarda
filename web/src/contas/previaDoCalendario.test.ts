@@ -52,6 +52,21 @@ describe('prévia de "Adicionar ao calendário" (#310)', () => {
     })
   })
 
+  it('a de todo mês com fim diz quantos meses faltam (#400)', () => {
+    const academia = (parcela: number) =>
+      eventosDoCalendario(
+        [vencimento({ vencimento: '2027-01-05', parcela, parcelas: 12 })],
+        OPCOES_PADRAO,
+        HOJE,
+      )[0]
+
+    expect(academia(3)).toMatchObject({
+      quando: 'Dia inteiro · 5 de jan. · repete por 10 meses',
+      detalhes: 'Transporte · Mês 3 de 12 · aviso 1 dia antes, às 9h',
+    })
+    expect(academia(12).quando).toBe('Dia inteiro · 5 de jan. · último mês')
+  })
+
   it('segue as opções: tipos, valor no título e detalhes', () => {
     const eventos = eventosDoCalendario(
       todos,
@@ -69,5 +84,31 @@ describe('prévia de "Adicionar ao calendário" (#310)', () => {
       'Pagar Internet',
     ])
     expect(eventos[0].detalhes).toBe('aviso 1 dia antes, às 9h')
+  })
+
+  it('o cartão entra entre as a pagar, todo mês e sem o valor (#409)', () => {
+    const roxinho = {
+      cartaoId: 'c1',
+      apelido: 'Roxinho',
+      vencimento: '2026-12-15',
+    }
+    const eventos = eventosDoCalendario([salario, carro], OPCOES_PADRAO, HOJE, [
+      roxinho,
+    ])
+    expect(eventos.map((e) => e.contaId)).toEqual([
+      'salario',
+      'cartao-c1',
+      'carro',
+    ])
+    expect(eventos[1]).toMatchObject({
+      titulo: 'Pagar fatura Roxinho',
+      quando: 'Dia inteiro · 15 de dez. · repete todo mês',
+      detalhes: 'Cartão de crédito · aviso 1 dia antes, às 9h',
+    })
+    expect(
+      eventosDoCalendario([], { ...OPCOES_PADRAO, aPagar: false }, HOJE, [
+        roxinho,
+      ]),
+    ).toEqual([])
   })
 })

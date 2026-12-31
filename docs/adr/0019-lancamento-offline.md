@@ -116,3 +116,12 @@ O M10 leva a **consulta** para quando não há internet (ADR-0041). Com isso:
   **criptografada** dos últimos 12 meses (lançamentos, categorias e contas).
 - O item 7 muda: os pendentes passam a aparecer na lista do Mês como "Aguardando envio", ainda **fora**
   do saldo.
+
+## Atualização (2026-12-31, #411)
+
+A compra no cartão (ADR-0045) também entra na fila. O item ganha um campo opcional, `compra` (o cartão, o apelido e a
+cor para a lista do Mês, e o número de parcelas), e continua com o mesmo `id` em todos os reenvios: a API divide a compra
+ao receber e, no reenvio, devolve a que já existe. Por isso uma compra em 3x feita sem internet vira três parcelas, e não
+seis. Um item sem `compra` continua sendo um lançamento comum, então **a versão do banco do aparelho não muda** e quem
+atualizar o app com lançamentos guardados não perde nada. Se o cartão foi excluído enquanto isso (`404`), a compra fica
+`recusada`, com o motivo, para a pessoa decidir.

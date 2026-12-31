@@ -45,6 +45,35 @@ function contraste(a: string, b: string): number {
   return (clara + 0.05) / (escura + 0.05)
 }
 
+/**
+ * O topo de cada cartão de crédito (#406): texto branco sobre a cor escolhida, misturada com preto. Lê a
+ * parte da cor no próprio CSS, para a conta seguir o que está na tela. Texto pede 4,5:1.
+ */
+describe.each(Object.entries(TEMAS))(
+  'topo do cartão de crédito no tema %s',
+  (_nome, bloco) => {
+    const css = readFileSync(
+      join(__dirname, '../cartoes/Cartoes.module.css'),
+      'utf-8',
+    )
+    const parte =
+      Number(
+        /var\(--cor-da-categoria\) (\d+)%, #000000\)/.exec(css)?.[1] ?? NaN,
+      ) / 100
+
+    it.each(CORES_DE_CATEGORIA)('%s tem 4,5:1 com o texto branco', (nome) => {
+      const tom = cor(bloco, `categoria-${nome}`)
+      const misturada = [1, 3, 5]
+        .map((i) =>
+          Math.round(Number.parseInt(tom.slice(i, i + 2), 16) * parte),
+        )
+        .map((canal) => canal.toString(16).padStart(2, '0'))
+        .join('')
+      expect(contraste(`#${misturada}`, '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    })
+  },
+)
+
 describe.each(Object.entries(TEMAS))(
   'cores das categorias no tema %s',
   (_nome, bloco) => {

@@ -1,12 +1,15 @@
 import { buscarUsuarioAtual } from '../api/auth.ts'
 import { ErroDaApi } from '../api/cliente.ts'
-import type { NovaTransacao, Transacao } from '../api/tipos.ts'
+import { lancarCompra } from '../api/compras.ts'
+import type { Compra, NovaTransacao, Transacao } from '../api/tipos.ts'
 import { criarTransacao } from '../api/transacoes.ts'
 import {
   guardarNaFila,
   lerFila,
   marcarComoRecusado,
   tirarDaFila,
+  type CompraNaFila,
+  type LancamentoNaFila,
 } from './banco.ts'
 
 /**
@@ -49,6 +52,43 @@ export async function lancarOuGuardar(
   }
 }
 
+/**
+ * A compra no cartão (#411), com a mesma regra: sem conexão, vai para a fila. A API divide nas parcelas ao
+ * receber, e o `id` da compra garante que um reenvio não crie as parcelas de novo.
+ */
+export async function lancarCompraOuGuardar(
+  nova: NovaTransacao & { id: string },
+  compra: CompraNaFila,
+  tempoLimiteMs = TEMPO_LIMITE_DO_ENVIO_MS,
+): Promise<{ situacao: 'enviado'; compra: Compra } | { situacao: 'guardado' }> {
+  try {
+    return {
+      situacao: 'enviado',
+      compra: await enviarCompra(nova, compra, tempoLimiteMs),
+    }
+  } catch (erro) {
+    if (!ehFalhaPassageira(erro)) throw erro
+    await guardarNaFila(nova, compra)
+    return { situacao: 'guardado' }
+  }
+}
+
+function enviarCompra(
+  corpo: NovaTransacao & { id: string },
+  { cartaoId, parcelas }: CompraNaFila,
+  tempoLimiteMs: number,
+): Promise<Compra> {
+  return lancarCompra(cartaoId, { ...corpo, parcelas }, { tempoLimiteMs })
+}
+
+async function enviarUm(
+  { corpo, compra }: LancamentoNaFila,
+  tempoLimiteMs: number,
+): Promise<void> {
+  if (compra) await enviarCompra(corpo, compra, tempoLimiteMs)
+  else await criarTransacao(corpo, { tempoLimiteMs })
+}
+
 export type ResultadoDoEnvio = {
   /** Quantos saíram da fila agora, confirmados pelo servidor. */
   enviados: number
@@ -68,7 +108,7 @@ let envioEmAndamento: Promise<ResultadoDoEnvio> | null = null
  * O que acontece com cada resposta (tabela do ADR-0019):
  * - 201 ou 200: sai da fila (200 é o reenvio de algo que já tinha chegado: a API não duplica).
  * - 410: o lançamento foi excluído em outro aparelho; fica marcado para a pessoa decidir.
- * - outros 4xx (400, 409): o servidor recusou os dados; fica marcado, com a mensagem.
+ * - outros 4xx (400, 409, ou 404 quando o cartão foi excluído): o servidor recusou os dados; fica marcado, com a mensagem.
  * - sem rede, demora, sessão vencida (401) ou 5xx: para por aqui e tenta tudo de novo na próxima
  *   vez.
  *
@@ -113,7 +153,7 @@ async function enviar(tempoLimiteMs: number): Promise<ResultadoDoEnvio> {
   for (let i = 0; i < pendentes.length; i++) {
     const lancamento = pendentes[i]
     try {
-      await criarTransacao(lancamento.corpo, { tempoLimiteMs })
+      await enviarUm(lancamento, tempoLimiteMs)
       await tirarDaFila(lancamento.id)
       resultado.enviados++
     } catch (erro) {

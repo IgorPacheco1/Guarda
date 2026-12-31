@@ -1,7 +1,9 @@
 import type {
+  Cartao,
   Categoria,
   Conta,
   CopiaOffline,
+  Fatura,
   Transacao,
   Vencimento,
 } from '../api/tipos.ts'
@@ -21,6 +23,8 @@ import { cifrar, criarChave, decifrar } from './cifra.ts'
  * É guardada **em partes**, para uma tela decifrar só o que mostra:
  * - uma parte por mês de lançamentos (`mes:2026-12`), também para os meses sem lançamento;
  * - uma parte com as categorias, as contas e os vencimentos (`contas`);
+ * - uma parte com os cartões e as faturas (`cartoes`, #411); uma cópia feita antes dela não tem essa parte, e
+ *   os cartões só aparecem sem internet depois da próxima atualização;
  * - o registro `info` (o período e quando a cópia foi gerada), sem criptografia, porque não tem
  *   dado financeiro.
  *
@@ -50,7 +54,14 @@ export type ContasDaCopia = {
   vencimentos: Vencimento[]
 }
 
+/** O que as telas de cartão usam sem internet (#411). */
+export type CartoesDaCopia = {
+  cartoes: Cartao[]
+  faturas: Fatura[]
+}
+
 const PARTE_DAS_CONTAS = 'contas'
+const PARTE_DOS_CARTOES = 'cartoes'
 
 function parteDoMes(mes: string): string {
   return `mes:${mes}`
@@ -91,6 +102,11 @@ export async function guardarCopia(copia: CopiaOffline): Promise<void> {
       contas: copia.contas,
       vencimentos: copia.vencimentos,
     } satisfies ContasDaCopia),
+    cifrar(chave, PARTE_DOS_CARTOES, {
+      // Uma API de antes da #411, no meio de uma atualização do servidor, não manda os dois.
+      cartoes: copia.cartoes ?? [],
+      faturas: copia.faturas ?? [],
+    } satisfies CartoesDaCopia),
   ])
   await trocarCopia(
     chave,
@@ -135,6 +151,11 @@ export async function lerTodasAsTransacoes(): Promise<Transacao[] | undefined> {
 /** As categorias, as contas e os vencimentos guardados. */
 export function lerContas(): Promise<ContasDaCopia | undefined> {
   return lerParte<ContasDaCopia>(PARTE_DAS_CONTAS)
+}
+
+/** Os cartões e as faturas guardados. */
+export function lerCartoes(): Promise<CartoesDaCopia | undefined> {
+  return lerParte<CartoesDaCopia>(PARTE_DOS_CARTOES)
 }
 
 /** Apaga a cópia e a chave; a fila e a sessão ficam. */

@@ -1,5 +1,7 @@
 import type { Categoria, CategoriaResumo } from '../api/tipos.ts'
 import type { LancamentoNaFila } from '../fila/banco.ts'
+import { dividirEmParcelas } from '../cartoes/parcelas.ts'
+import { somarMeses } from '../contas/vencimentos.ts'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
 
 /**
@@ -13,6 +15,37 @@ export type LancamentoPendente = {
   descricao: string | null
   /** A categoria guardada no aparelho; `undefined` se ela não está na lista guardada. */
   categoria: CategoriaResumo | undefined
+  /** Só na compra no cartão (#411): qual parcela é a deste mês. */
+  cartao?: {
+    apelido: string
+    cor: string
+    parcela: number
+    totalDeParcelas: number
+  }
+}
+
+type Parcela = {
+  item: LancamentoNaFila
+  numero: number
+  data: string
+  valor: number
+}
+
+/** Cada parcela no seu mês, como a API vai criar (#411). Fora do cartão, uma só, com o valor inteiro. */
+function parcelasDe(item: LancamentoNaFila): Parcela[] {
+  const { corpo, compra } = item
+  if (!compra)
+    return [{ item, numero: 1, data: corpo.data, valor: corpo.valor }]
+  const { primeira, outras } = dividirEmParcelas(
+    Math.round(corpo.valor * 100),
+    compra.parcelas,
+  )
+  return Array.from({ length: compra.parcelas }, (_, n) => ({
+    item,
+    numero: n + 1,
+    data: somarMeses(corpo.data, n),
+    valor: (n === 0 ? primeira : outras) / 100,
+  }))
 }
 
 /**
@@ -30,22 +63,20 @@ export function pendentesDoMes(
     categorias.map((categoria) => [categoria.id, categoria]),
   )
   return fila
-    .filter(
-      (lancamento) =>
-        lancamento.situacao === 'pendente' &&
-        lancamento.corpo.data >= de &&
-        lancamento.corpo.data <= ate,
-    )
+    .filter(({ situacao }) => situacao === 'pendente')
+    .flatMap(parcelasDe)
+    .filter(({ data }) => data >= de && data <= ate)
     .sort(
       (a, b) =>
-        b.corpo.data.localeCompare(a.corpo.data) || b.guardadoEm - a.guardadoEm,
+        b.data.localeCompare(a.data) || b.item.guardadoEm - a.item.guardadoEm,
     )
-    .map(({ id, corpo }) => {
+    .map(({ item: { id, corpo, compra }, numero, data, valor }) => {
       const categoria = porId.get(corpo.categoriaId)
       return {
-        id,
-        data: corpo.data,
-        valor: corpo.valor,
+        // A primeira parcela tem o id da compra, como na API: assim ela não aparece duas vezes ao chegar.
+        id: numero === 1 ? id : `${id}:${numero}`,
+        data,
+        valor,
         descricao: corpo.descricao ?? null,
         categoria: categoria && {
           id: categoria.id,
@@ -54,6 +85,14 @@ export function pendentesDoMes(
           icone: categoria.icone,
           cor: categoria.cor,
         },
+        ...(compra && {
+          cartao: {
+            apelido: compra.apelido,
+            cor: compra.cor,
+            parcela: numero,
+            totalDeParcelas: compra.parcelas,
+          },
+        }),
       }
     })
 }

@@ -174,6 +174,47 @@ class RlsTests {
     }
 
     @Test
+    void cartoesComprasEFaturasSoAparecemParaADona() {
+        // V15 (#402).
+        PessoaNoBanco.definir(jdbc, ana);
+        UUID cartao = jdbc.queryForObject("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento)
+                VALUES (?, 'Roxinho', 'roxo', 28, 5) RETURNING id
+                """, UUID.class, ana);
+        UUID lancamento = jdbc.queryForObject("SELECT id FROM transacao", UUID.class);
+        jdbc.update("""
+                INSERT INTO cartao_lancamento (usuario_id, cartao_id, transacao_id, compra_id, parcela, total_parcelas,
+                                               mes_da_fatura)
+                VALUES (?, ?, ?, ?, 1, 1, DATE '2027-01-01')
+                """, ana, cartao, lancamento, UUID.randomUUID());
+        jdbc.update("""
+                INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total)
+                VALUES (?, ?, DATE '2027-01-01', CURRENT_DATE, 100.00)
+                """, ana, cartao);
+
+        for (String tabela : new String[]{"cartao", "cartao_lancamento", "cartao_fatura_paga"}) {
+            PessoaNoBanco.definir(jdbc, ana);
+            assertThat(contar("SELECT count(*) FROM " + tabela)).as(tabela).isEqualTo(1);
+            PessoaNoBanco.definir(jdbc, bia);
+            assertThat(contar("SELECT count(*) FROM " + tabela)).as(tabela).isZero();
+            assertThat(jdbc.update("DELETE FROM " + tabela)).as(tabela).isZero();
+        }
+    }
+
+    @Test
+    void naoGravaCartaoEmNomeDeOutraPessoa() {
+        PessoaNoBanco.definir(jdbc, ana);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento)
+                VALUES (?, 'Roxinho', 'roxo', 28, 5)
+                """, bia))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
+    @Test
     void oTokenDoEmailSoApareceParaADonaOuParaQuemJaTemOHash() {
         // V13 (#364): quem abre o link não está logado. A função acha pelo hash, e só por ele.
         PessoaNoBanco.definir(jdbc, ana);
@@ -218,7 +259,7 @@ class RlsTests {
         // E a consulta acha as tabelas que conhecemos (não está passando por estar vazia).
         assertThat(jdbc.queryForList(tabelasDeUsuario, String.class))
                 .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento",
-                        "token_de_email");
+                        "token_de_email", "cartao", "cartao_lancamento", "cartao_fatura_paga");
     }
 
     private UUID criarUsuario(String email) {

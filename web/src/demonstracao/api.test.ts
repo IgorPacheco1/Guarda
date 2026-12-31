@@ -8,6 +8,24 @@ import {
   trocarSenha,
 } from '../api/auth.ts'
 import {
+  arquivarCartao,
+  atualizarCartao,
+  buscarCartao,
+  buscarFatura,
+  criarCartao,
+  desfazerPagamentoDaFatura,
+  excluirCartao,
+  listarCartoes,
+  listarFaturasDoPeriodo,
+  pagarFatura,
+} from '../api/cartoes.ts'
+import {
+  atualizarCompra,
+  buscarCompra,
+  excluirCompra,
+  lancarCompra,
+} from '../api/compras.ts'
+import {
   atualizarCategoria,
   buscarCategoria,
   criarCategoria,
@@ -31,7 +49,11 @@ import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
 import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
-import { buscarResumo, buscarResumoDiario } from '../api/resumo.ts'
+import {
+  buscarResumo,
+  buscarResumoDiario,
+  buscarResumoMensal,
+} from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import {
   atualizarTransacao,
@@ -41,16 +63,17 @@ import {
   listarTransacoes,
 } from '../api/transacoes.ts'
 import { servidor } from '../testes/servidor.ts'
-import { respostasDaDemonstracao } from './api.ts'
+import { calendarioDeExemplo, respostasDaDemonstracao } from './api.ts'
 import {
   criarBancoDeExemplo,
+  idDaCategoria,
   USUARIO_DE_EXEMPLO,
   type BancoDaDemonstracao,
 } from './banco.ts'
 
 const NOVEMBRO = { de: '2026-11-01', ate: '2026-11-30' }
-const MERCADO = 'categoria-mercado'
-const SALARIO = 'categoria-salario'
+const MERCADO = idDaCategoria('Mercado')
+const SALARIO = idDaCategoria('Salário')
 
 /** O status do erro que a promessa devolveu (ou falha o teste, se ela não falhar). */
 async function statusDoErro(promessa: Promise<unknown>): Promise<number> {
@@ -260,7 +283,7 @@ describe('API da demonstração (#162)', () => {
         valor: 32.5,
         data: '2026-11-18',
         descricao: '  Almoço ',
-        categoriaId: 'categoria-alimentacao-fora',
+        categoriaId: idDaCategoria('Alimentação fora'),
       }
       const criada = await criarTransacao(nova)
       expect(criada).toMatchObject({ descricao: 'Almoço', valor: 32.5 })
@@ -468,6 +491,7 @@ describe('API da demonstração (#162)', () => {
     expect(deNovo).toEqual({
       salvos: 0,
       ignorados: 1,
+      levadosParaOCartao: 0,
       receitas: 0,
       despesas: 0,
     })
@@ -485,6 +509,7 @@ describe('API da demonstração (#162)', () => {
     expect(resultado).toEqual({
       salvos: 1,
       ignorados: 0,
+      levadosParaOCartao: 0,
       receitas: 100,
       despesas: 0,
     })
@@ -557,6 +582,21 @@ describe('API da demonstração (#162)', () => {
       expect(porDia.dias[29].data).toBe('2026-11-30')
       expect(porDia.total).toBe((await buscarSaldo(NOVEMBRO)).despesas)
     })
+
+    it('os totais por mês começam no primeiro lançamento e batem com o saldo (#399)', async () => {
+      const { de, meses, saldo } = await buscarResumoMensal({
+        ate: '2026-11-30',
+      })
+
+      expect(de).toBe('2026-09-01')
+      expect(meses.map(({ mes }) => mes)).toEqual([
+        '2026-09',
+        '2026-10',
+        '2026-11',
+      ])
+      expect(meses[2].despesas).toBe((await buscarSaldo(NOVEMBRO)).despesas)
+      expect(saldo).toBe((await buscarSaldo({ de, ate: '2026-11-30' })).saldo)
+    })
   })
 
   describe('contas (#305)', () => {
@@ -593,7 +633,7 @@ describe('API da demonstração (#162)', () => {
       const criada = await criarConta({
         descricao: ' Academia ',
         valor: 120,
-        categoriaId: 'categoria-saude',
+        categoriaId: idDaCategoria('Saúde'),
         primeiroVencimento: '2026-11-25',
         repeticao: 'PARCELADA',
         parcelas: 3,
@@ -608,7 +648,7 @@ describe('API da demonstração (#162)', () => {
       const editada = await atualizarConta(criada.id, {
         descricao: 'Academia',
         valor: 130,
-        categoriaId: 'categoria-saude',
+        categoriaId: idDaCategoria('Saúde'),
         primeiroVencimento: '2026-11-25',
         repeticao: 'MENSAL',
       })
@@ -623,6 +663,42 @@ describe('API da demonstração (#162)', () => {
 
       await excluirContaAPagar(criada.id)
       expect(await statusDoErro(buscarConta(criada.id))).toBe(404)
+    })
+
+    it('a de todo mês com fim numera os meses e não acaba antes de um já pago (#400)', async () => {
+      const academia = {
+        descricao: 'Academia',
+        valor: 99.9,
+        categoriaId: idDaCategoria('Saúde'),
+        primeiroVencimento: '2026-10-05',
+        repeticao: 'MENSAL' as const,
+      }
+      const criada = await criarConta({ ...academia, meses: 12 })
+      expect(criada).toMatchObject({
+        meses: 12,
+        parcelas: null,
+        ultimoVencimento: '2027-09-05',
+      })
+      const daAcademia = (await listarVencimentos(PERIODO)).filter(
+        (v) => v.contaId === criada.id,
+      )
+      expect(daAcademia).toHaveLength(12)
+      expect(textoDaRepeticao(daAcademia[2])).toBe('Todo mês, 3 de 12')
+
+      await pagarConta(criada.id, {
+        vencimento: '2026-12-05',
+        valor: 99.9,
+        data: '2026-11-18',
+      })
+      expect(
+        await statusDoErro(
+          atualizarConta(criada.id, { ...academia, meses: 2 }),
+        ),
+      ).toBe(400)
+      expect(
+        (await atualizarConta(criada.id, { ...academia, meses: 3 }))
+          .ultimoVencimento,
+      ).toBe('2026-12-05')
     })
 
     it('recusa categoria que não existe e parcelas fora de 2 a 120', async () => {
@@ -733,5 +809,224 @@ describe('API da demonstração (#162)', () => {
 
       expect(await statusDoErro(excluirCategoria(nova.id))).toBe(409)
     })
+  })
+})
+
+describe('cartões na demonstração (#406)', () => {
+  let banco: BancoDaDemonstracao
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 0))
+    banco = criarBancoDeExemplo()
+    servidor.use(...respostasDaDemonstracao(banco))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('o principal tem uma fatura fechada para pagar, e o da loja, só a aberta', async () => {
+    const [loja, principal] = await listarCartoes()
+
+    expect(principal.apelido).toBe('Cartão principal')
+    expect(principal.faturaAPagar).toMatchObject({
+      fechamento: '2026-11-15',
+      vencimento: '2026-11-23',
+      situacao: 'FECHADA',
+    })
+    expect(principal.faturaAPagar!.total).toBeGreaterThan(0)
+    expect(principal.limiteUsado).toBeGreaterThanOrEqual(
+      principal.faturaAPagar!.total,
+    )
+    expect(loja.faturaAPagar).toBeNull()
+    expect(loja.faturaAberta.situacao).toBe('ABERTA')
+    expect(loja.limite).toBeNull()
+  })
+
+  it('em qualquer dia do ano, os exemplos fazem sentido', async () => {
+    for (let dia = 0; dia < 366; dia++) {
+      vi.setSystemTime(new Date(2027, 0, 1 + dia, 10, 0))
+      Object.assign(banco, criarBancoDeExemplo())
+      const cartoes = await listarCartoes()
+      for (const cartao of cartoes) {
+        expect(cartao.faturaAPagar?.situacao).not.toBe('ATRASADA')
+        expect(cartao.faturaAberta.situacao).toBe('ABERTA')
+      }
+    }
+  })
+
+  it('cria, edita, arquiva e exclui; com compras, não exclui', async () => {
+    const enviado = {
+      apelido: ' Novo ',
+      cor: 'verde',
+      diaFechamento: 28,
+      diaVencimento: 5,
+      nasProximasContas: true,
+    }
+    const criado = await criarCartao(enviado)
+    expect(criado).toMatchObject({
+      apelido: 'Novo',
+      limite: null,
+      temCompras: false,
+      limiteUsado: 0,
+    })
+    await atualizarCartao(criado.id, { ...enviado, limite: 100 })
+    expect((await buscarCartao(criado.id)).limite).toBe(100)
+    expect((await arquivarCartao(criado.id, true)).arquivado).toBe(true)
+    expect((await listarCartoes()).at(-1)!.id).toBe(criado.id)
+    await excluirCartao(criado.id)
+    expect(await statusDoErro(buscarCartao(criado.id))).toBe(404)
+
+    expect(
+      await statusDoErro(excluirCartao('demonstracao-cartao-principal')),
+    ).toBe(409)
+    expect(
+      await statusDoErro(
+        criarCartao({ ...enviado, apelido: '4111 1111 1111 1111' }),
+      ),
+    ).toBe(400)
+  })
+
+  it('lança, edita e exclui uma compra parcelada (#407)', async () => {
+    const PRINCIPAL = 'demonstracao-cartao-principal'
+    const antes = await buscarCartao(PRINCIPAL)
+    const nova = {
+      id: 'tenis',
+      valor: 100,
+      data: '2026-11-18',
+      descricao: 'Tênis',
+      categoriaId: MERCADO,
+      parcelas: 3,
+    }
+
+    const compra = await lancarCompra(PRINCIPAL, nova)
+    await lancarCompra(PRINCIPAL, nova) // reenvio: não duplica
+    expect(compra.parcelas.map((p) => p.valor)).toEqual([33.34, 33.33, 33.33])
+    expect(compra.parcelas.map((p) => p.data)).toEqual([
+      '2026-11-18',
+      '2026-12-18',
+      '2027-01-18',
+    ])
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBeCloseTo(
+      antes.limiteUsado + 100,
+    )
+    const doCartao = await listarTransacoes({
+      cartaoId: PRINCIPAL,
+      descricao: 'tênis',
+    })
+    expect(doCartao.itens.map((t) => t.cartao?.parcela)).toEqual([3, 2, 1])
+
+    await atualizarCompra('tenis', {
+      ...nova,
+      cartaoId: 'demonstracao-cartao-loja',
+      valor: 50,
+      parcelas: 2,
+    })
+    const editada = await buscarCompra('tenis')
+    expect(editada).toMatchObject({ valor: 50, totalDeParcelas: 2 })
+    expect(editada.parcelas).toHaveLength(2)
+
+    await excluirCompra('tenis')
+    expect(await statusDoErro(buscarCompra('tenis'))).toBe(404)
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBe(antes.limiteUsado)
+  })
+
+  it('marca a fatura como paga sem mexer no saldo, e avisa se ela mudar (#408)', async () => {
+    const PRINCIPAL = 'demonstracao-cartao-principal'
+    const antes = await buscarCartao(PRINCIPAL)
+    const { mes, total } = antes.faturaAPagar!
+    const saldo = await buscarSaldo(NOVEMBRO)
+    const aberta = await buscarFatura(PRINCIPAL, mes)
+    expect(aberta.total).toBe(total)
+    expect(aberta.compras.length).toBeGreaterThan(0)
+
+    const paga = await pagarFatura(PRINCIPAL, mes, '2026-11-18')
+    expect(paga).toMatchObject({ situacao: 'PAGA', totalPago: total })
+    expect(await buscarSaldo(NOVEMBRO)).toEqual(saldo)
+    const depois = await buscarCartao(PRINCIPAL)
+    expect(depois.faturaAPagar).toBeNull()
+    expect(depois.limiteUsado).toBeCloseTo(antes.limiteUsado - total)
+
+    await lancarCompra(PRINCIPAL, {
+      id: 'depois',
+      valor: 10,
+      data: '2026-11-18',
+      categoriaId: MERCADO,
+      parcelas: 1,
+      fatura: mes,
+    })
+    expect((await buscarFatura(PRINCIPAL, mes)).mudouDepoisDePaga).toBe(true)
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBeCloseTo(
+      depois.limiteUsado + 10,
+    )
+
+    await desfazerPagamentoDaFatura(PRINCIPAL, mes)
+    expect((await buscarFatura(PRINCIPAL, mes)).situacao).toBe('FECHADA')
+    expect(await statusDoErro(desfazerPagamentoDaFatura(PRINCIPAL, mes))).toBe(
+      404,
+    )
+  })
+
+  it('as faturas do período entram nas contas e no calendário (#409)', async () => {
+    const periodo = { de: '2026-11-01', ate: '2027-10-31' }
+    const cartoes = await listarCartoes()
+    const faturas = await listarFaturasDoPeriodo(periodo)
+    const aPagar = cartoes.find((c) => c.faturaAPagar)!
+    expect(faturas).toContainEqual(
+      expect.objectContaining({
+        cartaoId: aPagar.id,
+        mes: aPagar.faturaAPagar!.mes,
+        total: aPagar.faturaAPagar!.total,
+      }),
+    )
+    const dias = faturas.map((f) => f.vencimento)
+    expect(dias).toEqual([...dias].sort())
+
+    const ics = calendarioDeExemplo(banco, new URLSearchParams(), '2026-11-18')
+    expect(ics).toContain(`SUMMARY:Pagar fatura ${aPagar.apelido}\r\n`)
+  })
+
+  it('importar a fatura põe as compras no cartão, e o pagamento chega à parte (#410)', async () => {
+    const [cartao] = (await listarCartoes()).filter((c) => c.faturaAPagar)
+    const naFatura = { cartaoId: cartao.id, fatura: cartao.faturaAPagar!.mes }
+    const { total } = await buscarFatura(naFatura.cartaoId, naFatura.fatura)
+    const previa = await fazerPrevia(
+      new File(['x'], 'fatura.csv'),
+      undefined,
+      naFatura,
+    )
+    expect(previa.deCartao).toBe(true)
+    expect(previa.lancamentos.map((l) => l.situacao)).toEqual([
+      'NOVO',
+      'NOVO',
+      'TALVEZ_JA_LANCADO',
+      'PAGAMENTO_DA_FATURA',
+    ])
+
+    const solto = banco.transacoes.find(
+      (t) => !t.cartao && t.categoria.tipo === 'DESPESA',
+    )!
+    const novas = previa.lancamentos.slice(0, 2).map((l) => ({
+      valor: l.valor,
+      data: l.data,
+      descricao: l.descricao,
+      categoriaId: l.categoriaSugerida.id,
+      parcela: l.parcela,
+      totalDeParcelas: l.totalDeParcelas,
+    }))
+    const resultado = await confirmarImportacao(
+      [
+        ...novas,
+        {
+          valor: solto.valor,
+          data: solto.data,
+          categoriaId: solto.categoria.id,
+          lancamentoId: solto.id,
+        },
+      ],
+      naFatura,
+    )
+    expect(resultado).toMatchObject({ salvos: 2, levadosParaOCartao: 1 })
+    expect(
+      (await buscarFatura(naFatura.cartaoId, naFatura.fatura)).total,
+    ).toBeCloseTo(total + novas[0].valor + novas[1].valor + solto.valor)
   })
 })

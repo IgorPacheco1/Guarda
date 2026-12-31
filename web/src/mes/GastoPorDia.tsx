@@ -1,18 +1,24 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
 import type { GastoDoDia } from '../api/tipos.ts'
 import {
   formatarData,
+  formatarDiaDaLista,
   hoje as calcularHoje,
   type Mes,
 } from '../formatacao/datas.ts'
-import { diaDeMaiorGasto, mediaDiaria } from './gastoPorDia.ts'
+import { formatarMoeda } from '../formatacao/moeda.ts'
+import { diaDeMaiorGasto, diaNoEixo, mediaDiaria } from './gastoPorDia.ts'
 import styles from './Mes.module.css'
+import { useEscolhaNoGrafico } from './useEscolhaNoGrafico.ts'
 import type { GastoPorDiaDoMes } from './useGastoPorDia.ts'
 import { Valor } from './Valor.tsx'
+import { useValoresVisiveis } from './valoresVisiveis.ts'
 
 /** Cada dia ocupa 10 unidades de largura no desenho; a barra, 7 delas (sobra o espaço entre elas). */
 const LARGURA_DO_DIA = 10
 const LARGURA_DA_BARRA = 7
-/** Altura do desenho. A barra mais alta usa 90; o resto fica para a bolinha do dia de hoje. */
+/** Altura do desenho. A barra mais alta usa 90, para não encostar no topo. */
 const ALTURA = 100
 const ALTURA_MAXIMA_DA_BARRA = 90
 
@@ -23,16 +29,14 @@ type Props = {
 }
 
 /**
- * Gasto por dia do mês (#189): uma barra por dia, o dia de hoje destacado e uma linha tracejada
- * na média diária.
+ * Gasto por dia do mês (#189): uma barra por dia, uma linha tracejada na média diária e, em cima,
+ * o dia escolhido com o valor e o link para os lançamentos dele (#397).
  *
  * O desenho é um SVG feito à mão, sem biblioteca de gráficos: são só retângulos com x, y, largura
  * e altura calculados aqui. Medidas vão como atributos do SVG, e não como `style`, para o app
  * continuar aceitando uma CSP estrita.
  *
- * Quem não enxerga o gráfico não perde nada: a frase de cima diz a média e o dia de maior gasto,
- * e "Ver dia a dia" abre uma tabela com todos os valores. Por isso o desenho fica com
- * `aria-hidden`: ele repete o que já está escrito.
+ * "Ver dia a dia" abre uma tabela com todos os valores, para quem prefere ler a percorrer.
  */
 export function GastoPorDia({ mes, dados, aoTentarDeNovo }: Props) {
   return (
@@ -65,6 +69,7 @@ export function GastoPorDia({ mes, dados, aoTentarDeNovo }: Props) {
 
       {dados.situacao === 'pronto' && (
         <Grafico
+          key={mes}
           mes={mes}
           dias={dados.resumo.dias}
           total={dados.resumo.total}
@@ -85,87 +90,60 @@ function Grafico({
 }) {
   const hoje = calcularHoje()
   const maior = diaDeMaiorGasto(dias)
+  // Só o que a pessoa escolheu. Sem escolha, vale hoje ou, nos outros meses, o dia de maior gasto.
+  const [escolhido, setEscolhido] = useState<string | null>(null)
   if (!maior) {
     return <p className={styles.mensagem}>Nenhuma despesa neste mês.</p>
   }
   const media = mediaDiaria(total, dias.length, mes, hoje)
-  const temHoje = dias.some((dia) => dia.data === hoje)
-  const escala = ALTURA_MAXIMA_DA_BARRA / maior.total
-  const largura = dias.length * LARGURA_DO_DIA
-  const alturaDaMedia = media === null ? null : ALTURA - media * escala
+  const posicaoDe = (data: string | null) =>
+    dias.findIndex((dia) => dia.data === data)
+  const posicao = [escolhido, hoje, maior.data]
+    .map(posicaoDe)
+    .find((encontrada) => encontrada >= 0)!
+  const dia = dias[posicao]
 
   return (
     <>
+      {media !== null && (
+        <p className={styles.mediaDoGrafico}>
+          <span className={styles.amostraDaMedia} aria-hidden="true" />
+          <span>
+            Média de <Valor valor={media} /> por dia
+          </span>
+        </p>
+      )}
+
+      <div className={styles.diaEscolhido}>
+        <span className={styles.nomeDoDia}>{nomeDoDia(dia.data)}</span>
+        <div className={styles.linhaDoDia}>
+          <span className={styles.valorDoDia}>
+            {dia.total > 0 ? <Valor valor={dia.total} /> : 'Sem gastos'}
+          </span>
+          {dia.total > 0 && (
+            <Link
+              className={styles.linkDoDia}
+              to={`/buscar?tipo=DESPESA&de=${dia.data}&ate=${dia.data}`}
+              aria-label={`Ver lançamentos de ${formatarData(dia.data)}`}
+            >
+              Ver lançamentos
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <Barras
+        dias={dias}
+        posicao={posicao}
+        maior={maior.total}
+        media={media}
+        aoEscolher={(nova) => setEscolhido(dias[nova].data)}
+      />
+
       <p className={styles.resumoDoGrafico}>
-        {media !== null && (
-          <>
-            Média de <Valor valor={media} /> por dia.{' '}
-          </>
-        )}
         O dia com mais gasto foi {formatarData(maior.data).slice(0, 5)}, com{' '}
         <Valor valor={maior.total} />.
       </p>
-
-      <svg
-        className={styles.grafico}
-        viewBox={`0 0 ${largura} ${ALTURA}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <line
-          className={styles.linhaDeBase}
-          x1="0"
-          x2={largura}
-          y1={ALTURA}
-          y2={ALTURA}
-          vectorEffect="non-scaling-stroke"
-        />
-        {dias.map((dia, indice) => {
-          const altura = dia.total * escala
-          const ehHoje = dia.data === hoje
-          return (
-            <rect
-              key={dia.data}
-              className={ehHoje ? styles.barraDeHoje : styles.barraDoDia}
-              x={
-                indice * LARGURA_DO_DIA +
-                (LARGURA_DO_DIA - LARGURA_DA_BARRA) / 2
-              }
-              y={ALTURA - altura}
-              width={LARGURA_DA_BARRA}
-              height={altura}
-              rx="1.5"
-            />
-          )
-        })}
-        {alturaDaMedia !== null && (
-          <line
-            className={styles.linhaDaMedia}
-            x1="0"
-            x2={largura}
-            y1={alturaDaMedia}
-            y2={alturaDaMedia}
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-      </svg>
-      <div className={styles.eixoDosDias} aria-hidden="true">
-        <span>1</span>
-        <span>{Math.ceil(dias.length / 2)}</span>
-        <span>{dias.length}</span>
-      </div>
-      <ul className={styles.legendaDoGrafico} aria-hidden="true">
-        {temHoje && (
-          <li>
-            <span className={styles.amostraDeHoje} /> Hoje
-          </li>
-        )}
-        {media !== null && (
-          <li>
-            <span className={styles.amostraDaMedia} /> Média
-          </li>
-        )}
-      </ul>
 
       <details className={styles.diaADia}>
         <summary>Ver dia a dia</summary>
@@ -195,5 +173,117 @@ function Grafico({
         </table>
       </details>
     </>
+  )
+}
+
+/** "Quarta, 23 de dezembro"; hoje e ontem levam a data junto: "Hoje, 05/11". */
+function nomeDoDia(data: string): string {
+  const nome = formatarDiaDaLista(data)
+  return nome.includes(',')
+    ? nome
+    : `${nome}, ${formatarData(data).slice(0, 5)}`
+}
+
+/**
+ * As barras e a escolha do dia (#397), com o dedo, o mouse ou o teclado (useEscolhaNoGrafico). O
+ * leitor de tela lê o dia e o valor.
+ */
+function Barras({
+  dias,
+  posicao,
+  maior,
+  media,
+  aoEscolher,
+}: {
+  dias: GastoDoDia[]
+  posicao: number
+  maior: number
+  media: number | null
+  aoEscolher: (posicao: number) => void
+}) {
+  const { visiveis } = useValoresVisiveis()
+  const escolha = useEscolhaNoGrafico({
+    posicao,
+    quantidade: dias.length,
+    salto: 7,
+    aoEscolher,
+  })
+  const escala = ALTURA_MAXIMA_DA_BARRA / maior
+  const largura = dias.length * LARGURA_DO_DIA
+  const alturaDaMedia = media === null ? null : ALTURA - media * escala
+  const dia = dias[posicao]
+  const valorLido =
+    dia.total === 0
+      ? 'sem gastos'
+      : visiveis
+        ? formatarMoeda(dia.total)
+        : 'valor escondido'
+
+  return (
+    <div
+      {...escolha}
+      className={styles.areaDoGrafico}
+      aria-label="Dia do gráfico"
+      aria-valuetext={`${nomeDoDia(dia.data)}: ${valorLido}`}
+    >
+      <svg
+        className={styles.grafico}
+        viewBox={`0 0 ${largura} ${ALTURA}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <rect
+          className={styles.colunaEscolhida}
+          x={posicao * LARGURA_DO_DIA}
+          y="0"
+          width={LARGURA_DO_DIA}
+          height={ALTURA}
+        />
+        <line
+          className={styles.linhaDeBase}
+          x1="0"
+          x2={largura}
+          y1={ALTURA}
+          y2={ALTURA}
+          vectorEffect="non-scaling-stroke"
+        />
+        {dias.map((cada, indice) => {
+          const altura = cada.total * escala
+          return (
+            <rect
+              key={cada.data}
+              className={
+                indice === posicao ? styles.barraEscolhida : styles.barraDoDia
+              }
+              x={
+                indice * LARGURA_DO_DIA +
+                (LARGURA_DO_DIA - LARGURA_DA_BARRA) / 2
+              }
+              y={ALTURA - altura}
+              width={LARGURA_DA_BARRA}
+              height={altura}
+              rx="1.5"
+            />
+          )
+        })}
+        {alturaDaMedia !== null && (
+          <line
+            className={styles.linhaDaMedia}
+            x1="0"
+            x2={largura}
+            y1={alturaDaMedia}
+            y2={alturaDaMedia}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+      <div className={styles.eixoDosDias} aria-hidden="true">
+        {dias.map((cada, indice) => (
+          <span key={cada.data}>
+            {diaNoEixo(indice + 1, dias.length) && indice + 1}
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }

@@ -12,7 +12,11 @@ type Props = {
 /** "R$ 52,90 de 05/11/2026 (feira)": o suficiente para a pessoa reconhecer o lançamento. */
 function descrever(lancamento: LancamentoNaFila): string {
   const { valor, data, descricao } = lancamento.corpo
-  const texto = `${formatarMoeda(valor)} de ${formatarData(data)}`
+  const { compra } = lancamento
+  const noCartao = compra
+    ? `${compra.parcelas > 1 ? ` em ${compra.parcelas}x` : ''} no ${compra.apelido},`
+    : ''
+  const texto = `${formatarMoeda(valor)}${noCartao} de ${formatarData(data)}`
   return descricao ? `${texto} (${descricao})` : texto
 }
 

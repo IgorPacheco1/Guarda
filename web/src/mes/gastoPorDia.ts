@@ -31,3 +31,9 @@ export function diaDeMaiorGasto(dias: GastoDoDia[]): GastoDoDia | null {
   }
   return maior
 }
+
+/** Se o dia aparece escrito embaixo do gráfico: 1, 5, 10, 15, 20, 25 e o último do mês. */
+export function diaNoEixo(dia: number, quantidade: number): boolean {
+  if (dia === 1 || dia === quantidade) return true
+  return dia % 5 === 0 && dia < quantidade - 1
+}

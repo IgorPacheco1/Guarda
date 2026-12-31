@@ -21,6 +21,12 @@ Categoria   Nome da categoria do lançamento.
 Valor       Sempre positivo. Se é entrada ou saída, quem diz é o Tipo.
 Descrição   O texto que você escreveu (pode estar vazio).
 Lançado em  Quando o lançamento foi registrado no app, no horário de Brasília.
+Cartão      O apelido do cartão, nas compras no cartão de crédito. Vazio nos outros.
+Parcela     Qual parcela é ("2 de 10"). À vista é "1 de 1".
+Fatura      O mês em que vence a fatura da compra (mês/ano).
+
+Cada parcela é uma linha, no mês dela, com o valor só da parcela. Uma Receita com cartão é
+um estorno, que diminui o total da fatura.
 
 
 categorias.csv: as categorias que você pode usar
@@ -31,6 +37,31 @@ Tipo           Receita ou Despesa.
 Ícone          Nome do ícone mostrado no app.
 Cor            Nome da cor mostrada no app.
 Padrão do app  "Sim" para as categorias que já vêm no app; "Não" para as que você criou.
+
+
+cartoes.csv: os seus cartões de crédito
+---------------------------------------
+
+Apelido              Como você chama o cartão.
+Cor                  Nome da cor mostrada no app.
+Dia do fechamento    De 1 a 31. Num mês mais curto, vale o último dia.
+Dia do vencimento    De 1 a 31. Num mês mais curto, vale o último dia.
+Limite               O limite que você informou (pode estar vazio).
+Nas próximas contas  "Sim" se a fatura aparece junto das suas contas.
+Arquivado            "Sim" para os cartões fora de uso.
+
+O Guardá não pede nem guarda o número, a validade ou o código do cartão.
+
+
+faturas_pagas.csv: as faturas que você marcou como pagas
+--------------------------------------------------------
+
+Cartão   O apelido do cartão.
+Fatura   O mês em que a fatura vence (mês/ano).
+Paga em  O dia do pagamento que você informou.
+Total    O total da fatura quando você marcou.
+
+Pagar a fatura não é um lançamento: as compras já estão em transacoes.csv.
 
 
 Uma observação: se um texto começa com =, +, - ou @, ele aparece com um apóstrofo (')

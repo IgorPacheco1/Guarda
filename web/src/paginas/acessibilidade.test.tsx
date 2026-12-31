@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarNaFila } from '../fila/banco.ts'
 import { guardarCopia } from '../offline/copia.ts'
 import {
+  cartao,
   CATEGORIA_DO_SALARIO,
   conta,
   COPIA_VAZIA,
+  fatura,
   MERCADO,
   pagina,
   respostasPadrao,
   resumo,
   resumoDiario,
+  resumoMensal,
   SALARIO,
   transacao,
   USUARIO,
@@ -123,6 +126,151 @@ describe('acessibilidade das telas (#154)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('Cartões, com um atrasado e um arquivado (#406)', async () => {
+    const atrasado = cartao()
+    servidor.use(
+      http.get(`${API}/cartoes`, () =>
+        HttpResponse.json([
+          {
+            ...atrasado,
+            faturaAPagar: { ...atrasado.faturaAPagar, situacao: 'ATRASADA' },
+          },
+          cartao({ id: 'antigo', apelido: 'Antigo', arquivado: true }),
+        ]),
+      ),
+    )
+    renderizarApp('/cartoes')
+    await screen.findByRole('article', { name: 'Antigo' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Fatura paga que mudou depois (#408)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes/:id`, () => HttpResponse.json(cartao())),
+      http.get(`${API}/cartoes/:id/faturas/:mes`, () =>
+        HttpResponse.json(
+          fatura({
+            situacao: 'PAGA',
+            pagaEm: '2027-01-04',
+            totalPago: 500,
+            mudouDepoisDePaga: true,
+          }),
+        ),
+      ),
+    )
+    renderizarApp('/cartoes/x')
+    await screen.findByText('Supermercado')
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Lançar no cartão, com as parcelas (#407)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes`, () => HttpResponse.json([cartao()])),
+    )
+    const { usuario } = renderizarApp('/')
+    await usuario.click(await screen.findByRole('button', { name: 'Roxinho' }))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Editar a compra inteira, com a confirmação aberta (#407)', async () => {
+    const compra = {
+      id: 'c',
+      cartaoId: cartao().id,
+      valor: 100,
+      data: '2026-11-05',
+      descricao: null,
+      categoria: transacao().categoria,
+      totalDeParcelas: 2,
+      fatura: '2026-12',
+      parcelas: [],
+    }
+    servidor.use(
+      http.get(`${API}/cartoes`, () => HttpResponse.json([cartao()])),
+      http.get(`${API}/cartoes/compras/c`, () => HttpResponse.json(compra)),
+      http.get(`${API}/transacoes/x`, () =>
+        HttpResponse.json(
+          transacao({
+            cartao: {
+              id: cartao().id,
+              apelido: 'Roxinho',
+              cor: 'roxo',
+              compraId: 'c',
+              parcela: 1,
+              totalDeParcelas: 2,
+              fatura: '2026-12',
+            },
+          }),
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/lancamentos/x')
+    await usuario.click(
+      await screen.findByRole('button', { name: 'A compra inteira' }),
+    )
+    await screen.findByLabelText('Fatura da primeira parcela')
+    await usuario.click(
+      screen.getByRole('button', { name: 'Excluir a compra inteira' }),
+    )
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Editar cartão, com erros e a confirmação aberta (#406)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes/:id`, () => HttpResponse.json(cartao())),
+    )
+    const { usuario } = renderizarApp('/cartoes/x/editar')
+    await usuario.clear(await screen.findByLabelText('Apelido do cartão'))
+    await usuario.clear(screen.getByLabelText('Fecha no dia'))
+    await usuario.click(
+      screen.getByRole('button', { name: 'Salvar alterações' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Arquivar cartão' }))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Visão geral, com mais de um ano e a tabela aberta (#399)', async () => {
+    const meses = Array.from(
+      { length: 14 },
+      (_, i): [string, number, number] => [
+        `${i < 12 ? 2025 : 2026}-${String((i % 12) + 1).padStart(2, '0')}`,
+        3000,
+        1000 + i,
+      ],
+    )
+    servidor.use(
+      http.get(`${API}/resumo/mensal`, () =>
+        HttpResponse.json(resumoMensal(meses)),
+      ),
+      http.get(`${API}/resumo`, () =>
+        HttpResponse.json(
+          resumo({
+            despesas: [
+              {
+                id: MERCADO.id,
+                nome: MERCADO.nome,
+                icone: MERCADO.icone,
+                cor: MERCADO.cor,
+                total: 52.9,
+                quantidade: 1,
+                percentual: 100,
+              },
+            ],
+          }),
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/visao-geral?p=tudo')
+    await screen.findByRole('link', { name: /Mercado/ })
+    await usuario.click(screen.getByText('Ver os valores de cada mês'))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
   it('Mês vazio (#196)', async () => {
@@ -308,6 +456,14 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Como baixar o extrato do banco, com todos os blocos abertos (#401)', async () => {
+    renderizarApp('/conta/importar/como-baixar')
+    // O jsdom não fecha os outros `details` do mesmo nome: dá para conferir todos juntos.
+    for (const bloco of document.querySelectorAll('details')) bloco.open = true
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Importar extrato: indicar as colunas de um CSV desconhecido (#277)', async () => {
     servidor.use(
       http.post(`${API}/importacoes/previa`, () =>
@@ -486,6 +642,19 @@ describe('acessibilidade das telas (#154)', () => {
     await usuario.click(screen.getByRole('radio', { name: 'Parcelada' }))
     await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
 
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Nova conta de todo mês com fim, com e sem erro (#400)', async () => {
+    const { usuario } = renderizarApp('/contas/nova')
+    await screen.findByRole('button', { name: 'Mercado' })
+    await usuario.click(screen.getByRole('radio', { name: 'Alguns meses' }))
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.clear(
+      screen.getByRole('textbox', { name: 'Por quantos meses?' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Salvar conta' }))
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 

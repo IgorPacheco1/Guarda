@@ -36,6 +36,16 @@ describe('política de privacidade e termos de uso (#367)', () => {
     ).toHaveAttribute('href', `mailto:${EMAIL_DE_CONTATO}`)
   })
 
+  it('a política diz o que guarda do cartão e o que nunca pede (#412)', async () => {
+    renderizarApp('/privacidade')
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(document.body).toHaveTextContent(
+      'Nunca pedimos nem guardamos o número, a validade ou o código do cartão, e o apelido',
+    )
+    expect(document.body).toHaveTextContent('quais faturas você marcou')
+  })
+
   it('da tela de entrar, abre e volta', async () => {
     semSessao()
     const { usuario, roteador } = renderizarApp('/entrar', ANONIMO)

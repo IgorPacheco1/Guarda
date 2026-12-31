@@ -12,7 +12,9 @@ import {
   type Mes,
 } from '../formatacao/datas.ts'
 import { CartaoDoSaldo } from '../mes/CartaoDoSaldo.tsx'
+import { CartoesNoMes } from '../mes/CartoesNoMes.tsx'
 import { GastoPorDia } from '../mes/GastoPorDia.tsx'
+import { LinkDaVisaoGeral } from '../mes/LinkDaVisaoGeral.tsx'
 import { ListaDoMes } from '../mes/ListaDoMes.tsx'
 import { ProximasContas } from '../mes/ProximasContas.tsx'
 import { ResumoPorCategoria } from '../mes/ResumoPorCategoria.tsx'
@@ -137,6 +139,7 @@ export function MesPagina() {
         {/* No computador, saldo e resumo ficam numa coluna à esquerda, parados, e a lista ao
             lado (#161). No celular as duas "colunas" somem e tudo fica um embaixo do outro. */}
         <div className={styles.colunaDoSaldo}>
+          <LinkDaVisaoGeral />
           <CartaoDoSaldo
             dados={saldo.dados}
             aoTentarDeNovo={saldo.tentarDeNovo}
@@ -157,6 +160,7 @@ export function MesPagina() {
               aoTentarDeNovo={gastoPorDia.tentarDeNovo}
             />
           )}
+          {mes === mesAtual() && <CartoesNoMes />}
           {temLancamentos && (
             <ResumoPorCategoria
               dados={resumo.dados}

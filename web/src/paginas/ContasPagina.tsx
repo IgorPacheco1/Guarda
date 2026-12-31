@@ -9,13 +9,14 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Vencimento } from '../api/tipos.ts'
+import { LinkDaFatura } from '../cartoes/LinkDaFatura.tsx'
 import { Aviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
-import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { TelaVazia } from '../componentes/TelaVazia.tsx'
 import { CalendarioDasContas } from '../contas/CalendarioDasContas.tsx'
 import styles from '../contas/Contas.module.css'
 import { FolhaDoVencimento } from '../contas/FolhaDoVencimento.tsx'
+import { IconeDoVencimento } from '../contas/IconeDoVencimento.tsx'
 import { useAvisoDoPagamento } from '../contas/useAvisoDoPagamento.ts'
 import { useVencimentos } from '../contas/useVencimentos.ts'
 import {
@@ -70,6 +71,7 @@ export function ContasPagina() {
   const periodo = useMemo(() => periodoDaTela(hoje), [hoje])
   const { estado, tentarDeNovo, recarregar } = useVencimentos(periodo, {
     usarCopia: true,
+    comFaturas: true,
   })
   const semInternet = useSemInternet().semInternet
   const [filtro, setFiltro] = useState<Filtro>('emAberto')
@@ -405,7 +407,7 @@ function Grupo({
 /**
  * Uma conta na lista: ícone da categoria, descrição, quando vence e a repetição, e o valor. Tocar
  * abre a folha de pagar ou receber (ou, se já foi pago, a do pagamento) (#307). Sem `aoAbrir`
- * (sem internet, #339), é só para ver: não é um botão.
+ * (sem internet, #339), é só para ver: não é um botão. A fatura do cartão (#409) leva à tela dela.
  */
 function LinhaDoVencimento({
   vencimento,
@@ -418,7 +420,7 @@ function LinhaDoVencimento({
   concluida: boolean
   aoAbrir?: () => void
 }) {
-  const { categoria, pagamento } = vencimento
+  const { categoria, pagamento, fatura } = vencimento
   const repeticao = textoDaRepeticao(vencimento)
   const receita = categoria.tipo === 'RECEITA'
   const quando =
@@ -430,7 +432,7 @@ function LinhaDoVencimento({
   const conteudo = (
     <>
       <div className={mes.inicioDoItem}>
-        <IconeDaCategoria icone={categoria.icone} cor={categoria.cor} />
+        <IconeDoVencimento vencimento={vencimento} />
         <div className={mes.textos}>
           <span className={mes.categoria}>{vencimento.descricao}</span>
           <span className={styles.subtitulo}>
@@ -450,6 +452,13 @@ function LinhaDoVencimento({
     </>
   )
 
+  if (fatura) {
+    return (
+      <LinkDaFatura fatura={fatura} className={mes.item}>
+        {conteudo}
+      </LinkDaFatura>
+    )
+  }
   if (!aoAbrir) {
     return <div className={styles.itemSoParaVer}>{conteudo}</div>
   }

@@ -22,7 +22,11 @@ public record LinhaDaPreviaResponse(
         @Schema(requiredMode = REQUIRED, example = "NOVO") SituacaoNaPrevia situacao,
         @Schema(description = "Hash que reconhece o lançamento numa reimportação; volta igual na confirmação. "
                 + "Falta quando o extrato não identifica o lançamento.") String idExterno,
-        @Schema(description = "Só em TALVEZ_JA_LANCADO: o lançamento parecido que já existe.")
-        LancamentoParecidoResponse parecido
+        @Schema(description = "Em TALVEZ_JA_LANCADO, o lançamento parecido que já existe. Em FORA_DO_CARTAO, o que vai para "
+                + "o cartão: o id dele volta na confirmação, em `lancamentoId`.")
+        LancamentoParecidoResponse parecido,
+        @Schema(description = "Só numa fatura: qual parcela é (1 à vista).", example = "2") Integer parcela,
+        @Schema(description = "Só numa fatura: em quantas vezes (1 à vista). As outras parcelas não são criadas.",
+                example = "10") Integer totalDeParcelas
 ) {
 }

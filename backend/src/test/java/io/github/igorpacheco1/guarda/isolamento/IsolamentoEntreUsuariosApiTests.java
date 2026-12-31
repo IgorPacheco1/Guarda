@@ -69,6 +69,7 @@ class IsolamentoEntreUsuariosApiTests {
     private static final String CABECALHO_CSRF = "X-XSRF-TOKEN";
     private static final String CATEGORIAS = "/api/v1/categorias";
     private static final String TRANSACOES = "/api/v1/transacoes";
+    private static final String CARTOES = "/api/v1/cartoes";
     private static final String PERIODO_DE = "2026-11-01";
     private static final String PERIODO_ATE = "2026-11-30";
 
@@ -197,6 +198,16 @@ class IsolamentoEntreUsuariosApiTests {
             String porDia = como(eu, get("/api/v1/resumo/diario").param("de", PERIODO_DE).param("ate", PERIODO_ATE))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             assertThat(numero(porDia, "$.total")).isEqualByComparingTo(eu.totalDespesas());
+
+            // #398: os totais por mês também, com e sem a data inicial.
+            String porMes = como(eu, get("/api/v1/resumo/mensal").param("de", PERIODO_DE).param("ate", PERIODO_ATE))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(numero(porMes, "$.despesas")).isEqualByComparingTo(eu.totalDespesas());
+            assertThat(numero(porMes, "$.receitas")).isEqualByComparingTo("0");
+
+            String desdeOInicio = como(eu, get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(numero(desdeOInicio, "$.despesas")).isEqualByComparingTo(eu.totalDespesas());
         }
     }
 
@@ -314,6 +325,74 @@ class IsolamentoEntreUsuariosApiTests {
         }
     }
 
+    @Test
+    void cartaoDeOutraPessoaNaoApareceNemMuda() throws Exception {
+        // #403: cada uma com um cartão, com o próprio nome no apelido.
+        UUID daAna = idDe(como(ana, post(CARTOES), cartao("cartao-ana")).andExpect(status().isCreated()));
+        // Listar envia o cartão ao banco ainda como a Ana. No teste tudo é uma transação só, e sem isso ele
+        // só iria no pedido da Bia, em nome da Ana: o RLS recusaria.
+        como(ana, get(CARTOES)).andExpect(jsonPath("$", hasSize(1)));
+        UUID daBia = idDe(como(bia, post(CARTOES), cartao("cartao-bia")).andExpect(status().isCreated()));
+        como(bia, get(CARTOES)).andExpect(jsonPath("$", hasSize(1)));
+
+        for (var par : pares()) {
+            Pessoa eu = par.atacante();
+            Pessoa vitima = par.vitima();
+            String dela = CARTOES + "/" + (vitima == ana ? daAna : daBia);
+
+            como(eu, get(CARTOES)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].apelido").value("cartao-" + eu.nome()));
+            como(eu, get(dela)).andExpect(status().isNotFound());
+            como(eu, put(dela), cartao("invadido")).andExpect(status().isNotFound());
+            como(eu, put(dela + "/arquivado"), "{\"arquivado\": true}").andExpect(status().isNotFound());
+            como(eu, delete(dela)).andExpect(status().isNotFound());
+
+            como(vitima, get(dela)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.apelido").value("cartao-" + vitima.nome()))
+                    .andExpect(jsonPath("$.arquivado").value(false));
+        }
+    }
+
+    @Test
+    void compraNoCartaoDeOutraPessoaNaoApareceNemMuda() throws Exception {
+        // #404: a Ana tem uma compra em 2x; a Bia tem só o cartão.
+        UUID cartaoDaAna = idDe(como(ana, post(CARTOES), cartao("cartao-ana")).andExpect(status().isCreated()));
+        UUID compra = idDe(como(ana, post(CARTOES + "/" + cartaoDaAna + "/compras"), compra(null, null))
+                .andExpect(status().isCreated()));
+        String daAna = CARTOES + "/compras/" + compra;
+        UUID cartaoDaBia = idDe(como(bia, post(CARTOES), cartao("cartao-bia")).andExpect(status().isCreated()));
+        como(bia, get(CARTOES)).andExpect(jsonPath("$[0].temCompras").value(false));
+
+        como(bia, get(daAna)).andExpect(status().isNotFound());
+        como(bia, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isNotFound());
+        como(bia, delete(daAna)).andExpect(status().isNotFound());
+        // #407: filtrar pelo cartão da Ana não acha nada.
+        como(bia, get(TRANSACOES).param("cartaoId", cartaoDaAna.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
+        // #409: nem as faturas do período, nem o cartão no calendário das contas.
+        como(bia, get(CARTOES + "/faturas").param("de", "2026-11-01").param("ate", "2027-12-31"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(cartaoDaAna.toString()))));
+        como(bia, get("/api/v1/contas/calendario.ics")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(cartaoDaAna.toString()))));
+        // #405: nem a fatura, nem pagar ou desfazer.
+        String faturaDaAna = CARTOES + "/" + cartaoDaAna + "/faturas/2026-12";
+        como(bia, get(faturaDaAna)).andExpect(status().isNotFound());
+        como(bia, put(faturaDaAna + "/pagamento"), "{\"pagaEm\": \"2026-11-03\"}").andExpect(status().isNotFound());
+        como(bia, delete(faturaDaAna + "/pagamento")).andExpect(status().isNotFound());
+        como(bia, post(CARTOES + "/" + cartaoDaAna + "/compras"), compra(null, null)).andExpect(status().isNotFound());
+        // O id da compra da Ana já é de um lançamento: conflito, sem dizer de quem (como na #129).
+        como(bia, post(CARTOES + "/" + cartaoDaBia + "/compras"), compra(compra, null)).andExpect(status().isConflict());
+
+        // Nem a dona consegue passar a compra para o cartão da outra.
+        como(ana, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("cartaoId"));
+        como(ana, get(daAna)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cartaoId").value(cartaoDaAna.toString()))
+                .andExpect(jsonPath("$.parcelas", hasSize(2)));
+    }
+
     // ================================================================ ids escolhidos pelo cliente
 
     @Test
@@ -391,8 +470,17 @@ class IsolamentoEntreUsuariosApiTests {
                 put(CATEGORIAS + "/" + bia.categoria()), delete(CATEGORIAS + "/" + bia.categoria()),
                 get(TRANSACOES), get(TRANSACOES + "/" + qualquer), post(TRANSACOES),
                 put(TRANSACOES + "/" + qualquer), delete(TRANSACOES + "/" + qualquer),
+                get(CARTOES), get(CARTOES + "/" + qualquer), post(CARTOES), put(CARTOES + "/" + qualquer),
+                post(CARTOES + "/" + qualquer + "/compras"), get(CARTOES + "/compras/" + qualquer),
+                put(CARTOES + "/compras/" + qualquer), delete(CARTOES + "/compras/" + qualquer),
+                get(CARTOES + "/faturas").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
+                get(CARTOES + "/" + qualquer + "/faturas/2026-12"),
+                put(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
+                delete(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
+                put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
+                get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE),
                 get("/api/v1/eu/copia-offline"));
 
         for (MockHttpServletRequestBuilder pedido : pedidos) {
@@ -506,6 +594,20 @@ class IsolamentoEntreUsuariosApiTests {
         String descricaoJson = (descricao == null) ? "null" : "\"" + descricao + "\"";
         return "{%s\"valor\": %s, \"data\": \"%s\", \"descricao\": %s, \"categoriaId\": \"%s\"}"
                 .formatted(idJson, valor, data, descricaoJson, categoriaId);
+    }
+
+    private static String cartao(String apelido) {
+        return """
+                {"apelido": "%s", "cor": "roxo", "diaFechamento": 28, "diaVencimento": 5, "nasProximasContas": true}
+                """.formatted(apelido);
+    }
+
+    /** Uma compra em 2x. {@code id} só ao lançar; {@code cartaoId}, só ao editar. */
+    private String compra(UUID id, UUID cartaoId) {
+        return "{" + (id == null ? "" : "\"id\": \"%s\", ".formatted(id))
+                + (cartaoId == null ? "" : "\"cartaoId\": \"%s\", ".formatted(cartaoId))
+                + "\"valor\": 40.00, \"data\": \"2026-11-02\", \"categoriaId\": \"%s\", \"parcelas\": 2}"
+                .formatted(mercado);
     }
 
     private static List<String> nomes(String json) {

@@ -117,3 +117,17 @@ Decisões do autor no planejamento:
 - Na revisão do M10 (#341): conferir o IndexedDB pelas ferramentas do navegador e o roteiro em modo
   avião no Android e no iPhone (abrir, ver Mês, Busca e Contas, lançar, voltar a conexão, sair e
   conferir que nada sobra).
+
+## Atualização (2026-12-31, #411)
+
+A cópia ganha os **cartões** e as **faturas com compras**, de 12 meses atrás a 3 meses à frente, numa parte cifrada
+própria (`cartoes`). As telas Cartões e Fatura, o bloco do Mês e as faturas entre as contas passam a funcionar sem
+internet, só para ver; lançar vai para a fila (ADR-0019), e marcar como paga pede conexão.
+
+- **As faturas vêm prontas do servidor**, em vez de montadas com os lançamentos da cópia: esses param no fim do mês, e
+  uma fatura tem parcelas do mês seguinte. A situação é refeita no aparelho com o dia de hoje, porque a fatura pode ter
+  fechado ou vencido desde a cópia.
+- **Uma cópia feita antes desta versão** não tem a parte dos cartões e continua valendo para o resto, até a próxima
+  atualização.
+- Os cartões são apagados junto com a cópia, nos mesmos casos. Com "Ver sem internet" desligado, o app não conhece os
+  cartões sem conexão, e o Lançar fica só com "Dinheiro, Pix ou débito".

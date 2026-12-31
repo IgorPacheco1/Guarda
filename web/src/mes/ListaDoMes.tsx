@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { Transacao } from '../api/tipos.ts'
+import { MarcaDoCartao } from '../cartoes/MarcaDoCartao.tsx'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { formatarDiaDaLista } from '../formatacao/datas.ts'
 import { agruparPorDia } from './agrupamento.ts'
@@ -61,6 +62,9 @@ export function ListaDoMes({
                           {transacao.descricao}
                         </span>
                       )}
+                      {transacao.cartao && (
+                        <MarcaDoCartao cartao={transacao.cartao} />
+                      )}
                     </div>
                   </div>
                   <span
@@ -99,6 +103,7 @@ function ItemPendente({ pendente }: { pendente: LancamentoPendente }) {
           <span className={styles.categoria}>
             {pendente.descricao ?? categoria?.nome ?? 'Lançamento'}
           </span>
+          {pendente.cartao && <MarcaDoCartao cartao={pendente.cartao} />}
           <span className={styles.aguardando}>Aguardando envio</span>
         </div>
       </div>

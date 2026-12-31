@@ -89,7 +89,7 @@ class DocumentacaoDaApiTests {
         // #92 e #93: o app (e a tela de busca, #94) gera os tipos dos parâmetros a partir daqui.
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/v1/transacoes'].get.parameters[*].name", containsInAnyOrder(
-                        "de", "ate", "categoriaId", "tipo", "descricao", "valorMinimo", "valorMaximo",
+                        "de", "ate", "categoriaId", "tipo", "descricao", "valorMinimo", "valorMaximo", "cartaoId",
                         "pagina", "tamanho")));
     }
 
@@ -109,7 +109,7 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.components.schemas.CategoriaResponse.required",
                         containsInAnyOrder("id", "nome", "tipo", "sistema", "icone", "cor")))
                 .andExpect(jsonPath("$.components.schemas.TransacaoResponse.required",
-                        containsInAnyOrder("id", "valor", "data", "descricao", "categoria")))
+                        containsInAnyOrder("id", "valor", "data", "descricao", "categoria", "cartao")))
                 .andExpect(jsonPath("$.components.schemas.CategoriaResumo.required",
                         containsInAnyOrder("id", "nome", "tipo", "icone", "cor")))
                 .andExpect(jsonPath("$.components.schemas.SaldoResponse.required",
@@ -136,7 +136,13 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.components.schemas.ResumoDiarioResponse.required",
                         containsInAnyOrder("de", "ate", "total", "dias")))
                 .andExpect(jsonPath("$.components.schemas.GastoDoDia.required",
-                        containsInAnyOrder("data", "total")));
+                        containsInAnyOrder("data", "total")))
+                // #398: os totais de cada mês. O mês é um texto AAAA-MM.
+                .andExpect(jsonPath("$.components.schemas.ResumoMensalResponse.required",
+                        containsInAnyOrder("de", "ate", "receitas", "despesas", "saldo", "meses")))
+                .andExpect(jsonPath("$.components.schemas.TotalDoMes.required",
+                        containsInAnyOrder("mes", "receitas", "despesas", "saldo")))
+                .andExpect(jsonPath("$.components.schemas.TotalDoMes.properties.mes.type").value("string"));
     }
 
     @Test

@@ -109,7 +109,10 @@ export function useFila(aoEnviar?: () => void) {
   const lancarDeNovo = useCallback(
     async (lancamento: LancamentoNaFila) => {
       await tirarDaFila(lancamento.id)
-      await guardarNaFila({ ...lancamento.corpo, id: gerarId() })
+      await guardarNaFila(
+        { ...lancamento.corpo, id: gerarId() },
+        lancamento.compra,
+      )
       void pedirEnvioEmSegundoPlano()
       await enviarAgora()
     },

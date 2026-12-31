@@ -50,3 +50,12 @@ planejamento do M8 (#266) decidiu o formato com o autor; a implementação fica 
     exemplo. É o custo de não executar fórmula escondida.
   - O arquivo tem dados financeiros: depois de baixado, a segurança depende de onde a pessoa guarda.
     A tela avisa isso.
+
+## Atualização (2026-12-31, #412)
+
+Com o cartão de crédito (ADR-0045), o `.zip` ganha dois arquivos, e tudo o que o app guarda do cartão sai na exportação:
+
+- **`cartoes.csv`:** apelido, cor, dias, limite, se aparece nas próximas contas e se está arquivado.
+- **`faturas_pagas.csv`:** o cartão, o mês da fatura, o dia e o total de quando a pessoa marcou.
+- **`transacoes.csv`** ganha as colunas `Cartão`, `Parcela` e `Fatura`, **no fim da linha**: quem já usa o arquivo numa
+  planilha não vê as colunas antigas mudarem de lugar. A parcela sai como "2 de 10", porque "2/10" viraria uma data.

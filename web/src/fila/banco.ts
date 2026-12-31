@@ -6,7 +6,7 @@ import type { Categoria, NovaTransacao, Usuario } from '../api/tipos.ts'
  * M10, para ver os dados sem internet (ADR-0041).
  *
  * Guarda só isto, e nada mais:
- * - `fila`: os lançamentos que ainda não foram confirmados pelo servidor. Cada um sai daqui
+ * - `fila`: os lançamentos (e, desde a #411, as compras no cartão) ainda não confirmados pelo servidor. Cada um sai daqui
  *   assim que o servidor confirma.
  * - `categorias`: a última lista recebida da API, para escolher a categoria sem internet.
  * - `sessao`: quem entrou por último neste aparelho (id e e-mail), para o app abrir sem internet e
@@ -24,6 +24,17 @@ import type { Categoria, NovaTransacao, Usuario } from '../api/tipos.ts'
 /** Por que o servidor recusou um lançamento da fila. */
 export type MotivoDaRecusa = 'excluida' | 'invalida'
 
+/**
+ * A parte do cartão de uma compra na fila (#411). O apelido e a cor são só para a lista do Mês mostrar em que
+ * cartão ela está; ao enviar, vale o id.
+ */
+export type CompraNaFila = {
+  cartaoId: string
+  apelido: string
+  cor: string
+  parcelas: number
+}
+
 export type LancamentoNaFila = {
   /** O id do lançamento, gerado no aparelho; é o mesmo em todos os reenvios. */
   id: string
@@ -34,6 +45,11 @@ export type LancamentoNaFila = {
   usuarioId?: string
   /** O corpo do POST, exatamente como será enviado. */
   corpo: NovaTransacao & { id: string }
+  /**
+   * Só na compra no cartão: o `valor` do corpo é o total, e o `id`, o da compra. Os lançamentos guardados
+   * antes da #411 não têm este campo e continuam sendo lançamentos comuns, sem mudar a versão do banco.
+   */
+  compra?: CompraNaFila
   /** Quando entrou na fila (milissegundos): a fila é enviada nessa ordem. */
   guardadoEm: number
   /** `pendente`: espera a próxima tentativa. `recusado`: espera a pessoa decidir. */
@@ -117,6 +133,7 @@ function banco(): Promise<IDBPDatabase<EsquemaDoBanco>> {
  */
 export async function guardarNaFila(
   corpo: NovaTransacao & { id: string },
+  compra?: CompraNaFila,
 ): Promise<void> {
   const db = await banco()
   const dono = await db.get('sessao', 'atual')
@@ -124,6 +141,7 @@ export async function guardarNaFila(
     id: corpo.id,
     usuarioId: dono?.usuario.id,
     corpo,
+    ...(compra && { compra }),
     guardadoEm: Date.now(),
     situacao: 'pendente',
   })

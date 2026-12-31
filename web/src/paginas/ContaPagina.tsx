@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  CreditCard,
   Download,
   FileText,
   HardDrive,
@@ -64,6 +65,14 @@ export function ContaPagina() {
             titulo="Contas a pagar e a receber"
             subtitulo="Aluguel, internet, salário e o que mais vencer"
             para="/contas"
+          />
+          {/* Cartões de crédito (#406, ADR-0045). */}
+          <LinhaDaConta
+            icone={CreditCard}
+            cor="roxo"
+            titulo="Cartões de crédito"
+            subtitulo="Faturas, datas e limite"
+            para="/cartoes"
           />
         </section>
 

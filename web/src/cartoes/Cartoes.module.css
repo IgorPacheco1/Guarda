@@ -1,0 +1,281 @@
+/* Telas Cartões e Novo cartão (#406). Cores e medidas vêm de estilos/tema.css. */
+
+/* Numa tela de 320px, os botões descem para baixo do título. */
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+}
+
+.acoes {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+
+.novoCartao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-4);
+  border-radius: var(--raio-medio);
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+/* "Faturas que vencem em janeiro". */
+.total {
+  margin: 0;
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.total dt {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+}
+
+.total dd {
+  margin: 0;
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* No computador, dois cartões por linha. */
+.lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-4);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 600px) {
+  .lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cartao {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+/* A cor escolhida, escurecida até o texto branco ter 4,5:1 em qualquer uma das 12, nos dois temas
+   (conferido em estilos/contraste.test.ts). */
+.topoDoCartao {
+  display: flex;
+  box-sizing: border-box;
+  /* Sem internet não há o lápis, que dava a altura. */
+  min-height: calc(var(--altura-toque) + 2 * var(--espaco-1));
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  padding: var(--espaco-1) var(--espaco-1) var(--espaco-1) var(--espaco-4);
+  background: color-mix(in srgb, var(--cor-da-categoria) 55%, #000000);
+  color: #ffffff;
+}
+
+.apelido {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-titulo);
+  overflow-wrap: anywhere;
+}
+
+/* O toque no cartão inteiro abre a fatura. */
+.abrir {
+  color: inherit;
+  text-decoration: none;
+}
+
+.abrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.abrir:focus-visible {
+  outline: none;
+}
+
+/* Por dentro: o cartão corta o que passa da borda. */
+.abrir:focus-visible::after {
+  border-radius: var(--raio-cartao);
+  outline: 3px solid var(--cor-foco);
+  outline-offset: -3px;
+}
+
+.editar {
+  position: relative; /* por cima do link que cobre o cartão */
+  z-index: 1;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  border-radius: var(--raio-medio);
+  color: inherit;
+}
+
+/* Branco: em cima da cor do cartão, o contorno do tema claro (quase preto) não apareceria. */
+.editar:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -4px;
+}
+
+.corpoDoCartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+}
+
+.faturas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.faturas dt {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+}
+
+.faturas .fechada {
+  color: var(--cor-destaque);
+  font-weight: var(--peso-forte);
+}
+
+.faturas .atrasada {
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+
+.faturas dd {
+  margin: 0;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.faturas .totalDaFatura {
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1.3;
+}
+
+.proxima {
+  text-align: right;
+}
+
+.limite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.limite svg {
+  flex: none;
+  width: 100%;
+}
+
+.limite p,
+.explicacao {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+  line-height: 1.5;
+}
+
+.arquivados {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.tituloDosArquivados {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+/* ---- Novo cartão ---- */
+
+.dias {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+}
+
+.dias input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.exemplo {
+  margin: calc(-1 * var(--espaco-3)) 0 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+  line-height: 1.5;
+}
+
+.opcional {
+  color: var(--cor-texto-secundario);
+  font-weight: var(--peso-medio);
+}
+
+.marcar {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 48px;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-medio);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.marcar input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--cor-destaque);
+}
+
+/* O aviso de "só para ver", sem internet (#411). */
+.soParaVer {
+  margin-bottom: var(--espaco-4);
+}

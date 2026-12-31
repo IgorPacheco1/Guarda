@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react'
-import { fazerPrevia } from '../api/importacao.ts'
+import { fazerPrevia, type FaturaDoArquivo } from '../api/importacao.ts'
 import type { PreviaDaImportacao } from '../api/tipos.ts'
 import formulario from '../componentes/Formulario.module.css'
 import conta from '../conta/Conta.module.css'
@@ -10,6 +10,7 @@ import { mensagemDaImportacao } from './mensagens.ts'
 type Props = {
   arquivo: File
   primeirasLinhas: string[][]
+  naFatura: FaturaDoArquivo | null
   aoLer: (previa: PreviaDaImportacao) => void
 }
 
@@ -17,7 +18,12 @@ type Props = {
  * Passo para um CSV que o servidor não reconheceu (#277, #274): mostra as primeiras linhas e
  * pergunta qual coluna é a data, a descrição e o valor, e com que sinal vem a despesa.
  */
-export function IndicarColunas({ arquivo, primeirasLinhas, aoLer }: Props) {
+export function IndicarColunas({
+  arquivo,
+  primeirasLinhas,
+  naFatura,
+  aoLer,
+}: Props) {
   const id = useId()
   const colunas = Math.max(...primeirasLinhas.map((linha) => linha.length))
   // A segunda linha costuma ser o primeiro lançamento (a primeira é o cabeçalho).
@@ -26,7 +32,7 @@ export function IndicarColunas({ arquivo, primeirasLinhas, aoLer }: Props) {
   const [data, setData] = useState(palpite.data)
   const [descricao, setDescricao] = useState(palpite.descricao)
   const [valor, setValor] = useState(palpite.valor)
-  const [despesaNegativa, setDespesaNegativa] = useState(true)
+  const [despesaNegativa, setDespesaNegativa] = useState(!naFatura)
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string>()
 
@@ -45,7 +51,11 @@ export function IndicarColunas({ arquivo, primeirasLinhas, aoLer }: Props) {
     setLendo(true)
     try {
       aoLer(
-        await fazerPrevia(arquivo, { data, descricao, valor, despesaNegativa }),
+        await fazerPrevia(
+          arquivo,
+          { data, descricao, valor, despesaNegativa },
+          naFatura,
+        ),
       )
     } catch (falha) {
       setErro(mensagemDaImportacao(falha))

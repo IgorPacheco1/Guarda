@@ -7,6 +7,7 @@ import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.shared.PaginaResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.CriarTransacaoRequest;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoDiarioResponse;
+import io.github.igorpacheco1.guarda.transacao.dto.ResumoMensalResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.ResumoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.SaldoResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.TransacaoRequest;
@@ -23,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Regras de negócio das transações.
@@ -73,6 +76,9 @@ public class TransacaoService {
     /** Maior período do gasto por dia (#189): um mês. Evita alguém pedir 200 anos de dias. */
     public static final int MAXIMO_DE_DIAS_DO_RESUMO_DIARIO = 31;
 
+    /** Maior período da soma por mês (#398): dez anos. */
+    public static final int MAXIMO_DE_MESES_DO_RESUMO_MENSAL = 120;
+
     private static final DateTimeFormatter FORMATO_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final TransacaoRepository repository;
@@ -91,7 +97,23 @@ public class TransacaoService {
         validarPaginacao(pagina, tamanho);
         FiltroDeTransacoes filtroValidado = validarFiltro(filtro);
         Slice<Transacao> transacoes = repository.buscar(usuarioAtual.id(), filtroValidado, pagina - 1, tamanho);
-        return PaginaResponse.de(transacoes.map(TransacaoResponse::de));
+        Map<UUID, CompraDoLancamento> noCartao = noCartao(transacoes.getContent());
+        return PaginaResponse.de(transacoes.map(t -> TransacaoResponse.de(t, noCartao.get(t.getId()))));
+    }
+
+    /** Os lançamentos no formato da API, cada um com o cartão dele. Também usado na cópia offline (#407). */
+    public List<TransacaoResponse> responder(List<Transacao> transacoes) {
+        Map<UUID, CompraDoLancamento> noCartao = noCartao(transacoes);
+        return transacoes.stream().map(t -> TransacaoResponse.de(t, noCartao.get(t.getId()))).toList();
+    }
+
+    /** As compras no cartão entre os lançamentos, pelo id. Uma consulta para todos, e não uma por lançamento. */
+    private Map<UUID, CompraDoLancamento> noCartao(List<Transacao> transacoes) {
+        if (transacoes.isEmpty()) {
+            return Map.of();
+        }
+        return repository.buscarNoCartao(usuarioAtual.id(), transacoes.stream().map(Transacao::getId).toList()).stream()
+                .collect(Collectors.toMap(CompraDoLancamento::getTransacaoId, compra -> compra));
     }
 
     /** Receitas, despesas e saldo do período. Período sem transações dá tudo zero. */
@@ -148,6 +170,67 @@ public class TransacaoService {
         return new ResumoDiarioResponse(de, ate, total, dias);
     }
 
+    /**
+     * Receitas, despesas e saldo de cada mês do período (#398), com zero nos meses sem lançamento.
+     * Como no gasto por dia, o banco só devolve os meses com lançamento, e o resto é completado aqui.
+     *
+     * <p>Só entram os dias de {@code de} até {@code ate}: se o período começa ou termina no meio de um
+     * mês, esse mês soma só os dias pedidos. Assim o total é sempre igual ao do {@link #calcularSaldo}.
+     *
+     * <p>O período tem no máximo {@value #MAXIMO_DE_MESES_DO_RESUMO_MENSAL} meses.
+     *
+     * @param de primeiro dia, ou {@code null} para começar no mês do primeiro lançamento da pessoa
+     */
+    public ResumoMensalResponse resumirPorMes(LocalDate de, LocalDate ate) {
+        LocalDate inicio = de == null && ate != null ? inicioDeTudo(ate) : de;
+        validarPeriodo(inicio, ate);
+        YearMonth primeiroMes = YearMonth.from(inicio);
+        long quantidadeDeMeses = primeiroMes.until(YearMonth.from(ate), ChronoUnit.MONTHS) + 1;
+        if (quantidadeDeMeses > MAXIMO_DE_MESES_DO_RESUMO_MENSAL) {
+            throw new CampoInvalidoException("ate",
+                    "O período pode ter no máximo %d meses.".formatted(MAXIMO_DE_MESES_DO_RESUMO_MENSAL));
+        }
+        Map<String, TotaisDoMes> totaisPorMes = repository.somarPorMes(usuarioAtual.id(), inicio, ate).stream()
+                .collect(Collectors.toMap(TotaisDoMes::getMes, totais -> totais));
+        List<ResumoMensalResponse.TotalDoMes> meses = Stream.iterate(primeiroMes, mes -> mes.plusMonths(1))
+                .limit(quantidadeDeMeses)
+                .map(mes -> totalDoMes(mes, totaisPorMes.get(mes.toString())))
+                .toList();
+        BigDecimal receitas = somar(meses.stream().map(ResumoMensalResponse.TotalDoMes::receitas));
+        BigDecimal despesas = somar(meses.stream().map(ResumoMensalResponse.TotalDoMes::despesas));
+        return new ResumoMensalResponse(inicio, ate, receitas, despesas, receitas.subtract(despesas), meses);
+    }
+
+    /**
+     * Onde "tudo" começa: no dia 1 do mês do primeiro lançamento. Quem não tem lançamento até
+     * {@code ate} recebe só o mês de {@code ate}, zerado. Quem tem mais de dez anos de lançamentos
+     * recebe os dez últimos, em vez de um erro que a pessoa não teria como resolver.
+     */
+    private LocalDate inicioDeTudo(LocalDate ate) {
+        YearMonth ultimoMes = YearMonth.from(ate);
+        YearMonth primeiroMes = repository.buscarPrimeiraData(usuarioAtual.id())
+                .map(YearMonth::from)
+                .filter(mes -> mes.isBefore(ultimoMes))
+                .orElse(ultimoMes);
+        if (primeiroMes.until(ultimoMes, ChronoUnit.MONTHS) >= MAXIMO_DE_MESES_DO_RESUMO_MENSAL) {
+            primeiroMes = ultimoMes.minusMonths(MAXIMO_DE_MESES_DO_RESUMO_MENSAL - 1L);
+        }
+        return primeiroMes.atDay(1);
+    }
+
+    /** @param totais o que o banco somou no mês, ou {@code null} se ele não teve lançamento */
+    private static ResumoMensalResponse.TotalDoMes totalDoMes(YearMonth mes, TotaisDoMes totais) {
+        BigDecimal receitas = totais == null ? BigDecimal.ZERO : totais.getReceitas();
+        BigDecimal despesas = totais == null ? BigDecimal.ZERO : totais.getDespesas();
+        receitas = receitas.setScale(2, RoundingMode.UNNECESSARY);
+        despesas = despesas.setScale(2, RoundingMode.UNNECESSARY);
+        return new ResumoMensalResponse.TotalDoMes(mes.toString(), receitas, despesas, receitas.subtract(despesas));
+    }
+
+    private static BigDecimal somar(Stream<BigDecimal> valores) {
+        return valores.reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.UNNECESSARY);
+    }
+
     private static ResumoResponse.ResumoDoTipo resumirTipo(List<TotalDaCategoria> linhas, TipoCategoria tipo) {
         // A consulta já vem ordenada; o filter mantém a ordem.
         List<TotalDaCategoria> doTipo = linhas.stream()
@@ -180,7 +263,7 @@ public class TransacaoService {
     }
 
     public TransacaoResponse buscar(UUID id) {
-        return TransacaoResponse.de(buscarEntidade(id));
+        return responder(List.of(buscarEntidade(id))).getFirst();
     }
 
     @Transactional
@@ -216,14 +299,20 @@ public class TransacaoService {
         if (!request.data().equals(transacao.getData())) {
             validarData(request.data());
         }
+        Categoria categoria = buscarCategoria(request.categoriaId());
+        // Uma parcela virar receita daria um estorno parcelado, que não existe (ADR-0045).
+        if (categoria.getTipo() == TipoCategoria.RECEITA && repository.ehDeCompraParcelada(id, usuarioAtual.id())) {
+            throw new CampoInvalidoException("categoriaId",
+                    "Este lançamento é uma parcela de uma compra no cartão: escolha uma categoria de despesa.");
+        }
         transacao.atualizar(
-                buscarCategoria(request.categoriaId()),
+                categoria,
                 request.valor(),
                 request.data(),
                 normalizarDescricao(request.descricao()));
         // Não precisa chamar save(): a entidade foi lida nesta transação, então o Hibernate
         // percebe a mudança e faz o UPDATE sozinho no fim do método ("dirty checking").
-        return TransacaoResponse.de(transacao);
+        return responder(List.of(transacao)).getFirst();
     }
 
     @Transactional
@@ -237,7 +326,8 @@ public class TransacaoService {
         return repository.findByIdAndUsuarioId(id, usuarioAtual.id()).orElseThrow(TransacaoNaoEncontradaException::new);
     }
 
-    private Categoria buscarCategoria(UUID categoriaId) {
+    /** A categoria do lançamento, se a pessoa enxerga ela; senão, 400. Também usada nas compras no cartão (#404). */
+    public Categoria buscarCategoria(UUID categoriaId) {
         // Só do sistema ou do próprio usuário: a de outra pessoa dá o mesmo erro de uma inexistente.
         return categoriaRepository.findVisivelPorId(categoriaId, usuarioAtual.id())
                 .orElseThrow(() -> new CampoInvalidoException("categoriaId", "Categoria não encontrada."));
@@ -314,7 +404,8 @@ public class TransacaoService {
         }
     }
 
-    private void validarData(LocalDate data) {
+    /** A regra de 1 ano para trás e para a frente. Também usada nas compras no cartão (#404). */
+    public void validarData(LocalDate data) {
         LocalDate hoje = LocalDate.now(clock);
         LocalDate minima = hoje.minus(LIMITE_DA_DATA);
         LocalDate maxima = hoje.plus(LIMITE_DA_DATA);
@@ -324,7 +415,8 @@ public class TransacaoService {
         }
     }
 
-    private static String normalizarDescricao(String descricao) {
+    /** Sem espaços nas pontas; em branco vira {@code null}. */
+    public static String normalizarDescricao(String descricao) {
         if (descricao == null || descricao.isBlank()) {
             return null;
         }

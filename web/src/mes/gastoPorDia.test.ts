@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diaDeMaiorGasto, mediaDiaria } from './gastoPorDia.ts'
+import { diaDeMaiorGasto, diaNoEixo, mediaDiaria } from './gastoPorDia.ts'
 
 describe('média diária do gasto (#189)', () => {
   it('mês passado: divide pelo mês inteiro', () => {
@@ -33,5 +33,15 @@ describe('dia de maior gasto (#189)', () => {
   it('sem gasto nenhum: null', () => {
     expect(diaDeMaiorGasto([{ data: '2026-11-01', total: 0 }])).toBeNull()
     expect(diaDeMaiorGasto([])).toBeNull()
+  })
+})
+
+describe('eixo do gráfico (#397)', () => {
+  it('o eixo mostra de cinco em cinco, sem grudar no último dia', () => {
+    const eixo = (n: number) =>
+      Array.from({ length: n }, (_, i) => i + 1).filter((d) => diaNoEixo(d, n))
+    expect(eixo(31)).toEqual([1, 5, 10, 15, 20, 25, 31])
+    expect(eixo(30)).toEqual([1, 5, 10, 15, 20, 25, 30])
+    expect(eixo(28)).toEqual([1, 5, 10, 15, 20, 25, 28])
   })
 })

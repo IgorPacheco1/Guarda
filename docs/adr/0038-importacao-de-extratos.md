@@ -127,3 +127,24 @@ Nubank) não trazem a categoria do banco, e o histórico só achava a descriçã
 - **Custo aceito do histórico tolerante:** duas lojas diferentes com as mesmas 2 primeiras palavras
   ("Maria Souza Lima" e "Maria Souza Pereira") se confundem. O histórico exato ainda ganha, e a
   revisão mostra a sugestão.
+
+## Atualização (2026-12-31, #410)
+
+Com o cartão de crédito (ADR-0045), a fatura deixa de entrar como lançamentos soltos:
+
+- **A pessoa diz antes de onde é o arquivo:** da conta ou de um cartão e, nele, o mês da fatura (`cartaoId` e
+  `fatura`, na prévia e na confirmação). Vem antes porque a prévia compara cada linha com as compras daquele
+  cartão. O que o arquivo diz de si (`deCartao`) serve só para avisar quando não combina com a escolha.
+- **"Parcela 2/10" na descrição** vira a parcela daquele lançamento. As outras não são criadas: chegam com a
+  fatura de cada mês, e criar aqui duplicaria o que já foi importado. Só com a palavra "parcela" (ou "parc"),
+  porque um "02/10" sozinho pode ser uma data. Se o banco repete o dia da compra em todas as faturas, a data é
+  ajustada para o mês da parcela.
+- **"Talvez já lançado" no cartão** compara o valor e aceita até 3 dias de diferença (nas parceladas, o número da
+  parcela), na fatura escolhida e nas vizinhas.
+- **`FORA_DO_CARTAO`:** a compra já está no app, mas sem cartão (importada antes desta versão, por exemplo).
+  Chega marcada, e confirmar **leva o lançamento que existe** para o cartão, com a categoria que ele já tinha.
+- **`PAGAMENTO_DA_FATURA`:** o pagamento, no extrato da conta de quem tem cartão ou na própria fatura, chega
+  desmarcado. É reconhecido por palavras, e só quando não sobra o nome de outra empresa ("Pagamento fatura
+  Operadora" continua sendo uma conta normal).
+- **Custo aceito:** um lançamento no débito com o mesmo dia e o mesmo valor de uma compra da fatura é
+  confundido com ela. O motivo aparece na revisão, e a pessoa desmarca.

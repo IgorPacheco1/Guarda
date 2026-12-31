@@ -53,7 +53,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExportacaoApiTests {
 
     private static final String URL = "/api/v1/eu/exportacao";
-    private static final String CABECALHO_TRANSACOES = "﻿Data;Tipo;Categoria;Valor;Descrição;Lançado em\r\n";
+    private static final String CABECALHO_TRANSACOES = "﻿Data;Tipo;Categoria;Valor;Descrição;Lançado em;Cartão;Parcela;Fatura\r\n";
+    private static final String CABECALHO_CARTOES = "﻿Apelido;Cor;Dia do fechamento;Dia do vencimento;Limite;"
+            + "Nas próximas contas;Arquivado\r\n";
+    private static final String CABECALHO_FATURAS = "﻿Cartão;Fatura;Paga em;Total\r\n";
 
     @Autowired
     private MockMvc mockMvc;
@@ -88,9 +91,10 @@ class ExportacaoApiTests {
     }
 
     @Test
-    void oZipTemOsTresArquivosNestaOrdem() throws Exception {
+    void oZipTemOsArquivosNestaOrdem() throws Exception {
         assertThat(exportar().keySet())
-                .containsExactly(ExportacaoService.TRANSACOES, ExportacaoService.CATEGORIAS, ExportacaoService.LEIAME);
+                .containsExactly(ExportacaoService.TRANSACOES, ExportacaoService.CATEGORIAS,
+                        ExportacaoService.CARTOES, ExportacaoService.FATURAS_PAGAS, ExportacaoService.LEIAME);
     }
 
     @Test
@@ -104,8 +108,8 @@ class ExportacaoApiTests {
         lancar(salario, "4500.00", "2026-10-05", null, "2026-10-05T12:00:00Z");
 
         assertThat(exportar().get(ExportacaoService.TRANSACOES)).isEqualTo(CABECALHO_TRANSACOES
-                + "05/10/2026;Receita;Salário;4500,00;;05/10/2026 09:00:00\r\n"
-                + "31/10/2026;Despesa;Mercado;1234,50;\"Pão; leite e café\";31/10/2026 12:30:00\r\n");
+                + "05/10/2026;Receita;Salário;4500,00;;05/10/2026 09:00:00;;;\r\n"
+                + "31/10/2026;Despesa;Mercado;1234,50;\"Pão; leite e café\";31/10/2026 12:30:00;;;\r\n");
     }
 
     @Test
@@ -129,12 +133,37 @@ class ExportacaoApiTests {
         assertThat(categorias).containsPattern("\r\nSalário;Receita;[^;]+;[^;]+;Sim\r\n");
     }
 
+    /** O critério de aceite da #412: tudo o que o app guarda do cartão. */
+    @Test
+    void osCartoesAsParcelasEAsFaturasPagasSaemTambem() throws Exception {
+        UUID roxinho = cartao(UsuarioDeTeste.ID, "Roxinho", "3000.00", false);
+        cartao(UsuarioDeTeste.ID, "=Antigo", null, true);
+        lancar(mercado, "60.00", "2026-10-31", "Mochila", "2026-10-31T15:30:00Z");
+        jdbc.update("""
+                INSERT INTO cartao_lancamento (usuario_id, transacao_id, cartao_id, compra_id, parcela, total_parcelas,
+                                               mes_da_fatura)
+                SELECT usuario_id, id, ?, id, 2, 10, DATE '2026-12-01' FROM transacao WHERE descricao = 'Mochila'
+                """, roxinho);
+        marcarComoPaga(UsuarioDeTeste.ID, roxinho, "2026-12-01", "60.00");
+
+        Map<String, String> arquivos = exportar();
+
+        assertThat(arquivos.get(ExportacaoService.TRANSACOES)).isEqualTo(CABECALHO_TRANSACOES
+                + "31/10/2026;Despesa;Mercado;60,00;Mochila;31/10/2026 12:30:00;Roxinho;2 de 10;12/2026\r\n");
+        assertThat(arquivos.get(ExportacaoService.CARTOES)).isEqualTo(CABECALHO_CARTOES
+                + "Roxinho;roxo;28;5;3000,00;Sim;Não\r\n"
+                + "'=Antigo;roxo;28;5;;Sim;Sim\r\n");
+        assertThat(arquivos.get(ExportacaoService.FATURAS_PAGAS)).isEqualTo(CABECALHO_FATURAS
+                + "Roxinho;12/2026;02/11/2026;60,00\r\n");
+    }
+
     @Test
     void oLeiameExplicaAsColunas() throws Exception {
         String leiame = exportar().get(ExportacaoService.LEIAME);
 
         assertThat(leiame).startsWith("﻿Seus dados do Guardá");
-        assertThat(leiame).contains("transacoes.csv", "categorias.csv", "ponto e vírgula");
+        assertThat(leiame).contains("transacoes.csv", "categorias.csv", "cartoes.csv", "faturas_pagas.csv",
+                "ponto e vírgula");
     }
 
     @Test
@@ -149,9 +178,13 @@ class ExportacaoApiTests {
                 VALUES (?, ?, 99.00, CAST('2026-11-01' AS DATE), 'gasto da outra pessoa')
                 """, outra, mercado);
 
+        marcarComoPaga(outra, cartao(outra, "Cartão da outra", "500.00", false), "2026-11-01", "99.00");
+
         Map<String, String> arquivos = exportar();
 
         assertThat(arquivos.get(ExportacaoService.TRANSACOES)).isEqualTo(CABECALHO_TRANSACOES);
+        assertThat(arquivos.get(ExportacaoService.CARTOES)).isEqualTo(CABECALHO_CARTOES);
+        assertThat(arquivos.get(ExportacaoService.FATURAS_PAGAS)).isEqualTo(CABECALHO_FATURAS);
         assertThat(arquivos.get(ExportacaoService.CATEGORIAS)).doesNotContain("Segredo");
     }
 
@@ -170,6 +203,20 @@ class ExportacaoApiTests {
             }
         }
         return arquivos;
+    }
+
+    private UUID cartao(UUID dona, String apelido, String limite, boolean arquivado) {
+        return jdbc.queryForObject("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento, limite, arquivado)
+                VALUES (?, ?, 'roxo', 28, 5, CAST(? AS NUMERIC), ?) RETURNING id
+                """, UUID.class, dona, apelido, limite, arquivado);
+    }
+
+    private void marcarComoPaga(UUID dona, UUID cartao, String mes, String total) {
+        jdbc.update("""
+                INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total)
+                VALUES (?, ?, CAST(? AS DATE), DATE '2026-11-02', CAST(? AS NUMERIC))
+                """, dona, cartao, mes, total);
     }
 
     private void lancar(UUID categoriaId, String valor, String data, String descricao, String criadoEm) {

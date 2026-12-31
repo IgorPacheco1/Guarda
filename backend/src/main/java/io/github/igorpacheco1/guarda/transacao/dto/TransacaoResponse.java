@@ -2,6 +2,7 @@ package io.github.igorpacheco1.guarda.transacao.dto;
 
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
+import io.github.igorpacheco1.guarda.transacao.CompraDoLancamento;
 import io.github.igorpacheco1.guarda.transacao.Transacao;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -26,7 +27,10 @@ public record TransacaoResponse(
         @Schema(requiredMode = REQUIRED, example = "2026-11-03") LocalDate data,
         @Schema(requiredMode = REQUIRED, nullable = true, description = "Sempre vem; pode ser null.",
                 example = "Feira") String descricao,
-        @Schema(requiredMode = REQUIRED) CategoriaResumo categoria
+        @Schema(requiredMode = REQUIRED) CategoriaResumo categoria,
+        @Schema(requiredMode = REQUIRED, nullable = true,
+                description = "Só nas compras no cartão de crédito: o cartão, a parcela e a fatura; senão, null.")
+        NoCartao cartao
 ) {
 
     /** Só o que a tela precisa da categoria. */
@@ -41,7 +45,27 @@ public record TransacaoResponse(
     ) {
     }
 
+    /** O que a tela precisa para mostrar "Roxinho · 2 de 10" e abrir a compra inteira (#407, ADR-0045). */
+    public record NoCartao(
+            @Schema(requiredMode = REQUIRED, description = "O id do cartão.") UUID id,
+            @Schema(requiredMode = REQUIRED, example = "Roxinho") String apelido,
+            @Schema(requiredMode = REQUIRED, description = "Nome da cor do cartão.", example = "roxo") String cor,
+            @Schema(requiredMode = REQUIRED, description = "O id da compra (`/cartoes/compras/{compraId}`).")
+            UUID compraId,
+            @Schema(requiredMode = REQUIRED, example = "2") int parcela,
+            @Schema(requiredMode = REQUIRED, example = "10") int totalDeParcelas,
+            @Schema(requiredMode = REQUIRED, description = "O mês do vencimento da fatura.", example = "2027-02")
+            String fatura
+    ) {
+    }
+
+    /** Um lançamento fora do cartão. */
     public static TransacaoResponse de(Transacao transacao) {
+        return de(transacao, null);
+    }
+
+    /** @param compra a compra no cartão, ou {@code null} se o lançamento não é de um cartão */
+    public static TransacaoResponse de(Transacao transacao, CompraDoLancamento compra) {
         Categoria categoria = transacao.getCategoria();
         return new TransacaoResponse(
                 transacao.getId(),
@@ -49,6 +73,8 @@ public record TransacaoResponse(
                 transacao.getData(),
                 transacao.getDescricao(),
                 new CategoriaResumo(categoria.getId(), categoria.getNome(), categoria.getTipo(),
-                        categoria.getIcone(), categoria.getCor()));
+                        categoria.getIcone(), categoria.getCor()),
+                compra == null ? null : new NoCartao(compra.getCartaoId(), compra.getApelido(), compra.getCor(),
+                        compra.getCompraId(), compra.getParcela(), compra.getTotalDeParcelas(), compra.getFatura()));
     }
 }

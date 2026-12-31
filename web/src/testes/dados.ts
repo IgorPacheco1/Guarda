@@ -1,15 +1,20 @@
 import { http, HttpResponse } from 'msw/http'
 import type {
+  Cartao,
   Categoria,
   Conta,
+  Fatura,
+  FaturaDoPeriodo,
   PaginaDeTransacoes,
   Resumo,
   ResumoDaCategoria,
   ResumoDiario,
+  ResumoMensal,
   Transacao,
   Usuario,
   Vencimento,
 } from '../api/tipos.ts'
+import { periodoDoMes } from '../formatacao/datas.ts'
 import { API } from './servidor.ts'
 
 /**
@@ -70,7 +75,7 @@ export function transacao(dados: Partial<Transacao> = {}): Transacao {
   }
 }
 
-function resumoDe(categoria: Categoria) {
+export function resumoDe(categoria: Categoria) {
   const { id, nome, tipo, icone, cor } = categoria
   return { id, nome, tipo, icone, cor }
 }
@@ -84,6 +89,7 @@ export function conta(dados: Partial<Conta> = {}): Conta {
     primeiroVencimento: '2026-11-10',
     repeticao: 'MENSAL',
     parcelas: null,
+    meses: null,
     ultimoVencimento: null,
     categoria: resumoDe(TRANSPORTE),
     ...dados,
@@ -103,6 +109,105 @@ export function vencimento(dados: Partial<Vencimento> = {}): Vencimento {
     situacao: 'EM_ABERTO',
     categoria: resumoDe(TRANSPORTE),
     pagamento: null,
+    ...dados,
+  }
+}
+
+/**
+ * Um cartão (#406), que fecha dia 28 e vence dia 5, como a API devolve em 29/12/2026: a fatura de
+ * janeiro fechou ontem, e a de fevereiro está aberta.
+ */
+export function cartao(dados: Partial<Cartao> = {}): Cartao {
+  return {
+    id: '00000000-0000-4000-8000-0000000000d1',
+    apelido: 'Roxinho',
+    cor: 'roxo',
+    diaFechamento: 28,
+    diaVencimento: 5,
+    limite: 3000,
+    nasProximasContas: true,
+    arquivado: false,
+    temCompras: true,
+    limiteUsado: 811.9,
+    faturaAPagar: {
+      mes: '2027-01',
+      fechamento: '2026-12-28',
+      vencimento: '2027-01-05',
+      total: 570.2,
+      situacao: 'FECHADA',
+    },
+    faturaAberta: {
+      mes: '2027-02',
+      fechamento: '2027-01-28',
+      vencimento: '2027-02-05',
+      total: 241.7,
+      situacao: 'ABERTA',
+    },
+    ...dados,
+  }
+}
+
+/** A fatura de janeiro do `cartao()`, fechada, com uma compra, uma parcela e um estorno (#408). */
+export function fatura(dados: Partial<Fatura> = {}): Fatura {
+  const compra = {
+    compraId: '00000000-0000-4000-8000-0000000000e1',
+    parcela: 1,
+    totalDeParcelas: 1,
+    categoria: resumoDe(MERCADO),
+  }
+  return {
+    cartaoId: cartao().id,
+    mes: '2027-01',
+    fechamento: '2026-12-28',
+    vencimento: '2027-01-05',
+    total: 570.2,
+    situacao: 'FECHADA',
+    pagaEm: null,
+    totalPago: null,
+    mudouDepoisDePaga: false,
+    compras: [
+      {
+        ...compra,
+        lancamentoId: 'supermercado',
+        descricao: 'Supermercado',
+        valor: 456.9,
+        data: '2026-12-23',
+      },
+      {
+        ...compra,
+        lancamentoId: 'mochila',
+        descricao: null,
+        valor: 133.3,
+        data: '2026-12-06',
+        parcela: 2,
+        totalDeParcelas: 3,
+      },
+      {
+        ...compra,
+        lancamentoId: 'estorno',
+        descricao: 'Devolução',
+        valor: 20,
+        data: '2026-12-05',
+        categoria: resumoDe(SALARIO),
+      },
+    ],
+    ...dados,
+  }
+}
+
+/** A fatura de janeiro do `cartao()` entre as contas do período (#409). */
+export function faturaDoPeriodo(
+  dados: Partial<FaturaDoPeriodo> = {},
+): FaturaDoPeriodo {
+  return {
+    cartaoId: cartao().id,
+    apelido: 'Roxinho',
+    cor: 'roxo',
+    mes: '2027-01',
+    vencimento: '2027-01-05',
+    total: 570.2,
+    situacao: 'FECHADA',
+    pagaEm: null,
     ...dados,
   }
 }
@@ -157,6 +262,31 @@ export function resumoDiario(
   }
   const total = Object.values(gastos).reduce((soma, valor) => soma + valor, 0)
   return { de, ate, total: Math.round(total * 100) / 100, dias }
+}
+
+/**
+ * Totais de cada mês (#398), como a API devolve. Cada mês vem como [mês, receitas, despesas]; os
+ * totais do período são a soma deles.
+ */
+export function resumoMensal(
+  linhas: [mes: string, receitas: number, despesas: number][],
+): ResumoMensal {
+  const meses = linhas.map(([mes, receitas, despesas]) => ({
+    mes,
+    receitas,
+    despesas,
+    saldo: receitas - despesas,
+  }))
+  const receitas = meses.reduce((soma, m) => soma + m.receitas, 0)
+  const despesas = meses.reduce((soma, m) => soma + m.despesas, 0)
+  return {
+    de: `${linhas[0][0]}-01`,
+    ate: periodoDoMes(linhas[linhas.length - 1][0]).ate,
+    receitas,
+    despesas,
+    saldo: receitas - despesas,
+    meses,
+  }
 }
 
 /**
@@ -217,11 +347,16 @@ export const COPIA_VAZIA = {
   categorias: [],
   contas: [],
   vencimentos: [],
+  cartoes: [],
+  faturas: [],
 }
 
 export function sessaoPadrao() {
   return [
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
+    // Sem cartão de crédito (#407): o Lançar e a Busca ficam como sempre foram.
+    http.get(`${API}/cartoes`, () => HttpResponse.json([])),
+    http.get(`${API}/cartoes/faturas`, () => HttpResponse.json([])),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
     // A cópia para usar sem internet (#335), pedida quando a sessão é confirmada. Por padrão o

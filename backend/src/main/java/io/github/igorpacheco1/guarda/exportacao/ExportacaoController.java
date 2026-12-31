@@ -35,7 +35,8 @@ public class ExportacaoController {
     private final Clock clock;
 
     @Operation(summary = "Exportar todos os dados",
-            description = "Um .zip com transacoes.csv, categorias.csv e LEIAME.txt, no padrão brasileiro "
+            description = "Um .zip com transacoes.csv, categorias.csv, cartoes.csv, faturas_pagas.csv e LEIAME.txt, no "
+                    + "padrão brasileiro "
                     + "(UTF-8 com BOM, separador ';', vírgula decimal). Gerado na hora e não guardado no servidor.")
     @ApiResponse(responseCode = "200", description = "O arquivo .zip.",
             content = @Content(mediaType = TIPO_ZIP, schema = @Schema(type = "string", format = "binary")))

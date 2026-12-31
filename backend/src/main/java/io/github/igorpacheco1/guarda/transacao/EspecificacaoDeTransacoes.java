@@ -68,6 +68,9 @@ final class EspecificacaoDeTransacoes {
             if (filtro.valorMaximo() != null) {
                 condicoes.add(cb.lessThanOrEqualTo(root.<BigDecimal>get("valor"), filtro.valorMaximo()));
             }
+            if (filtro.cartaoId() != null) {
+                condicoes.add(cb.equal(root.<UUID>get("cartaoId"), filtro.cartaoId()));
+            }
             // Sem filtro nenhum, sobra só a condição do dono: todas as transações do usuário.
             return cb.and(condicoes.toArray(Predicate[]::new));
         };

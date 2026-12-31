@@ -2,6 +2,8 @@ package io.github.igorpacheco1.guarda.importacao.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -39,6 +41,20 @@ public record LancamentoImportadoRequest(
         @Schema(description = "Opcional: o idExterno que a prévia devolveu, sem mudar. Reconhece o "
                 + "lançamento numa reimportação.")
         @Pattern(regexp = "[0-9a-f]{64}", message = "O id externo deve ser o que a prévia devolveu.")
-        String idExterno
+        String idExterno,
+
+        @Schema(description = "Só numa fatura: qual parcela é. Sem ela, à vista.", example = "2")
+        @Min(value = 1, message = "A parcela deve ser de 1 a 24.")
+        @Max(value = 24, message = "A parcela deve ser de 1 a 24.")
+        Integer parcela,
+
+        @Schema(description = "Só numa fatura: em quantas vezes foi a compra.", example = "10")
+        @Min(value = 1, message = "As parcelas devem ser de 1 a 24.")
+        @Max(value = 24, message = "As parcelas devem ser de 1 a 24.")
+        Integer totalDeParcelas,
+
+        @Schema(description = "Só numa fatura: um lançamento que já existe, fora do cartão, para levar a ele em vez de "
+                + "criar outro. Mantém o valor, a data e a descrição; a categoria pode mudar.")
+        UUID lancamentoId
 ) {
 }

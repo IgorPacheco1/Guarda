@@ -1,4 +1,4 @@
-import { Download, FileSpreadsheet, Info, Tags } from 'lucide-react'
+import { CreditCard, Download, FileSpreadsheet, Info, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { ErroDaApi } from '../api/cliente.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
@@ -52,13 +52,19 @@ export function ExportarDados() {
             icone={FileSpreadsheet}
             cor="anil"
             titulo="transacoes.csv"
-            subtitulo="Todos os lançamentos: data, tipo, categoria, valor e descrição"
+            subtitulo="Todos os lançamentos: data, tipo, categoria, valor, descrição e, no cartão, a parcela e a fatura"
           />
           <LinhaDaConta
             icone={Tags}
             cor="anil"
             titulo="categorias.csv"
             subtitulo="Suas categorias, com ícone e cor"
+          />
+          <LinhaDaConta
+            icone={CreditCard}
+            cor="anil"
+            titulo="cartoes.csv e faturas_pagas.csv"
+            subtitulo="Seus cartões e as faturas marcadas como pagas"
           />
           <LinhaDaConta
             icone={Info}

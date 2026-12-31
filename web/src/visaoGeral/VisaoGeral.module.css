@@ -1,0 +1,286 @@
+/* Estilos da Visão geral (#399). Cores e medidas vêm de estilos/tema.css. */
+
+/* 6 meses | 2026 | Tudo: três partes iguais; a escolhida fica na cor de destaque. */
+.periodos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espaco-1);
+  margin-bottom: var(--espaco-4);
+  padding: var(--espaco-1);
+  border: var(--espessura-borda-campo) solid var(--cor-borda);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+}
+
+.periodo {
+  min-height: var(--altura-toque);
+  border: none;
+  border-radius: var(--raio-medio);
+  background: transparent;
+  color: var(--cor-texto-secundario);
+  font: inherit;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.periodo[aria-pressed='true'] {
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+}
+
+.aviso {
+  margin: 0 0 var(--espaco-4);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  line-height: 1.5;
+}
+
+/* No celular, um cartão embaixo do outro. No computador, os totais e o gráfico à esquerda e as
+   categorias à direita. A regra olha a largura da coluna, como no Mês (#161). */
+.colunas,
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  min-width: 0;
+}
+
+@container (min-width: 760px) {
+  .colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--espaco-6);
+    align-items: start;
+  }
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 0;
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+/* ---- Totais ---- */
+
+.topoDosTotais {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  margin: calc(-1 * var(--espaco-2)) calc(-1 * var(--espaco-2)) 0 0;
+}
+
+.rotulo {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+}
+
+.saldo {
+  margin: 0;
+  color: var(--cor-destaque);
+  font-size: var(--texto-display);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  margin: 0;
+}
+
+.totais dd {
+  margin: 0;
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.totais .recebeu {
+  color: var(--cor-receita);
+}
+
+.frase {
+  margin: 0;
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--cor-borda);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  line-height: 1.5;
+}
+
+.frase strong {
+  color: var(--cor-texto);
+}
+
+/* ---- Mês a mês ---- */
+
+.mesEscolhido {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1) var(--espaco-5);
+  margin: var(--espaco-1) 0 0;
+}
+
+.mesEscolhido dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+}
+
+.mesEscolhido dd {
+  margin: 0;
+  font-size: var(--texto-corpo);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A amostra ao lado do nome diz qual barra é qual: serve de legenda. */
+.amostraRecebeu,
+.amostraGastou {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.amostraRecebeu {
+  background: var(--cor-receita);
+}
+
+.amostraGastou {
+  background: var(--cor-destaque);
+}
+
+/* Com muitos meses, só o gráfico rola para o lado, e não a página. `position` faz o `offsetLeft`
+   de cada mês contar a partir daqui. */
+.rolagem {
+  position: relative;
+  overflow-x: auto;
+}
+
+/* Cada mês divide a largura por igual, mas nunca fica mais estreito que 26px. */
+.meses {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(26px, 1fr);
+  border-radius: var(--raio-pequeno);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* a coluna marcada já mostra o toque */
+  user-select: none;
+}
+
+/* Quando todos cabem, arrastar de lado troca o mês; para cima e para baixo, a página rola. */
+.mesesQueCabem {
+  grid-auto-columns: minmax(0, 1fr);
+  touch-action: pan-y;
+}
+
+/* O foco do teclado por dentro: a área que rola cortaria o contorno de fora. */
+.meses:focus-visible {
+  outline-offset: -3px;
+}
+
+.mes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: var(--raio-pequeno);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+}
+
+.mesAtivo {
+  background: var(--cor-borda);
+  color: var(--cor-texto);
+  font-weight: var(--peso-forte);
+}
+
+.barras {
+  display: block;
+  width: 100%;
+  height: 130px;
+  border-bottom: 1px solid var(--cor-borda-campo);
+}
+
+.barraRecebeu {
+  fill: var(--cor-receita);
+}
+
+.barraGastou {
+  fill: var(--cor-destaque);
+}
+
+.letra {
+  padding: var(--espaco-1) 0;
+}
+
+/* O ano no primeiro mês e em cada janeiro. Pode passar para os lados: os vizinhos estão vazios. */
+.anoDoMes {
+  display: flex;
+  justify-content: center;
+  width: 0;
+  min-height: 20px;
+  white-space: nowrap;
+}
+
+/* ---- Para onde foi o dinheiro ---- */
+
+.categorias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ícone, nome com o percentual e valor em cima; a barra embaixo, na largura toda. */
+.categoria {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2) 0;
+  border-radius: var(--raio-pequeno);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.categoria:hover .nomeDaCategoria {
+  text-decoration: underline;
+}
+
+.nomeDaCategoria {
+  overflow-wrap: anywhere;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+.parteDaCategoria {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+}
+
+.valorDaCategoria {
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.categoria > svg {
+  grid-column: 1 / -1;
+  width: 100%;
+}

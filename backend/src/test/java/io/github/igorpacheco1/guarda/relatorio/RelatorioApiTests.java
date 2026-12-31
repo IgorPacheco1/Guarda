@@ -98,6 +98,27 @@ class RelatorioApiTests {
     }
 
     @Test
+    void aCompraParceladaMostraAParcelaAoLadoDaDescricao() throws Exception {
+        UUID cartao = jdbc.queryForObject("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento)
+                VALUES (?, 'Roxinho', 'roxo', 28, 5) RETURNING id
+                """, UUID.class, UsuarioDeTeste.ID);
+        lancar(mercado, "60.00", "2026-11-12", "Mochila");
+        lancar(mercado, "20.00", "2026-11-13", "Feira");
+        jdbc.update("""
+                INSERT INTO cartao_lancamento (usuario_id, transacao_id, cartao_id, compra_id, parcela, total_parcelas,
+                                               mes_da_fatura)
+                SELECT usuario_id, id, ?, id, CASE descricao WHEN 'Feira' THEN 1 ELSE 2 END,
+                       CASE descricao WHEN 'Feira' THEN 1 ELSE 10 END, DATE '2026-12-01'
+                FROM transacao WHERE descricao IN ('Mochila', 'Feira')
+                """, cartao);
+
+        String texto = textoDoPdf("2026-11");
+
+        assertThat(texto).contains("Mochila (parcela 2 de 10)", "Feira").doesNotContain("1 de 1");
+    }
+
+    @Test
     void lancamentosDeOutraPessoaNuncaEntram() throws Exception {
         UUID outra = UUID.randomUUID();
         jdbc.update("INSERT INTO usuario (id, email, senha_hash) VALUES (?, 'outra@email.com', '!sem-login')", outra);
