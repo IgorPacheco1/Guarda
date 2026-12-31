@@ -354,6 +354,31 @@ class IsolamentoEntreUsuariosApiTests {
         }
     }
 
+    @Test
+    void compraNoCartaoDeOutraPessoaNaoApareceNemMuda() throws Exception {
+        // #404: a Ana tem uma compra em 2x; a Bia tem só o cartão.
+        UUID cartaoDaAna = idDe(como(ana, post(CARTOES), cartao("cartao-ana")).andExpect(status().isCreated()));
+        UUID compra = idDe(como(ana, post(CARTOES + "/" + cartaoDaAna + "/compras"), compra(null, null))
+                .andExpect(status().isCreated()));
+        String daAna = CARTOES + "/compras/" + compra;
+        UUID cartaoDaBia = idDe(como(bia, post(CARTOES), cartao("cartao-bia")).andExpect(status().isCreated()));
+        como(bia, get(CARTOES)).andExpect(jsonPath("$[0].temCompras").value(false));
+
+        como(bia, get(daAna)).andExpect(status().isNotFound());
+        como(bia, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isNotFound());
+        como(bia, delete(daAna)).andExpect(status().isNotFound());
+        como(bia, post(CARTOES + "/" + cartaoDaAna + "/compras"), compra(null, null)).andExpect(status().isNotFound());
+        // O id da compra da Ana já é de um lançamento: conflito, sem dizer de quem (como na #129).
+        como(bia, post(CARTOES + "/" + cartaoDaBia + "/compras"), compra(compra, null)).andExpect(status().isConflict());
+
+        // Nem a dona consegue passar a compra para o cartão da outra.
+        como(ana, put(daAna), compra(null, cartaoDaBia)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("cartaoId"));
+        como(ana, get(daAna)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cartaoId").value(cartaoDaAna.toString()))
+                .andExpect(jsonPath("$.parcelas", hasSize(2)));
+    }
+
     // ================================================================ ids escolhidos pelo cliente
 
     @Test
@@ -432,6 +457,8 @@ class IsolamentoEntreUsuariosApiTests {
                 get(TRANSACOES), get(TRANSACOES + "/" + qualquer), post(TRANSACOES),
                 put(TRANSACOES + "/" + qualquer), delete(TRANSACOES + "/" + qualquer),
                 get(CARTOES), get(CARTOES + "/" + qualquer), post(CARTOES), put(CARTOES + "/" + qualquer),
+                post(CARTOES + "/" + qualquer + "/compras"), get(CARTOES + "/compras/" + qualquer),
+                put(CARTOES + "/compras/" + qualquer), delete(CARTOES + "/compras/" + qualquer),
                 put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
@@ -555,6 +582,14 @@ class IsolamentoEntreUsuariosApiTests {
         return """
                 {"apelido": "%s", "cor": "roxo", "diaFechamento": 28, "diaVencimento": 5, "nasProximasContas": true}
                 """.formatted(apelido);
+    }
+
+    /** Uma compra em 2x. {@code id} só ao lançar; {@code cartaoId}, só ao editar. */
+    private String compra(UUID id, UUID cartaoId) {
+        return "{" + (id == null ? "" : "\"id\": \"%s\", ".formatted(id))
+                + (cartaoId == null ? "" : "\"cartaoId\": \"%s\", ".formatted(cartaoId))
+                + "\"valor\": 40.00, \"data\": \"2026-11-02\", \"categoriaId\": \"%s\", \"parcelas\": 2}"
+                .formatted(mercado);
     }
 
     private static List<String> nomes(String json) {
