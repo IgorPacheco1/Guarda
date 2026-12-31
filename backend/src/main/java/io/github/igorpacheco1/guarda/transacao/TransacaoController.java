@@ -73,13 +73,15 @@ public class TransacaoController {
             @RequestParam(required = false) BigDecimal valorMinimo,
             @Parameter(description = "Valor máximo, incluído.", example = "500.00")
             @RequestParam(required = false) BigDecimal valorMaximo,
+            @Parameter(description = "Só as compras feitas neste cartão de crédito.")
+            @RequestParam(required = false) UUID cartaoId,
             @Parameter(description = "Número da página, começando em 1.")
             @RequestParam(defaultValue = "1") int pagina,
             @Parameter(description = "Transações por página, de 1 a "
                     + TransacaoService.TAMANHO_MAXIMO_DA_PAGINA + ".")
             @RequestParam(defaultValue = "20") int tamanho) {
         FiltroDeTransacoes filtro =
-                new FiltroDeTransacoes(de, ate, categoriaId, tipo, descricao, valorMinimo, valorMaximo);
+                new FiltroDeTransacoes(de, ate, categoriaId, tipo, descricao, valorMinimo, valorMaximo, cartaoId);
         return service.listar(filtro, pagina, tamanho);
     }
 

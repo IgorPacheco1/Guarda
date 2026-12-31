@@ -146,6 +146,59 @@ describe('acessibilidade das telas (#154)', () => {
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
+  it('Lançar no cartão, com as parcelas (#407)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes`, () => HttpResponse.json([cartao()])),
+    )
+    const { usuario } = renderizarApp('/')
+    await usuario.click(await screen.findByRole('button', { name: 'Roxinho' }))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Editar a compra inteira, com a confirmação aberta (#407)', async () => {
+    const compra = {
+      id: 'c',
+      cartaoId: cartao().id,
+      valor: 100,
+      data: '2026-11-05',
+      descricao: null,
+      categoria: transacao().categoria,
+      totalDeParcelas: 2,
+      fatura: '2026-12',
+      parcelas: [],
+    }
+    servidor.use(
+      http.get(`${API}/cartoes`, () => HttpResponse.json([cartao()])),
+      http.get(`${API}/cartoes/compras/c`, () => HttpResponse.json(compra)),
+      http.get(`${API}/transacoes/x`, () =>
+        HttpResponse.json(
+          transacao({
+            cartao: {
+              id: cartao().id,
+              apelido: 'Roxinho',
+              cor: 'roxo',
+              compraId: 'c',
+              parcela: 1,
+              totalDeParcelas: 2,
+              fatura: '2026-12',
+            },
+          }),
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/lancamentos/x')
+    await usuario.click(
+      await screen.findByRole('button', { name: 'A compra inteira' }),
+    )
+    await screen.findByLabelText('Fatura da primeira parcela')
+    await usuario.click(
+      screen.getByRole('button', { name: 'Excluir a compra inteira' }),
+    )
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
   it('Editar cartão, com erros e a confirmação aberta (#406)', async () => {
     servidor.use(
       http.get(`${API}/cartoes/:id`, () => HttpResponse.json(cartao())),

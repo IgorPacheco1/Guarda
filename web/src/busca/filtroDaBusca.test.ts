@@ -20,6 +20,7 @@ describe('filtro da busca', () => {
       valorMaximo: '5290',
       de: '2026-10-01',
       ate: '2026-10-31',
+      cartaoId: CATEGORIA,
     }
 
     const endereco = paraEndereco(filtro)
@@ -32,6 +33,7 @@ describe('filtro da busca', () => {
       valorMaximo: '52.90',
       de: '2026-10-01',
       ate: '2026-10-31',
+      cartaoId: CATEGORIA,
     })
     expect(lerDoEndereco(new URLSearchParams(endereco))).toEqual(filtro)
   })

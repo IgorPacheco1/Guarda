@@ -7,7 +7,7 @@ import io.github.igorpacheco1.guarda.limites.LimiteDeCopias;
 import io.github.igorpacheco1.guarda.limites.LimiteExcedidoException;
 import io.github.igorpacheco1.guarda.offline.dto.CopiaOfflineResponse;
 import io.github.igorpacheco1.guarda.transacao.TransacaoRepository;
-import io.github.igorpacheco1.guarda.transacao.dto.TransacaoResponse;
+import io.github.igorpacheco1.guarda.transacao.TransacaoService;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,6 +31,7 @@ import java.util.UUID;
 public class CopiaOfflineService {
 
     private final TransacaoRepository transacoes;
+    private final TransacaoService transacaoService;
     private final CategoriaRepository categorias;
     private final ContaService contas;
     private final LimiteDeCopias limite;
@@ -50,8 +51,7 @@ public class CopiaOfflineService {
                 periodo.de(),
                 periodo.ate(),
                 periodo.vencimentosAte(),
-                transacoes.listarDoPeriodo(usuarioId, periodo.de(), periodo.ate()).stream()
-                        .map(TransacaoResponse::de).toList(),
+                transacaoService.responder(transacoes.listarDoPeriodo(usuarioId, periodo.de(), periodo.ate())),
                 categorias.findVisiveis(usuarioId).stream().map(CategoriaResponse::de).toList(),
                 contas.listar(),
                 contas.vencimentos(periodo.de(), periodo.vencimentosAte()));

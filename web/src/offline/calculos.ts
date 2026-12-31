@@ -251,6 +251,7 @@ export function filtrar(
   return doPeriodoPedido.filter(
     (transacao) =>
       (!filtro.categoriaId || transacao.categoria.id === filtro.categoriaId) &&
+      (!filtro.cartaoId || transacao.cartao?.id === filtro.cartaoId) &&
       (!filtro.tipo || transacao.categoria.tipo === filtro.tipo) &&
       (!texto ||
         (transacao.descricao !== null &&

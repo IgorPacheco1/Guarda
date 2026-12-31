@@ -887,6 +887,40 @@ export interface components {
              */
             cor: string;
         };
+        NoCartao: {
+            /**
+             * Format: uuid
+             * @description O id do cartão.
+             */
+            id: string;
+            /** @example Roxinho */
+            apelido: string;
+            /**
+             * @description Nome da cor do cartão.
+             * @example roxo
+             */
+            cor: string;
+            /**
+             * Format: uuid
+             * @description O id da compra (`/cartoes/compras/{compraId}`).
+             */
+            compraId: string;
+            /**
+             * Format: int32
+             * @example 2
+             */
+            parcela: number;
+            /**
+             * Format: int32
+             * @example 10
+             */
+            totalDeParcelas: number;
+            /**
+             * @description O mês do vencimento da fatura.
+             * @example 2027-02
+             */
+            fatura: string;
+        };
         TransacaoResponse: {
             /**
              * Format: uuid
@@ -909,6 +943,8 @@ export interface components {
              */
             descricao: string | null;
             categoria: components["schemas"]["CategoriaResumo"];
+            /** @description Só nas compras no cartão de crédito: o cartão, a parcela e a fatura; senão, null. */
+            cartao: components["schemas"]["NoCartao"];
         };
         TrocarSenhaRequest: {
             /**
@@ -3069,6 +3105,8 @@ export interface operations {
                  * @example 500
                  */
                 valorMaximo?: number;
+                /** @description Só as compras feitas neste cartão de crédito. */
+                cartaoId?: string;
                 /** @description Número da página, começando em 1. */
                 pagina?: number;
                 /** @description Transações por página, de 1 a 100. */

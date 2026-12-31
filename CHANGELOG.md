@@ -10,6 +10,10 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Lançar no cartão (#407): quem tem cartão vê "Como você pagou?" no Lançar, com as parcelas de 1 a 24, o valor de cada
+  uma e a fatura em que entra. O app lembra a última forma usada. Na lista do Mês e na Busca, a compra mostra o cartão
+  e a parcela ("2 de 10"), e a Busca filtra por cartão. Ao editar, dá para mudar só a parcela ou a compra inteira, e
+  trocar de cartão ou de fatura. A API traz `cartao` em cada lançamento e aceita o filtro `cartaoId`.
 - Cartões (#406), em Conta › Cartões de crédito: quanto vence no mês somando os cartões e, em cada um, a situação da
   fatura e o limite usado. O cadastro pede só o apelido, a cor e as duas datas, e mostra em que fatura entraria uma
   compra de hoje. Dá para arquivar e, sem compras, excluir.

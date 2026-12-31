@@ -2,6 +2,9 @@ import { http, HttpResponse, type HttpHandler } from 'msw'
 import type {
   Cartao,
   CartaoEnviado,
+  Compra,
+  CompraEditada,
+  NovaCompra,
   Conta,
   ContaEnviada,
   ConfirmacaoDaImportacao,
@@ -21,10 +24,12 @@ import type {
   Vencimento,
 } from '../api/tipos.ts'
 import { faturaDaCompra, resumoDaFatura } from '../cartoes/ciclo.ts'
+import { dividirEmParcelas } from '../cartoes/parcelas.ts'
 import { validarCartao } from '../cartoes/validacao.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
 import {
   somarDias,
+  somarMeses,
   totalDeVencimentos,
   ultimoVencimento,
   vencimentosDaRegra,
@@ -33,6 +38,7 @@ import {
   dataLocal,
   formatarData,
   hoje,
+  mesVizinho,
   paraTextoDaApi,
   somarAnos,
 } from '../formatacao/datas.ts'
@@ -90,6 +96,13 @@ const cartaoNaoEncontrado = () =>
     404,
     'Cartão não encontrado',
     'Não existe cartão com o id informado.',
+  )
+
+const compraNaoEncontrada = () =>
+  problema(
+    404,
+    'Compra não encontrada',
+    'Não existe compra no cartão com o id informado.',
   )
 
 const categoriaInvalida = () =>
@@ -187,6 +200,45 @@ export function respostasDaDemonstracao(
           ? null
           : ultimoVencimento(enviada.primeiroVencimento, total),
       categoria: resumoDaCategoria(categoria(enviada.categoriaId)!),
+    }
+  }
+
+  const parcelasDaCompra = (compraId: string) =>
+    banco.transacoes
+      .filter((t) => t.cartao?.compraId === compraId)
+      .sort((a, b) => a.cartao!.parcela - b.cartao!.parcela)
+
+  /** Um lançamento por parcela, como a API (#404). A primeira usa o id da compra. */
+  function gravarCompra(
+    id: string,
+    compra: CompraEditada,
+    noCartao: CartaoDaDemonstracao,
+    escolhida: Categoria,
+  ) {
+    const { primeira, outras } = dividirEmParcelas(
+      Math.round(compra.valor * 100),
+      compra.parcelas,
+    )
+    const fatura = compra.fatura ?? faturaDaCompra(noCartao, compra.data)
+    for (let n = 0; n < compra.parcelas; n++) {
+      const daParcela: Transacao = {
+        id: n === 0 ? id : crypto.randomUUID(),
+        valor: (n === 0 ? primeira : outras) / 100,
+        data: somarMeses(compra.data, n),
+        descricao: compra.descricao?.trim() || null,
+        categoria: resumoDaCategoria(escolhida),
+        cartao: {
+          id: noCartao.id,
+          apelido: noCartao.apelido,
+          cor: noCartao.cor,
+          compraId: id,
+          parcela: n + 1,
+          totalDeParcelas: compra.parcelas,
+          fatura: mesVizinho(fatura, n),
+        },
+      }
+      banco.transacoes.push(daParcela)
+      banco.ordemDeCriacao.set(daParcela.id, banco.ordemDeCriacao.size)
     }
   }
 
@@ -463,6 +515,7 @@ export function respostasDaDemonstracao(
       const descricao = parametros.get('descricao')?.toLowerCase()
       const minimo = numero(parametros, 'valorMinimo')
       const maximo = numero(parametros, 'valorMaximo')
+      const cartaoId = parametros.get('cartaoId')
       const pagina = numero(parametros, 'pagina') ?? 1
       const tamanho = numero(parametros, 'tamanho') ?? 20
 
@@ -474,7 +527,8 @@ export function respostasDaDemonstracao(
             (!descricao ||
               (t.descricao ?? '').toLowerCase().includes(descricao)) &&
             (minimo === undefined || t.valor >= minimo) &&
-            (maximo === undefined || t.valor <= maximo),
+            (maximo === undefined || t.valor <= maximo) &&
+            (!cartaoId || t.cartao?.id === cartaoId),
         )
         .sort(maisRecentesPrimeiro)
       const inicio = (pagina - 1) * tamanho
@@ -655,6 +709,49 @@ export function respostasDaDemonstracao(
       return semConteudo()
     }),
 
+    // ---- Compras no cartão (#407) ----
+    // "compras" vem antes de ":id", senão a rota do cartão responderia por ela.
+    http.post(`${API}/cartoes/:id/compras`, async ({ request, params }) => {
+      const noCartao = cartao(String(params.id))
+      if (!noCartao) return cartaoNaoEncontrado()
+      const nova = (await request.json()) as NovaCompra
+      const id = nova.id ?? crypto.randomUUID()
+      const existente = parcelasDaCompra(id)
+      if (existente.length > 0) return HttpResponse.json(compraDe(existente))
+      const escolhida = categoria(nova.categoriaId)
+      if (!escolhida) return categoriaInvalida()
+      gravarCompra(id, { ...nova, cartaoId: noCartao.id }, noCartao, escolhida)
+      return HttpResponse.json(compraDe(parcelasDaCompra(id)), { status: 201 })
+    }),
+    http.get(`${API}/cartoes/compras/:id`, ({ params }) => {
+      const existentes = parcelasDaCompra(String(params.id))
+      return existentes.length > 0
+        ? HttpResponse.json(compraDe(existentes))
+        : compraNaoEncontrada()
+    }),
+    // Mais simples que a API: sempre divide de novo, mesmo se só a categoria mudou.
+    http.put(`${API}/cartoes/compras/:id`, async ({ request, params }) => {
+      const id = String(params.id)
+      if (parcelasDaCompra(id).length === 0) return compraNaoEncontrada()
+      const editada = (await request.json()) as CompraEditada
+      const noCartao = cartao(editada.cartaoId)
+      if (!noCartao) return cartaoNaoEncontrado()
+      const escolhida = categoria(editada.categoriaId)
+      if (!escolhida) return categoriaInvalida()
+      banco.transacoes = banco.transacoes.filter(
+        (t) => t.cartao?.compraId !== id,
+      )
+      gravarCompra(id, editada, noCartao, escolhida)
+      return HttpResponse.json(compraDe(parcelasDaCompra(id)))
+    }),
+    http.delete(`${API}/cartoes/compras/:id`, ({ params }) => {
+      const existentes = parcelasDaCompra(String(params.id))
+      if (existentes.length === 0) return compraNaoEncontrada()
+      banco.transacoes = banco.transacoes.filter((t) => !existentes.includes(t))
+      existentes.forEach((t) => banco.excluidas.add(t.id))
+      return semConteudo()
+    }),
+
     // ---- Cartões de crédito (#406) ----
     http.get(`${API}/cartoes`, () => {
       const naoLogado = exigirLogin()
@@ -696,6 +793,13 @@ export function respostasDaDemonstracao(
         existente,
         montarCartao(existente.id, enviado, existente.arquivado),
       )
+      // Os lançamentos mostram o apelido e a cor novos.
+      for (const { cartao: compra } of banco.transacoes) {
+        if (compra?.id === existente.id) {
+          compra.apelido = existente.apelido
+          compra.cor = existente.cor
+        }
+      }
       return HttpResponse.json(cartaoComFaturas(banco, existente, hoje()))
     }),
     http.put(`${API}/cartoes/:id/arquivado`, async ({ request, params }) => {
@@ -831,6 +935,29 @@ function montarCartao(
   }
 }
 
+/** Uma compra como a API devolve (#404), a partir dos lançamentos das parcelas. */
+function compraDe(parcelas: Transacao[]): Compra {
+  const [base] = parcelas
+  const compra = base.cartao!
+  return {
+    id: compra.compraId,
+    cartaoId: compra.id,
+    valor: somar(parcelas),
+    data: somarMeses(base.data, 1 - compra.parcela),
+    descricao: base.descricao,
+    categoria: base.categoria,
+    totalDeParcelas: compra.totalDeParcelas,
+    fatura: mesVizinho(compra.fatura, 1 - compra.parcela),
+    parcelas: parcelas.map((t) => ({
+      lancamentoId: t.id,
+      numero: t.cartao!.parcela,
+      valor: t.valor,
+      data: t.data,
+      fatura: t.cartao!.fatura,
+    })),
+  }
+}
+
 /** Um cartão como a API devolve (#405): com a fatura a pagar, a aberta e o limite usado. */
 export function cartaoComFaturas(
   banco: BancoDaDemonstracao,
@@ -839,8 +966,8 @@ export function cartaoComFaturas(
 ): Cartao {
   const totais = new Map<string, number>()
   for (const transacao of banco.transacoes) {
-    const compra = banco.noCartao.get(transacao.id)
-    if (compra?.cartaoId !== cartao.id) continue
+    const compra = transacao.cartao
+    if (compra?.id !== cartao.id) continue
     const valor =
       transacao.categoria.tipo === 'DESPESA'
         ? transacao.valor

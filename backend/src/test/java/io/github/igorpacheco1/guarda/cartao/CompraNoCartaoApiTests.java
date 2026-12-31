@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -157,6 +158,39 @@ class CompraNoCartaoApiTests {
         mockMvc.perform(get("/api/v1/saldo").param("de", "2026-12-01").param("ate", "2026-12-31"))
                 .andExpect(jsonPath("$.receitas").value(20.00))
                 .andExpect(jsonPath("$.despesas").value(0.0));
+    }
+
+    /** A lista do Mês, a Busca e a edição dizem o cartão, a parcela e a fatura (#407). */
+    @Test
+    void oLancamentoDizOCartaoEAParcelaEABuscaFiltraPeloCartao() throws Exception {
+        UUID id = UUID.randomUUID();
+        lancar(id, "100.00", HOJE, mercado, 3, null).andExpect(status().isCreated());
+        mockMvc.perform(post(TRANSACOES).contentType(MediaType.APPLICATION_JSON)
+                .content(lancamento("9.00", HOJE, mercado))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cartao").value(nullValue()));
+        reler();
+
+        mockMvc.perform(get(TRANSACOES)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(4)))
+                .andExpect(jsonPath("$.itens[0].cartao.id").value(cartao))
+                .andExpect(jsonPath("$.itens[0].cartao.apelido").value("Roxinho"))
+                .andExpect(jsonPath("$.itens[0].cartao.cor").value("roxo"))
+                .andExpect(jsonPath("$.itens[0].cartao.compraId").value(id.toString()))
+                .andExpect(jsonPath("$.itens[0].cartao.parcela").value(3))
+                .andExpect(jsonPath("$.itens[0].cartao.totalDeParcelas").value(3))
+                .andExpect(jsonPath("$.itens[0].cartao.fatura").value("2027-04"));
+        mockMvc.perform(get(TRANSACOES).param("cartaoId", cartao)).andExpect(jsonPath("$.itens", hasSize(3)));
+        mockMvc.perform(get(TRANSACOES).param("cartaoId", UUID.randomUUID().toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
+        mockMvc.perform(get(TRANSACOES + "/" + id)).andExpect(jsonPath("$.cartao.parcela").value(1));
+
+        // Editar só a parcela não tira ela do cartão.
+        mockMvc.perform(put(TRANSACOES + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(lancamento("40.00", HOJE, moradia)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cartao.apelido").value("Roxinho"));
+        mockMvc.perform(get("/api/v1/eu/copia-offline")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transacoes[?(@.cartao != null)]", hasSize(1)));
     }
 
     // ---------------------------------------------------------------- reenvio

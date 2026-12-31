@@ -16,6 +16,12 @@ import {
   listarCartoes,
 } from '../api/cartoes.ts'
 import {
+  atualizarCompra,
+  buscarCompra,
+  excluirCompra,
+  lancarCompra,
+} from '../api/compras.ts'
+import {
   atualizarCategoria,
   buscarCategoria,
   criarCategoria,
@@ -871,5 +877,49 @@ describe('cartões na demonstração (#406)', () => {
         criarCartao({ ...enviado, apelido: '4111 1111 1111 1111' }),
       ),
     ).toBe(400)
+  })
+
+  it('lança, edita e exclui uma compra parcelada (#407)', async () => {
+    const PRINCIPAL = 'demonstracao-cartao-principal'
+    const antes = await buscarCartao(PRINCIPAL)
+    const nova = {
+      id: 'tenis',
+      valor: 100,
+      data: '2026-11-18',
+      descricao: 'Tênis',
+      categoriaId: MERCADO,
+      parcelas: 3,
+    }
+
+    const compra = await lancarCompra(PRINCIPAL, nova)
+    await lancarCompra(PRINCIPAL, nova) // reenvio: não duplica
+    expect(compra.parcelas.map((p) => p.valor)).toEqual([33.34, 33.33, 33.33])
+    expect(compra.parcelas.map((p) => p.data)).toEqual([
+      '2026-11-18',
+      '2026-12-18',
+      '2027-01-18',
+    ])
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBeCloseTo(
+      antes.limiteUsado + 100,
+    )
+    const doCartao = await listarTransacoes({
+      cartaoId: PRINCIPAL,
+      descricao: 'tênis',
+    })
+    expect(doCartao.itens.map((t) => t.cartao?.parcela)).toEqual([3, 2, 1])
+
+    await atualizarCompra('tenis', {
+      ...nova,
+      cartaoId: 'demonstracao-cartao-loja',
+      valor: 50,
+      parcelas: 2,
+    })
+    const editada = await buscarCompra('tenis')
+    expect(editada).toMatchObject({ valor: 50, totalDeParcelas: 2 })
+    expect(editada.parcelas).toHaveLength(2)
+
+    await excluirCompra('tenis')
+    expect(await statusDoErro(buscarCompra('tenis'))).toBe(404)
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBe(antes.limiteUsado)
   })
 })

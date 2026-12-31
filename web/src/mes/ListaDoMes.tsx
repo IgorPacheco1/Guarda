@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import type { Transacao } from '../api/tipos.ts'
+import { MarcaDoCartao } from '../cartoes/MarcaDoCartao.tsx'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { formatarDiaDaLista } from '../formatacao/datas.ts'
 import { agruparPorDia } from './agrupamento.ts'
@@ -60,6 +61,9 @@ export function ListaDoMes({
                         <span className={styles.descricao}>
                           {transacao.descricao}
                         </span>
+                      )}
+                      {transacao.cartao && (
+                        <MarcaDoCartao cartao={transacao.cartao} />
                       )}
                     </div>
                   </div>

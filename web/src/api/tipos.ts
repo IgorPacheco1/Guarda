@@ -17,11 +17,22 @@ export type NovaCategoria = Esquemas['CriarCategoriaRequest']
 export type CategoriaEditada = Esquemas['AtualizarCategoriaRequest']
 
 export type CategoriaResumo = Esquemas['CategoriaResumo']
-export type Transacao = Esquemas['TransacaoResponse']
+/** O cartão, a parcela e a fatura de uma compra no cartão (#407, ADR-0045). */
+export type NoCartao = Esquemas['NoCartao']
+/**
+ * Um lançamento. O `cartao` vem `null` nos que não são de cartão (o OpenAPI não diz que ele pode ser
+ * nulo), e não existe na cópia que o aparelho guardou antes da #407.
+ */
+export type Transacao = Omit<Esquemas['TransacaoResponse'], 'cartao'> & {
+  cartao?: NoCartao | null
+}
 export type NovaTransacao = Esquemas['CriarTransacaoRequest']
 export type TransacaoEditada = Esquemas['TransacaoRequest']
 /** Uma página da listagem de transações (#92): itens, número da página e se tem mais. */
-export type PaginaDeTransacoes = Esquemas['PaginaResponseTransacaoResponse']
+export type PaginaDeTransacoes = Omit<
+  Esquemas['PaginaResponseTransacaoResponse'],
+  'itens'
+> & { itens: Transacao[] }
 
 export type Saldo = Esquemas['SaldoResponse']
 
@@ -94,6 +105,10 @@ export type SituacaoDaFatura = ResumoDaFatura['situacao']
 export type Cartao = Omit<Esquemas['CartaoResponse'], 'faturaAPagar'> & {
   faturaAPagar: ResumoDaFatura | null
 }
+/** Uma compra no cartão com as parcelas (#404). Cada parcela é um lançamento. */
+export type Compra = Esquemas['CompraResponse']
+export type NovaCompra = Esquemas['LancarCompraRequest']
+export type CompraEditada = Esquemas['EditarCompraRequest']
 /** O que se manda para criar ou editar um cartão. Não há campo para o número dele. */
 export type CartaoEnviado = Esquemas['CartaoRequest']
 
@@ -103,9 +118,10 @@ export type CartaoEnviado = Esquemas['CartaoRequest']
  */
 export type CopiaOffline = Omit<
   Esquemas['CopiaOfflineResponse'],
-  'vencimentos'
+  'vencimentos' | 'transacoes'
 > & {
   vencimentos: Vencimento[]
+  transacoes: Transacao[]
 }
 
 export type Problema = Esquemas['Problema']
