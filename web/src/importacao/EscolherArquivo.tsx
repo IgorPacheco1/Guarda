@@ -1,7 +1,7 @@
 import { CreditCard, FileText, ShieldCheck, Table, Upload } from 'lucide-react'
-import { useId, useState, type ChangeEvent } from 'react'
+import { useId, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { fazerPrevia } from '../api/importacao.ts'
+import { fazerPrevia, type FaturaDoArquivo } from '../api/importacao.ts'
 import type { PreviaDaImportacao } from '../api/tipos.ts'
 import formulario from '../componentes/Formulario.module.css'
 import conta from '../conta/Conta.module.css'
@@ -14,6 +14,10 @@ import {
 } from './mensagens.ts'
 
 type Props = {
+  /** A fatura escolhida (#410), ou `null` para o extrato da conta. */
+  naFatura: FaturaDoArquivo | null
+  /** "De onde é o arquivo?", para quem tem cartão. */
+  children?: ReactNode
   aoLer: (arquivo: File, previa: PreviaDaImportacao) => void
   aoPedirColunas: (arquivo: File, primeirasLinhas: string[][]) => void
 }
@@ -22,7 +26,12 @@ type Props = {
  * Passo 1 da importação (#277): escolher o extrato. Ao escolher, o arquivo já vai para a prévia;
  * um CSV que o servidor não reconhece leva para "Indicar as colunas".
  */
-export function EscolherArquivo({ aoLer, aoPedirColunas }: Props) {
+export function EscolherArquivo({
+  naFatura,
+  children,
+  aoLer,
+  aoPedirColunas,
+}: Props) {
   const id = useId()
   const [lendo, setLendo] = useState(false)
   const [erro, setErro] = useState<string>()
@@ -39,7 +48,7 @@ export function EscolherArquivo({ aoLer, aoPedirColunas }: Props) {
 
     setLendo(true)
     try {
-      aoLer(arquivo, await fazerPrevia(arquivo))
+      aoLer(arquivo, await fazerPrevia(arquivo, undefined, naFatura))
     } catch (falha) {
       if (ehCsvNaoReconhecido(falha)) {
         aoPedirColunas(arquivo, falha.primeirasLinhas)
@@ -60,6 +69,7 @@ export function EscolherArquivo({ aoLer, aoPedirColunas }: Props) {
       <Link to="/conta/importar/como-baixar" className={styles.comoBaixar}>
         Como baixar o extrato do seu banco
       </Link>
+      {children}
 
       {/* O campo do arquivo fica escondido; a área toda é o rótulo dele, e o foco do teclado
           aparece nela. Sem "accept": alguns celulares não reconhecem o .ofx e escondem o

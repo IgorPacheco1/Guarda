@@ -21,6 +21,7 @@ export function LinhaDaRevisao({ item, aoMarcar, aoTrocarCategoria }: Props) {
   const { linha, categoria, marcado } = item
   const descricao = linha.descricao?.trim() || 'Sem descrição'
   const motivo = motivoDaRevisao(item)
+  const { parcela, totalDeParcelas = 1 } = linha
 
   return (
     <li className={styles.linhaDaRevisao} data-marcado={marcado || undefined}>
@@ -34,7 +35,10 @@ export function LinhaDaRevisao({ item, aoMarcar, aoTrocarCategoria }: Props) {
       />
       <label htmlFor={id} className={styles.textoDaLinha}>
         <span className={styles.descricaoDaLinha}>{descricao}</span>
-        <span className={styles.dataDaLinha}>{formatarData(linha.data)}</span>
+        <span className={styles.dataDaLinha}>
+          {formatarData(linha.data)}
+          {totalDeParcelas > 1 && ` · Parcela ${parcela} de ${totalDeParcelas}`}
+        </span>
       </label>
       <span
         className={`${styles.valorDaLinha} ${linha.tipo === 'RECEITA' ? styles.receita : ''}`}
