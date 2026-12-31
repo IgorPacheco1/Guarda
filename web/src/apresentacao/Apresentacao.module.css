@@ -1,0 +1,257 @@
+/* Apresentação das funções (#433): tela cheia, sem a navegação. */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  width: 100%;
+  max-width: 460px;
+  min-height: calc(100dvh - var(--altura-da-faixa, 0px));
+  margin: 0 auto;
+  padding: calc(var(--espaco-3) + env(safe-area-inset-top)) var(--espaco-pagina)
+    calc(var(--espaco-6) + env(safe-area-inset-bottom));
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  min-height: var(--altura-toque);
+}
+
+.progresso {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.traco {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-borda);
+}
+
+.tracoFeito {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-destaque);
+}
+
+.pular {
+  min-width: 64px;
+  min-height: var(--altura-toque);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  text-align: right;
+  cursor: pointer;
+}
+
+/* O passo atual. O React recria este bloco a cada passo (key), e a entrada roda de novo. */
+.passo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--espaco-6);
+  animation: aparecer var(--duracao-media) var(--curva-padrao);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+.quadro {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  max-height: 520px;
+  padding: var(--espaco-6);
+  border-radius: 28px;
+  background: var(--cor-destaque);
+}
+
+.exemplo {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+
+/* Altura de um título de duas linhas e um texto de três: o quadro não pula de um passo para o outro. */
+.explicacao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  min-height: 152px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--texto-titulo);
+  font-weight: var(--peso-titulo);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* O título recebe o foco ao trocar de passo, para o leitor de tela ler; o contorno só atrapalharia. */
+.titulo:focus {
+  outline: none;
+}
+
+.texto {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+}
+
+.botoes {
+  display: flex;
+  gap: var(--espaco-3);
+}
+
+/* ---- Os desenhos ---- */
+
+.legenda {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+}
+
+.urgente {
+  color: var(--cor-destaque);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+.valorGrande {
+  font-size: var(--texto-valor);
+  font-weight: var(--peso-titulo);
+  line-height: 1.3;
+}
+
+.valorMedio {
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+}
+
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2) 0 var(--espaco-4);
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  height: 38px;
+  padding: 0 var(--espaco-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-superficie);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-forte);
+}
+
+.opcao.escolhida {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.ponto {
+  display: block;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-da-categoria);
+}
+
+.botaoDeExemplo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--raio-medio);
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+  font-weight: var(--peso-titulo);
+}
+
+.topoDoExemplo {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding-bottom: var(--espaco-3);
+}
+
+.rosca {
+  flex-shrink: 1;
+  width: clamp(72px, 26vw, 120px);
+}
+
+.fatia {
+  fill: none;
+  stroke: var(--cor-da-categoria);
+  stroke-width: 18;
+}
+
+.cartao {
+  flex-shrink: 0;
+  width: 48px;
+  height: 32px;
+  border-radius: 7px;
+  background: var(--cor-da-categoria);
+}
+
+.tituloDoExemplo {
+  font-size: var(--texto-secao);
+  font-weight: var(--peso-titulo);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: 10px 0;
+}
+
+.linha + .linha,
+.topoDoExemplo + .linha {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.textos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tituloDaLinha {
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+.valorDaLinha {
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+  white-space: nowrap;
+}
+
+.iconeDoDado {
+  flex-shrink: 0;
+  color: var(--cor-destaque);
+}

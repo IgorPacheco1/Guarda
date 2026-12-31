@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Apresentação das funções (#433): cinco passos curtos, com exemplos do app, na primeira vez que a pessoa abre o app
+  neste aparelho; dá para pular. Quem já usa também vê uma vez e, nas próximas versões, só o que for novo. Na Conta,
+  "O que o Guardá faz" lista todas as funções e deixa rever a apresentação.
 - Cartão na exportação, no PDF e na política de privacidade (#412): o .zip traz `cartoes.csv` e `faturas_pagas.csv`, e o
   `transacoes.csv` ganha o cartão, a parcela e a fatura, no fim de cada linha. O PDF do mês mostra a parcela ao lado da
   descrição. A política de privacidade diz o que o app guarda do cartão e o que ele nunca pede.

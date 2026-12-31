@@ -1,3 +1,4 @@
+import { CHAVE_DA_APRESENTACAO } from '../apresentacao/edicoes.ts'
 import { CHAVE_ESCONDER_VALORES } from './esconderValores.ts'
 import { CHAVE_FORMA_DE_PAGAR } from './formaDePagar.ts'
 import { CHAVE_OPCOES_DO_CALENDARIO } from './opcoesDoCalendario.ts'
@@ -15,6 +16,7 @@ export function apagarPreferencias(): void {
     window.localStorage.removeItem(CHAVE_VISAO_DAS_CONTAS)
     window.localStorage.removeItem(CHAVE_OPCOES_DO_CALENDARIO)
     window.localStorage.removeItem(CHAVE_FORMA_DE_PAGAR)
+    window.localStorage.removeItem(CHAVE_DA_APRESENTACAO)
   } catch {
     // Sem localStorage, não havia nada guardado.
   }

@@ -455,6 +455,21 @@ button.linha {
   gap: var(--espaco-2);
 }
 
+/* Link com cara de botão secundário ("Ver a apresentação", #433). */
+.linkEmBotao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: 48px;
+  border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
+  border-radius: var(--raio-medio);
+  color: var(--cor-texto);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+}
+
 .legendaDaExportacao {
   margin: 0;
   color: var(--cor-texto-secundario);

@@ -596,7 +596,8 @@ todos os meses de uma vez. Planejamento na #395. O Telegram, que era o M12, saiu
 | 16 | Importar a fatura (#410) | A fatura entra num cartão, sem contar duas vezes |
 | 17 | Cartão sem internet (#411) | Lançar pela fila e ver pela cópia |
 | 18 | Exportação e privacidade (#412) | Cartão na exportação, no PDF e na política |
-| 19 | Revisão e v1.1.0 (#413) | Revisão de segurança, ensaio das migrations e release |
+| 19 | Apresentação das funções (#433) | Cinco passos na primeira vez e "O que o Guardá faz", na Conta |
+| 20 | Revisão e v1.1.0 (#413) | Revisão de segurança, ensaio das migrations e release |
 
 ### Fora do M12
 
