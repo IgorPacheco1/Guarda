@@ -1,5 +1,5 @@
 import { CalendarPlus, ChevronLeft } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
 import { baixarCalendario, type OpcoesDoCalendario } from '../api/contas.ts'
@@ -7,6 +7,10 @@ import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import formulario from '../componentes/Formulario.module.css'
 import { MENSAGEM_SEM_CONEXAO } from '../contas/conexao.ts'
 import styles from '../contas/Contas.module.css'
+import {
+  buscarLembretesDosCartoes,
+  type LembreteDoCartao,
+} from '../contas/faturasNasContas.ts'
 import {
   aparelhoAtual,
   escolherCaminho,
@@ -62,6 +66,20 @@ export function AdicionarAoCalendarioPagina() {
   const hoje = calcularHoje()
   const periodo = useMemo(() => periodoDaTela(hoje), [hoje])
   const { estado } = useVencimentos(periodo)
+  // As faturas dos cartões (#409); `null` enquanto não chegam. Se falhar, a prévia fica só com as contas:
+  // o arquivo vem pronto do servidor de qualquer jeito.
+  const [cartoes, setCartoes] = useState<LembreteDoCartao[] | null>(null)
+  useEffect(() => {
+    let ativo = true
+    buscarLembretesDosCartoes(periodo, hoje)
+      .catch(() => [])
+      .then((lembretes) => {
+        if (ativo) setCartoes(lembretes)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [periodo, hoje])
   const [opcoes, setOpcoes] = useState<OpcoesDoCalendario>(
     lerOpcoesDoCalendario,
   )
@@ -91,9 +109,10 @@ export function AdicionarAoCalendarioPagina() {
   const nenhumTipo = !opcoes.aPagar && !opcoes.aReceber
   const eventos =
     estado.situacao === 'pronto'
-      ? eventosDoCalendario(estado.vencimentos, opcoes, hoje)
+      ? eventosDoCalendario(estado.vencimentos, opcoes, hoje, cartoes ?? [])
       : []
-  const semContas = estado.situacao === 'pronto' && eventos.length === 0
+  const semContas =
+    estado.situacao === 'pronto' && cartoes !== null && eventos.length === 0
   const semConexao =
     estado.situacao === 'erro' && estado.mensagem === MENSAGEM_SEM_CONEXAO
 

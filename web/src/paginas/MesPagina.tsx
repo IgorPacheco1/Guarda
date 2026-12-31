@@ -12,6 +12,7 @@ import {
   type Mes,
 } from '../formatacao/datas.ts'
 import { CartaoDoSaldo } from '../mes/CartaoDoSaldo.tsx'
+import { CartoesNoMes } from '../mes/CartoesNoMes.tsx'
 import { GastoPorDia } from '../mes/GastoPorDia.tsx'
 import { LinkDaVisaoGeral } from '../mes/LinkDaVisaoGeral.tsx'
 import { ListaDoMes } from '../mes/ListaDoMes.tsx'
@@ -159,6 +160,7 @@ export function MesPagina() {
               aoTentarDeNovo={gastoPorDia.tentarDeNovo}
             />
           )}
+          {mes === mesAtual() && <CartoesNoMes />}
           {temLancamentos && (
             <ResumoPorCategoria
               dados={resumo.dados}

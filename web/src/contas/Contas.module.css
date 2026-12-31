@@ -361,6 +361,13 @@
   border-top: 1px solid var(--cor-borda);
 }
 
+/* A linha inteira é um link, no bloco "Cartões" do Mês (#409). */
+.linhaComLink {
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+}
+
 /* Os textos ocupam o espaço que sobra; o valor e o botão ficam do tamanho deles. */
 .linhaDoCartao > :nth-child(2) {
   flex: 1;
@@ -416,6 +423,13 @@
   border: none;
   background: var(--cor-destaque);
   color: var(--cor-no-destaque);
+}
+
+/* "Ver fatura" (#409) é um link com a cara do botão de pagar. */
+.verFatura {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .erroDasContas {

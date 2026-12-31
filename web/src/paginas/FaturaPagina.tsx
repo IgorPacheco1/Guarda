@@ -13,6 +13,12 @@ import mes from '../mes/Mes.module.css'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
 import { lerEsconderValores } from '../preferencias/esconderValores.ts'
 
+/** O que quem abre a tela manda junto. */
+type EstadoRecebido = {
+  voltarPara?: string
+  esconderValores?: boolean
+} | null
+
 /**
  * A fatura de um cartão (#408, protótipo 8 do M12): `/cartoes/:id?fatura=2027-01`. As setas passam de uma
  * fatura para outra; o mês fica no endereço, como na tela do Mês, para voltar de um lançamento ao mesmo
@@ -29,10 +35,9 @@ export function FaturaPagina() {
 
   // Quem escondeu os valores em Cartões chega aqui com eles escondidos.
   const { state } = useLocation()
+  const recebido = state as EstadoRecebido
   const [visiveis, setVisiveis] = useState(
-    () =>
-      !(state as { esconderValores?: boolean } | null)?.esconderValores &&
-      !lerEsconderValores(),
+    () => !recebido?.esconderValores && !lerEsconderValores(),
   )
   const valores = useMemo(
     () => ({ visiveis, alternar: () => setVisiveis((v) => !v) }),
@@ -61,9 +66,10 @@ export function FaturaPagina() {
 
   return (
     <ContextoDosValores value={valores}>
-      <Link to="/cartoes" className={editar.voltar}>
+      {/* Quem veio do Mês ou das Contas (#409) volta para lá. */}
+      <Link to={recebido?.voltarPara ?? '/cartoes'} className={editar.voltar}>
         <ChevronLeft aria-hidden="true" size={20} />
-        Voltar para Cartões
+        {recebido?.voltarPara ? 'Voltar' : 'Voltar para Cartões'}
       </Link>
       <div className={styles.topo}>
         <CabecalhoPagina titulo={cartao?.apelido ?? 'Fatura'} />
