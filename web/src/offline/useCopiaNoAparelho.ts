@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   aoMudarACopia,
+  lerCartoes,
   lerContas,
   lerInfo,
   lerTodasAsTransacoes,
@@ -15,14 +16,16 @@ export type CopiaNoAparelho =
       info: InfoDaCopia
       lancamentos: number
       contas: number
+      cartoes: number
     }
 
 async function ler(): Promise<CopiaNoAparelho> {
   const info = await lerInfo()
   if (!info) return { situacao: 'vazia' }
-  const [transacoes, contas] = await Promise.all([
+  const [transacoes, contas, cartoes] = await Promise.all([
     lerTodasAsTransacoes(),
     lerContas(),
+    lerCartoes(),
   ])
   if (!transacoes || !contas) return { situacao: 'vazia' }
   return {
@@ -30,12 +33,14 @@ async function ler(): Promise<CopiaNoAparelho> {
     info,
     lancamentos: transacoes.length,
     contas: contas.contas.length,
+    // Uma cópia de antes da #411 não tem os cartões.
+    cartoes: cartoes?.cartoes.length ?? 0,
   }
 }
 
 /**
  * O que está guardado neste aparelho, para a tela Dados neste aparelho (#340): o período, quando
- * foi atualizado e quantos lançamentos e contas. Lê de novo quando a cópia muda ou é apagada.
+ * foi atualizado e quantos lançamentos, contas e cartões. Lê de novo quando a cópia muda ou é apagada.
  * As quantidades saem decifrando a cópia: não ficam gravadas em texto puro.
  */
 export function useCopiaNoAparelho(): CopiaNoAparelho {

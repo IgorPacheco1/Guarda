@@ -347,6 +347,8 @@ export const COPIA_VAZIA = {
   categorias: [],
   contas: [],
   vencimentos: [],
+  cartoes: [],
+  faturas: [],
 }
 
 export function sessaoPadrao() {

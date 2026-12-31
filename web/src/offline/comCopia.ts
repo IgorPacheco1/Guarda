@@ -1,3 +1,9 @@
+import {
+  buscarCartao,
+  buscarFatura,
+  listarCartoes,
+  listarFaturasDoPeriodo,
+} from '../api/cartoes.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import { listarVencimentos } from '../api/contas.ts'
 import {
@@ -7,6 +13,9 @@ import {
 } from '../api/resumo.ts'
 import { buscarSaldo } from '../api/saldo.ts'
 import type {
+  Cartao,
+  Fatura,
+  FaturaDoPeriodo,
   PaginaDeTransacoes,
   Periodo,
   Resumo,
@@ -17,9 +26,10 @@ import type {
   Vencimento,
 } from '../api/tipos.ts'
 import { listarTransacoes, type FiltroDeTransacoes } from '../api/transacoes.ts'
-import { hoje } from '../formatacao/datas.ts'
+import { hoje, type Mes } from '../formatacao/datas.ts'
 import * as calculos from './calculos.ts'
 import {
+  lerCartoes,
   lerContas,
   lerInfo,
   lerMes,
@@ -227,6 +237,72 @@ export function listarVencimentosOuCopia(
         ),
         daCopia: true,
       }
+    },
+  )
+}
+
+/* ---------------------------------------------------- cartões (#411) */
+
+export function listarCartoesOuCopia(): Promise<Cartao[]> {
+  return comCopia(listarCartoes, async () => {
+    const guardados = await lerCartoes()
+    return guardados?.cartoes.map((c) =>
+      calculos.cartao(c, guardados.faturas, hoje()),
+    )
+  })
+}
+
+export function buscarCartaoOuCopia(id: string): Promise<Cartao> {
+  return comCopia(
+    () => buscarCartao(id),
+    async () => {
+      const guardados = await lerCartoes()
+      const encontrado = guardados?.cartoes.find((c) => c.id === id)
+      return (
+        guardados &&
+        encontrado &&
+        calculos.cartao(encontrado, guardados.faturas, hoje())
+      )
+    },
+  )
+}
+
+/** Uma fatura. A cópia vai de 12 meses atrás a 3 meses à frente: fora disso, `ErroForaDaCopia`. */
+export function buscarFaturaOuCopia(id: string, mes: Mes): Promise<Fatura> {
+  return comCopia(
+    () => buscarFatura(id, mes),
+    async () => {
+      const info = await lerInfo()
+      const guardados = await lerCartoes()
+      const cartao = guardados?.cartoes.find((c) => c.id === id)
+      if (!info || !guardados || !cartao) return undefined
+      if (mes < info.de.slice(0, 7) || mes > info.vencimentosAte.slice(0, 7)) {
+        return undefined
+      }
+      return calculos.fatura(cartao, guardados.faturas, mes, hoje())
+    },
+  )
+}
+
+/**
+ * As faturas entre as contas. Uma cópia de antes da #411 não tem os cartões: volta vazio, em vez de esconder
+ * as contas, que ela tem.
+ */
+export function listarFaturasDoPeriodoOuCopia(
+  periodo: Periodo,
+): Promise<FaturaDoPeriodo[]> {
+  return comCopia(
+    () => listarFaturasDoPeriodo(periodo),
+    async () => {
+      const guardados = await lerCartoes()
+      return guardados
+        ? calculos.faturasDoPeriodo(
+            guardados.cartoes,
+            guardados.faturas,
+            periodo,
+            hoje(),
+          )
+        : []
     },
   )
 }

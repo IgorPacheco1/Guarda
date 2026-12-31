@@ -128,8 +128,9 @@ export type CartaoEnviado = Esquemas['CartaoRequest']
  */
 export type CopiaOffline = Omit<
   Esquemas['CopiaOfflineResponse'],
-  'vencimentos' | 'transacoes'
+  'vencimentos' | 'transacoes' | 'cartoes'
 > & {
+  cartoes: Cartao[]
   vencimentos: Vencimento[]
   transacoes: Transacao[]
 }
