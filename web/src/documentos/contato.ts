@@ -2,4 +2,4 @@
 export const EMAIL_DE_CONTATO = 'contato@guaraapp.com.br'
 
 /** Data da versão dos dois documentos. Mude junto com qualquer mudança no texto deles. */
-export const VERSAO_DOS_DOCUMENTOS = '24 de dezembro de 2026'
+export const VERSAO_DOS_DOCUMENTOS = '31 de dezembro de 2026'

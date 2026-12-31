@@ -37,6 +37,9 @@ describe('Exportar meus dados (#269)', () => {
       screen.getByRole('heading', { level: 1, name: 'Exportar meus dados' }),
     ).toBeInTheDocument()
     expect(screen.getByText('transacoes.csv')).toBeInTheDocument()
+    expect(
+      screen.getByText('cartoes.csv e faturas_pagas.csv'),
+    ).toBeInTheDocument()
     expect(screen.getByText('categorias.csv')).toBeInTheDocument()
     expect(screen.getByText('LEIAME.txt')).toBeInTheDocument()
   })

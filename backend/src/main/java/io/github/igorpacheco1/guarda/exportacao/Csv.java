@@ -28,6 +28,9 @@ final class Csv {
      */
     private static final String INICIOS_PERIGOSOS = "=+-@\t\r";
 
+    /** O mês da fatura: {@code 01/2027}. */
+    private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MM/yyyy");
+
     private Csv() {
     }
 
@@ -61,6 +64,11 @@ final class Csv {
     /** {@code 1234.5} vira {@code 1234,50}: sempre duas casas e sem separador de milhar, que a planilha leria errado. */
     static String valor(BigDecimal valor) {
         return valor.setScale(2).toPlainString().replace('.', ',');
+    }
+
+    /** {@code 2027-01-01} vira {@code 01/2027}; {@code null} (fora do cartão), vazio. */
+    static String mes(LocalDate mes) {
+        return mes == null ? "" : MES.format(mes);
     }
 
     /** {@code 2026-11-03} vira {@code 03/11/2026}. */

@@ -664,7 +664,7 @@ export interface paths {
         };
         /**
          * Exportar todos os dados
-         * @description Um .zip com transacoes.csv, categorias.csv e LEIAME.txt, no padrão brasileiro (UTF-8 com BOM, separador ';', vírgula decimal). Gerado na hora e não guardado no servidor.
+         * @description Um .zip com transacoes.csv, categorias.csv, cartoes.csv, faturas_pagas.csv e LEIAME.txt, no padrão brasileiro (UTF-8 com BOM, separador ';', vírgula decimal). Gerado na hora e não guardado no servidor.
          */
         get: operations["exportar"];
         put?: never;

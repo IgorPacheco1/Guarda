@@ -34,8 +34,19 @@ export function PoliticaDePrivacidadePagina() {
           para outro fim.
         </li>
         <li>
-          <strong>O extrato que você importa:</strong> é lido e descartado na
-          hora. Ficam só os lançamentos que você confirmar.
+          <strong>Seus cartões de crédito:</strong> o apelido, a cor, os dias de
+          fechamento e de vencimento, o limite (se você informar), as compras e
+          quais faturas você marcou como pagas. Servem para mostrar quanto vem
+          em cada fatura.{' '}
+          <strong>
+            Nunca pedimos nem guardamos o número, a validade ou o código do
+            cartão
+          </strong>
+          , e o apelido recusa um número de cartão digitado por engano.
+        </li>
+        <li>
+          <strong>O extrato ou a fatura que você importa:</strong> é lido e
+          descartado na hora. Ficam só os lançamentos que você confirmar.
         </li>
         <li>
           <strong>Segurança:</strong> o endereço de internet (IP) e as
@@ -43,9 +54,9 @@ export function PoliticaDePrivacidadePagina() {
         </li>
       </ul>
       <p>
-        Não pedimos CPF, foto, localização, contatos nem a senha do seu banco.
-        Evite escrever dados de outras pessoas ou informações de saúde nas
-        descrições: o app não precisa delas.
+        Não pedimos CPF, foto, localização, contatos, dados do cartão que sirvam
+        para comprar nem a senha do seu banco. Evite escrever dados de outras
+        pessoas ou informações de saúde nas descrições: o app não precisa delas.
       </p>
       <p>
         Pela Lei Geral de Proteção de Dados (LGPD), usamos os dados da conta e
@@ -92,8 +103,8 @@ export function PoliticaDePrivacidadePagina() {
         <li>
           No aparelho ficam as suas preferências, seu nome e e-mail, a lista de
           categorias, os lançamentos que ainda não foram enviados e, com “Ver
-          sem internet” ligado, uma cópia criptografada dos últimos 12 meses.
-          Sair da conta apaga tudo isso.
+          sem internet” ligado, uma cópia criptografada dos últimos 12 meses,
+          com os seus cartões e as faturas. Sair da conta apaga tudo isso.
         </li>
       </ul>
 
@@ -125,7 +136,10 @@ export function PoliticaDePrivacidadePagina() {
       <h2>Seus direitos</h2>
       <p>No próprio app, na aba Conta, você pode:</p>
       <ul>
-        <li>ver e corrigir seu nome, seus lançamentos e suas categorias;</li>
+        <li>
+          ver e corrigir seu nome, seus lançamentos, suas categorias e seus
+          cartões;
+        </li>
         <li>levar tudo com você, em “Exportar meus dados”;</li>
         <li>
           excluir a conta e os dados, em “Seus dados e privacidade”, sem pedir a

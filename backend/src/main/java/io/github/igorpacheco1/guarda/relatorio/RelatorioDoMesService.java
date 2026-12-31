@@ -4,6 +4,8 @@ import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.transacao.TotaisDoPeriodo;
 import io.github.igorpacheco1.guarda.transacao.TransacaoRepository;
+import io.github.igorpacheco1.guarda.transacao.TransacaoService;
+import io.github.igorpacheco1.guarda.transacao.dto.TransacaoResponse;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class RelatorioDoMesService {
     static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private final TransacaoRepository transacoes;
+    private final TransacaoService transacaoService;
     private final UsuarioAtual usuarioAtual;
     private final PdfDoMes pdf;
     private final Clock clock;
@@ -58,11 +61,20 @@ public class RelatorioDoMesService {
         var categorias = transacoes.somarPorCategoria(usuarioId, de, ate).stream()
                 .map(c -> new DadosDoMes.Categoria(c.getNome(), TipoCategoria.valueOf(c.getTipo()), c.getTotal()))
                 .toList();
-        var lancamentos = transacoes.listarDoPeriodo(usuarioId, de, ate).stream()
-                .map(t -> new DadosDoMes.Lancamento(t.getData(), t.getCategoria().getNome(),
-                        t.getCategoria().getTipo(), t.getValor(), t.getDescricao()))
+        var lancamentos = transacaoService.responder(transacoes.listarDoPeriodo(usuarioId, de, ate)).stream()
+                .map(t -> new DadosDoMes.Lancamento(t.data(), t.categoria().nome(), t.categoria().tipo(), t.valor(),
+                        descricaoComParcela(t.descricao(), t.cartao())))
                 .toList();
         return pdf.gerar(new DadosDoMes(mes, LocalDateTime.now(clock.withZone(FUSO)),
                 totais.getReceitas(), totais.getDespesas(), categorias, lancamentos));
+    }
+
+    /** "Mochila (parcela 2 de 10)" (#412). À vista ou fora do cartão, só a descrição. */
+    static String descricaoComParcela(String descricao, TransacaoResponse.NoCartao cartao) {
+        if (cartao == null || cartao.totalDeParcelas() == 1) {
+            return descricao;
+        }
+        String qual = cartao.parcela() + " de " + cartao.totalDeParcelas();
+        return descricao == null ? "Parcela " + qual : descricao + " (parcela " + qual + ")";
     }
 }

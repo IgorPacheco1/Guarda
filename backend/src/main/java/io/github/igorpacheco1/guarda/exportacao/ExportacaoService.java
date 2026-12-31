@@ -1,5 +1,7 @@
 package io.github.igorpacheco1.guarda.exportacao;
 
+import io.github.igorpacheco1.guarda.cartao.Cartao;
+import io.github.igorpacheco1.guarda.cartao.CartaoRepository;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.CategoriaRepository;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
@@ -20,10 +22,13 @@ import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -44,6 +49,8 @@ public class ExportacaoService {
 
     static final String TRANSACOES = "transacoes.csv";
     static final String CATEGORIAS = "categorias.csv";
+    static final String CARTOES = "cartoes.csv";
+    static final String FATURAS_PAGAS = "faturas_pagas.csv";
     static final String LEIAME = "LEIAME.txt";
 
     /** Quantas linhas o banco manda de cada vez. Sem isso, o driver do PostgreSQL traz tudo de uma vez. */
@@ -59,15 +66,28 @@ public class ExportacaoService {
      * (ADR-0025, ADR-0034). Em ordem de data, como num extrato.
      */
     private static final String SQL_TRANSACOES = """
-            SELECT t.data, c.tipo, c.nome AS categoria, t.valor, t.descricao, t.criado_em
+            SELECT t.data, c.tipo, c.nome AS categoria, t.valor, t.descricao, t.criado_em,
+                   k.apelido, l.parcela, l.total_parcelas, l.mes_da_fatura
             FROM transacao t
             JOIN categoria c ON c.id = t.categoria_id
+            LEFT JOIN cartao_lancamento l ON l.transacao_id = t.id AND l.usuario_id = t.usuario_id
+            LEFT JOIN cartao k ON k.id = l.cartao_id AND k.usuario_id = l.usuario_id
             WHERE t.usuario_id = ?
             ORDER BY t.data, t.criado_em, t.id
             """;
 
+    /** As faturas que a pessoa marcou como pagas (#412). O total é o da hora em que ela marcou. */
+    private static final String SQL_FATURAS_PAGAS = """
+            SELECT k.apelido, p.mes_da_fatura, p.paga_em, p.total
+            FROM cartao_fatura_paga p
+            JOIN cartao k ON k.id = p.cartao_id AND k.usuario_id = p.usuario_id
+            WHERE p.usuario_id = ?
+            ORDER BY p.mes_da_fatura, LOWER(k.apelido), k.id
+            """;
+
     private final JdbcTemplate jdbc;
     private final CategoriaRepository categorias;
+    private final CartaoRepository cartoes;
     private final UsuarioAtual usuarioAtual;
 
     /**
@@ -88,6 +108,14 @@ public class ExportacaoService {
         escreverCategorias(texto, usuarioId);
         terminar(texto, zip);
 
+        zip.putNextEntry(new ZipEntry(CARTOES));
+        escreverCartoes(texto, usuarioId);
+        terminar(texto, zip);
+
+        zip.putNextEntry(new ZipEntry(FATURAS_PAGAS));
+        escreverFaturasPagas(texto, usuarioId);
+        terminar(texto, zip);
+
         zip.putNextEntry(new ZipEntry(LEIAME));
         escreverLeiame(texto);
         terminar(texto, zip);
@@ -97,7 +125,8 @@ public class ExportacaoService {
 
     private void escreverTransacoes(Writer texto, UUID usuarioId) throws IOException {
         texto.write(Csv.BOM);
-        texto.write(Csv.linha("Data", "Tipo", "Categoria", "Valor", "Descrição", "Lançado em"));
+        texto.write(Csv.linha("Data", "Tipo", "Categoria", "Valor", "Descrição", "Lançado em",
+                "Cartão", "Parcela", "Fatura"));
         RowCallbackHandler porLinha = linha -> {
             try {
                 texto.write(Csv.linha(
@@ -106,7 +135,10 @@ public class ExportacaoService {
                         linha.getString("categoria"),
                         Csv.valor(linha.getBigDecimal("valor")),
                         linha.getString("descricao"),
-                        DATA_E_HORA.format(linha.getObject("criado_em", OffsetDateTime.class).atZoneSameInstant(FUSO))));
+                        DATA_E_HORA.format(linha.getObject("criado_em", OffsetDateTime.class).atZoneSameInstant(FUSO)),
+                        linha.getString("apelido"),
+                        parcela(linha),
+                        Csv.mes(linha.getObject("mes_da_fatura", LocalDate.class))));
             } catch (IOException e) {
                 // O RowCallbackHandler não pode lançar IOException; ela volta a ser IOException em exportar().
                 throw new UncheckedIOException(e);
@@ -134,8 +166,49 @@ public class ExportacaoService {
                     nomeDoTipo(categoria.getTipo()),
                     categoria.getIcone(),
                     categoria.getCor(),
-                    categoria.isSistema() ? "Sim" : "Não"));
+                    simOuNao(categoria.isSistema())));
         }
+    }
+
+    /** Todos os cartões, com os arquivados. Nunca há número, validade ou código: o app não guarda (ADR-0045). */
+    private void escreverCartoes(Writer texto, UUID usuarioId) throws IOException {
+        texto.write(Csv.BOM);
+        texto.write(Csv.linha("Apelido", "Cor", "Dia do fechamento", "Dia do vencimento", "Limite",
+                "Nas próximas contas", "Arquivado"));
+        for (Cartao cartao : cartoes.findDaPessoa(usuarioId)) {
+            texto.write(Csv.linha(
+                    cartao.getApelido(),
+                    cartao.getCor(),
+                    String.valueOf(cartao.getDiaFechamento()),
+                    String.valueOf(cartao.getDiaVencimento()),
+                    cartao.getLimite() == null ? "" : Csv.valor(cartao.getLimite()),
+                    simOuNao(cartao.isNasProximasContas()),
+                    simOuNao(cartao.isArquivado())));
+        }
+    }
+
+    /** São poucas (uma por cartão e por mês): cabem na memória. */
+    private void escreverFaturasPagas(Writer texto, UUID usuarioId) throws IOException {
+        texto.write(Csv.BOM);
+        texto.write(Csv.linha("Cartão", "Fatura", "Paga em", "Total"));
+        List<String> linhas = jdbc.query(SQL_FATURAS_PAGAS, (linha, n) -> Csv.linha(
+                linha.getString("apelido"),
+                Csv.mes(linha.getObject("mes_da_fatura", LocalDate.class)),
+                Csv.data(linha.getObject("paga_em", LocalDate.class)),
+                Csv.valor(linha.getBigDecimal("total"))), usuarioId);
+        for (String linha : linhas) {
+            texto.write(linha);
+        }
+    }
+
+    /** "2 de 10", e não "2/10", que a planilha leria como uma data. Fora do cartão, vazio. */
+    private static String parcela(ResultSet linha) throws SQLException {
+        int total = linha.getInt("total_parcelas");
+        return total == 0 ? "" : linha.getInt("parcela") + " de " + total;
+    }
+
+    private static String simOuNao(boolean valor) {
+        return valor ? "Sim" : "Não";
     }
 
     private void escreverLeiame(Writer texto) throws IOException {
