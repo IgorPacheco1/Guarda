@@ -36,7 +36,8 @@ public class CartaoController {
     private final CartaoService service;
 
     @Operation(summary = "Lista os cartões",
-            description = "Em ordem alfabética, com os arquivados no fim (`arquivado`).")
+            description = "Em ordem alfabética, com os arquivados no fim (`arquivado`). Cada um traz a fatura a pagar, a "
+                    + "aberta e o limite usado.")
     @ApiResponse(responseCode = "200", description = "Os cartões da pessoa.")
     @GetMapping
     public List<CartaoResponse> listar() {

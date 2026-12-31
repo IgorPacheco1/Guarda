@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,14 +36,17 @@ public class CartaoService {
     private static final String FK_LANCAMENTO_CARTAO = "fk_cartao_lancamento_cartao";
 
     private final CartaoRepository cartoes;
+    private final FaturaService faturas;
     private final UsuarioAtual usuarioAtual;
 
     /** Todos, com os arquivados no fim: a tela precisa deles para mostrar as compras antigas. */
     public List<CartaoResponse> listar() {
         UUID usuarioId = usuarioAtual.id();
         Set<UUID> comCompras = new HashSet<>(cartoes.findIdsComCompras(usuarioId));
-        return cartoes.findDaPessoa(usuarioId).stream()
-                .map(cartao -> CartaoResponse.de(cartao, comCompras.contains(cartao.getId())))
+        List<Cartao> daPessoa = cartoes.findDaPessoa(usuarioId);
+        Map<UUID, FaturasDoCartao> resumos = faturas.resumir(daPessoa);
+        return daPessoa.stream()
+                .map(cartao -> CartaoResponse.de(cartao, comCompras.contains(cartao.getId()), resumos.get(cartao.getId())))
                 .toList();
     }
 
@@ -54,7 +58,8 @@ public class CartaoService {
     public CartaoResponse criar(CartaoRequest request) {
         Cartao cartao = new Cartao(usuarioAtual.id(), apelidoSemNumero(request), request.cor(),
                 request.diaFechamento(), request.diaVencimento(), request.limite(), request.nasProximasContas());
-        return CartaoResponse.de(cartoes.save(cartao), false);
+        Cartao salvo = cartoes.save(cartao);
+        return CartaoResponse.de(salvo, false, faturas.resumir(salvo));
     }
 
     @Transactional
@@ -99,7 +104,8 @@ public class CartaoService {
     }
 
     private CartaoResponse resposta(Cartao cartao) {
-        return CartaoResponse.de(cartao, cartoes.temCompras(cartao.getId(), usuarioAtual.id()));
+        return CartaoResponse.de(cartao, cartoes.temCompras(cartao.getId(), usuarioAtual.id()),
+                faturas.resumir(cartao));
     }
 
     /** Conta os dígitos em qualquer posição: espaço, ponto e traço no meio não escondem o número. */
