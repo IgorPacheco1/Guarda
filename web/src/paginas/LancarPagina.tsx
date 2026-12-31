@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
-import type { TipoCategoria } from '../api/tipos.ts'
+import { excluirCompra, lancarCompra } from '../api/compras.ts'
+import type { Categoria, Cartao, TipoCategoria } from '../api/tipos.ts'
 import { excluirTransacao } from '../api/transacoes.ts'
+import { vencimentoDaFatura } from '../cartoes/ciclo.ts'
+import { EscolhaDeParcelas } from '../cartoes/EscolhaDeParcelas.tsx'
+import { EscolhaDoCartao } from '../cartoes/EscolhaDoCartao.tsx'
+import { erroDasParcelas, explicarCompra } from '../cartoes/parcelas.ts'
+import { useCartoes } from '../cartoes/useCartoes.ts'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import { Aviso, type DadosDoAviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
@@ -35,12 +41,19 @@ import {
   digitarTecla,
   valorParaApi,
 } from '../lancamento/valor.ts'
+import {
+  lerFormaDePagar,
+  salvarFormaDePagar,
+} from '../preferencias/formaDePagar.ts'
 
 /**
  * Tela de lançamento rápido (#28), no jeito de uma calculadora (#187): digita o valor com o
  * teclado do celular (#216), toca na categoria e no botão. O tipo começa em Despesa (ou no que o
  * endereço pedir, `?tipo=receita`, #311) e a data em Hoje. Depois de
  * lançar, uma confirmação mostra o que foi feito, com "Lançar outra" e "Desfazer".
+ *
+ * Quem tem cartão de crédito vê também "Como você pagou?" (#407), começando na última forma usada neste
+ * aparelho. Sem cartão, a tela não ganha nada a mais.
  */
 export function LancarPagina() {
   // As mais usadas primeiro (#97): a categoria de sempre aparece logo, sem procurar na lista.
@@ -73,6 +86,19 @@ export function LancarPagina() {
    * se o envio falhar e a pessoa tentar de novo, vai o mesmo id, e a API não duplica (#19).
    */
   const [id, setId] = useState(() => gerarId())
+
+  const cartoes = useCartoes().filter((cartao) => !cartao.arquivado)
+  const [pagoCom, setPagoCom] = useState(lerFormaDePagar)
+  // O estorno é raro: a receita sempre começa fora do cartão, e não na última forma de pagar.
+  const [estornoEm, setEstornoEm] = useState<string | null>(null)
+  const [parcelas, setParcelas] = useState(1)
+  const despesa = tipo === 'DESPESA'
+  // Um cartão guardado que foi arquivado ou excluído não é achado: volta a ser fora do cartão.
+  const cartao = cartoes.find((c) => c.id === (despesa ? pagoCom : estornoEm))
+  const vezes = despesa ? parcelas : 1
+  const erroParcelas = cartao
+    ? erroDasParcelas(Number(digitos), vezes)
+    : undefined
 
   const [erros, setErros] = useState<ErrosDoLancamento>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -133,6 +159,8 @@ export function LancarPagina() {
       if (naFila) {
         await tirarDaFila(lancado.id)
         await fila.recarregar()
+      } else if (lancado.compra) {
+        await excluirCompra(lancado.id)
       } else {
         await excluirTransacao(lancado.id)
       }
@@ -163,12 +191,16 @@ export function LancarPagina() {
       categorias.situacao === 'pronto'
         ? categorias.categorias.find((c) => c.id === categoriaId)
         : undefined
-    if (Object.keys(errosLocais).length > 0 || !categoria) {
+    if (Object.keys(errosLocais).length > 0 || !categoria || erroParcelas) {
       return
     }
 
     setEnviando(true)
     try {
+      if (cartao) {
+        await lancarNoCartao(cartao, categoria)
+        return
+      }
       const resultado = await lancarOuGuardar({
         id,
         valor: valorParaApi(digitos),
@@ -192,16 +224,58 @@ export function LancarPagina() {
         void pedirEnvioEmSegundoPlano()
         await fila.recarregar()
       }
-      // Pronto para o próximo: mantém o tipo e a data, limpa o resto e gera um id novo.
-      setDigitos('')
-      setCategoriaId(null)
-      setDescricao('')
-      setId(gerarId())
+      prepararOProximo()
     } catch (erro) {
       tratarErro(erro)
     } finally {
       setEnviando(false)
     }
+  }
+
+  /** Mantém o tipo, a data e a forma de pagar, limpa o resto e gera um id novo. */
+  function prepararOProximo() {
+    setDigitos('')
+    setCategoriaId(null)
+    setDescricao('')
+    setParcelas(1)
+    setId(gerarId())
+  }
+
+  /** A compra no cartão (#407): um lançamento por parcela, criados juntos pela API. */
+  async function lancarNoCartao(cartao: Cartao, categoria: Categoria) {
+    const compra = await lancarCompra(cartao.id, {
+      id,
+      valor: valorParaApi(digitos),
+      data,
+      descricao: descricao.trim() || undefined,
+      categoriaId: categoria.id,
+      parcelas: vezes,
+    })
+    setConfirmacao({
+      situacao: 'enviado',
+      id,
+      valor: compra.valor,
+      data,
+      categoria,
+      compra: {
+        apelido: cartao.apelido,
+        parcelas: vezes,
+        valorDaPrimeira: compra.parcelas[0].valor,
+        vencimento: vencimentoDaFatura(cartao, compra.fatura),
+      },
+    })
+    vibrar()
+    if (fila.pendentes.length > 0) void fila.enviarAgora()
+    prepararOProximo()
+  }
+
+  function escolherForma(cartaoId: string | null) {
+    if (!despesa) {
+      setEstornoEm(cartaoId)
+      return
+    }
+    setPagoCom(cartaoId)
+    salvarFormaDePagar(cartaoId)
   }
 
   function tratarErro(erro: unknown) {
@@ -225,6 +299,12 @@ export function LancarPagina() {
       setId(gerarId())
       setErroGeral(
         'Um lançamento anterior com outros dados já foi registrado. Confira na tela do Mês antes de lançar de novo.',
+      )
+      return
+    }
+    if (erro.status === 0) {
+      setErroGeral(
+        'Sem conexão. Para lançar no cartão é preciso estar com internet.',
       )
       return
     }
@@ -302,6 +382,44 @@ export function LancarPagina() {
             aoTentarDeNovo={tentarDeNovo}
             erro={erros.categoriaId}
           />
+
+          {cartoes.length > 0 && (
+            <EscolhaDoCartao
+              titulo={despesa ? 'Como você pagou?' : 'Onde entrou?'}
+              semCartao={
+                despesa ? 'Dinheiro, Pix ou débito' : 'Conta, Pix ou dinheiro'
+              }
+              cartoes={
+                despesa
+                  ? cartoes
+                  : cartoes.map((c) => ({
+                      ...c,
+                      apelido: `Estorno no ${c.apelido}`,
+                    }))
+              }
+              escolhido={cartao?.id ?? null}
+              aoEscolher={escolherForma}
+            />
+          )}
+          {cartao &&
+            (despesa ? (
+              <EscolhaDeParcelas
+                parcelas={parcelas}
+                aoMudar={setParcelas}
+                centavos={Number(digitos)}
+                explicacao={explicarCompra(
+                  cartao,
+                  data,
+                  Number(digitos),
+                  parcelas,
+                )}
+                erro={erroParcelas}
+              />
+            ) : (
+              <p className={styles.mensagem}>
+                O estorno abate do total da fatura.
+              </p>
+            ))}
 
           <DetalhesDoLancamento
             data={data}

@@ -73,7 +73,7 @@ export function transacao(dados: Partial<Transacao> = {}): Transacao {
   }
 }
 
-function resumoDe(categoria: Categoria) {
+export function resumoDe(categoria: Categoria) {
   const { id, nome, tipo, icone, cor } = categoria
   return { id, nome, tipo, icone, cor }
 }
@@ -285,6 +285,8 @@ export const COPIA_VAZIA = {
 export function sessaoPadrao() {
   return [
     http.get(`${API}/eu`, () => HttpResponse.json(USUARIO)),
+    // Sem cartão de crédito (#407): o Lançar e a Busca ficam como sempre foram.
+    http.get(`${API}/cartoes`, () => HttpResponse.json([])),
     // Números do perfil (#194), que a tela Conta pede ao abrir.
     http.get(`${API}/eu/estatisticas`, () => HttpResponse.json(ESTATISTICAS)),
     // A cópia para usar sem internet (#335), pedida quando a sessão é confirmada. Por padrão o

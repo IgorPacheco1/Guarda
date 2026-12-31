@@ -18,6 +18,8 @@ export type FiltroDaBusca = {
   /** Datas no formato da API ("2026-11-01"). */
   de: string
   ate: string
+  /** Só as compras deste cartão (#407). */
+  cartaoId: string
 }
 
 export const FILTRO_VAZIO: FiltroDaBusca = {
@@ -28,6 +30,7 @@ export const FILTRO_VAZIO: FiltroDaBusca = {
   valorMaximo: '',
   de: '',
   ate: '',
+  cartaoId: '',
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -65,6 +68,7 @@ export function lerDoEndereco(parametros: URLSearchParams): FiltroDaBusca {
     valorMaximo: centavosDoEndereco(parametros.get('valorMaximo')),
     de: texto('de', DATA),
     ate: texto('ate', DATA),
+    cartaoId: texto('cartaoId', UUID),
   }
 }
 
@@ -81,6 +85,7 @@ export function paraEndereco(filtro: FiltroDaBusca): Record<string, string> {
     parametros.valorMaximo = centavosParaEndereco(filtro.valorMaximo)
   if (filtro.de) parametros.de = filtro.de
   if (filtro.ate) parametros.ate = filtro.ate
+  if (filtro.cartaoId) parametros.cartaoId = filtro.cartaoId
   return parametros
 }
 
@@ -96,6 +101,7 @@ export function paraApi(filtro: FiltroDaBusca): FiltroDeTransacoes {
     categoriaId: filtro.categoriaId || undefined,
     tipo: filtro.tipo || undefined,
     descricao: descricao || undefined,
+    cartaoId: filtro.cartaoId || undefined,
     valorMinimo: filtro.valorMinimo
       ? valorParaApi(filtro.valorMinimo)
       : undefined,
@@ -117,5 +123,6 @@ export function quantosFiltros(filtro: FiltroDaBusca): number {
     filtro.tipo,
     filtro.valorMinimo || filtro.valorMaximo,
     filtro.de || filtro.ate,
+    filtro.cartaoId,
   ].filter(Boolean).length
 }

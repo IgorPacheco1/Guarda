@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Categoria } from '../api/tipos.ts'
+import { diaEMes } from '../cartoes/faturas.ts'
+import { textoDasParcelas } from '../cartoes/parcelas.ts'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { formatarData, formatarMes } from '../formatacao/datas.ts'
 import { formatarMoeda } from '../formatacao/moeda.ts'
@@ -13,6 +15,15 @@ export type DadosDaConfirmacao = {
   valor: number
   data: string
   categoria: Pick<Categoria, 'nome' | 'tipo' | 'icone' | 'cor'>
+  /** Só na compra no cartão (#407). O `id` é o da compra, e o `valor`, o total. */
+  compra?: {
+    apelido: string
+    parcelas: number
+    /** O que conta no mês da compra. */
+    valorDaPrimeira: number
+    /** Quando vence a fatura em que ela entrou. */
+    vencimento: string
+  }
 }
 
 type Props = {
@@ -44,7 +55,7 @@ export function Confirmacao({
     titulo.current?.focus()
   }, [])
 
-  const { categoria } = dados
+  const { categoria, compra } = dados
   const guardado = dados.situacao === 'guardado'
   const quando =
     dados.data === hoje
@@ -75,11 +86,24 @@ export function Confirmacao({
           ? 'Guardado no aparelho'
           : categoria.tipo === 'DESPESA'
             ? 'Despesa lançada'
-            : 'Receita lançada'}
+            : compra
+              ? 'Estorno lançado'
+              : 'Receita lançada'}
       </h2>
       <p className={styles.resumoDaConfirmacao}>
         {formatarMoeda(dados.valor)} em {categoria.nome}, {quando}
       </p>
+      {compra && (
+        <p className={styles.resumoDaConfirmacao}>
+          {compra.apelido}
+          {categoria.tipo === 'DESPESA' &&
+            (compra.parcelas === 1
+              ? ', à vista'
+              : `, ${textoDasParcelas(Math.round(dados.valor * 100), compra.parcelas)}`)}
+          . {compra.parcelas === 1 ? 'Entra' : 'A primeira entra'} na fatura que
+          vence em {diaEMes(compra.vencimento)}.
+        </p>
+      )}
 
       {guardado ? (
         <p className={styles.mensagem}>
@@ -124,7 +148,10 @@ function SaldoAntesEDepois({ dados }: { dados: DadosDaConfirmacao }) {
   if (saldo.situacao !== 'pronto') return null
 
   const depois = Math.round(saldo.saldo.saldo * 100)
-  const lancado = Math.round(dados.valor * 100)
+  // Numa compra parcelada, o mês dela só conta a primeira parcela.
+  const lancado = Math.round(
+    (dados.compra?.valorDaPrimeira ?? dados.valor) * 100,
+  )
   // Despesa diminuiu o saldo; então, antes dela, ele era maior. Receita, o contrário.
   const antes =
     dados.categoria.tipo === 'DESPESA' ? depois + lancado : depois - lancado

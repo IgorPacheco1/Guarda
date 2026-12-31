@@ -2,12 +2,15 @@ import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
-import type { TipoCategoria } from '../api/tipos.ts'
+import type { NoCartao, TipoCategoria } from '../api/tipos.ts'
 import {
   atualizarTransacao,
   buscarTransacao,
   excluirTransacao,
 } from '../api/transacoes.ts'
+import compraStyles from '../cartoes/Compra.module.css'
+import { FormularioDaCompra } from '../cartoes/FormularioDaCompra.tsx'
+import { MarcaDoCartao } from '../cartoes/MarcaDoCartao.tsx'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import formulario from '../componentes/Formulario.module.css'
@@ -49,6 +52,9 @@ function digitosDoValor(valor: number): string {
  * Editar ou excluir um lançamento (#101). Abre já preenchida com os dados do servidor e reaproveita
  * os campos da tela de lançamento. Depois de salvar ou excluir, volta para a lista de onde a
  * pessoa veio (Mês ou Busca) com um aviso.
+ *
+ * Numa compra no cartão (#407), dá para mudar também o cartão e a fatura. Se ela é parcelada, a pessoa
+ * escolhe antes: só esta parcela (o formulário de sempre) ou a compra inteira.
  */
 export function EditarLancamentoPagina() {
   const { id = '' } = useParams()
@@ -64,7 +70,10 @@ export function EditarLancamentoPagina() {
   const [digitos, setDigitos] = useState('')
   const [categoriaId, setCategoriaId] = useState<string | null>(null)
   const [data, setData] = useState('')
+  const [dataSalva, setDataSalva] = useState('')
   const [descricao, setDescricao] = useState('')
+  const [cartao, setCartao] = useState<NoCartao | null>(null)
+  const [compraInteira, setCompraInteira] = useState(false)
 
   const [erros, setErros] = useState<ErrosDoLancamento>({})
   const [erroGeral, setErroGeral] = useState<string | null>(null)
@@ -84,7 +93,11 @@ export function EditarLancamentoPagina() {
         setDigitos(digitosDoValor(transacao.valor))
         setCategoriaId(transacao.categoria.id)
         setData(transacao.data)
+        setDataSalva(transacao.data)
         setDescricao(transacao.descricao ?? '')
+        setCartao(transacao.cartao ?? null)
+        // À vista não há o que escolher: a compra é este lançamento.
+        setCompraInteira(transacao.cartao?.totalDeParcelas === 1)
         setCarga({ situacao: 'pronto' })
       })
       .catch((erro: unknown) => {
@@ -126,6 +139,9 @@ export function EditarLancamentoPagina() {
       { digitos, categoriaId, data, descricao },
       hoje,
     )
+    // A API só confere a data se ela mudar: um lançamento antigo, ou uma parcela lá na frente, continua
+    // podendo ter o resto corrigido.
+    if (data === dataSalva) delete errosLocais.data
     setErros(errosLocais)
     if (Object.keys(errosLocais).length > 0 || !categoriaId) {
       return
@@ -211,31 +227,76 @@ export function EditarLancamentoPagina() {
         </div>
       )}
 
-      {carga.situacao === 'pronto' && (
+      {carga.situacao === 'pronto' && cartao && (
+        <div className={compraStyles.escopo}>
+          <MarcaDoCartao cartao={cartao} />
+          {cartao.totalDeParcelas > 1 && (
+            <>
+              <p className={styles.rotulo} id="o-que-mudar">
+                O que você quer mudar?
+              </p>
+              <div
+                className={styles.alternador}
+                role="group"
+                aria-labelledby="o-que-mudar"
+              >
+                <button
+                  type="button"
+                  className={styles.opcaoDoAlternador}
+                  aria-pressed={!compraInteira}
+                  onClick={() => setCompraInteira(false)}
+                >
+                  Só esta parcela
+                </button>
+                <button
+                  type="button"
+                  className={styles.opcaoDoAlternador}
+                  aria-pressed={compraInteira}
+                  onClick={() => setCompraInteira(true)}
+                >
+                  A compra inteira
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {carga.situacao === 'pronto' && cartao && compraInteira && (
+        <FormularioDaCompra
+          compraId={cartao.compraId}
+          aoTerminar={voltarComAviso}
+        />
+      )}
+
+      {carga.situacao === 'pronto' && !compraInteira && (
         <>
           <form className={styles.formulario} onSubmit={salvar} noValidate>
-            <div
-              className={styles.alternador}
-              role="group"
-              aria-label="Tipo do lançamento"
-            >
-              <button
-                type="button"
-                className={styles.opcaoDoAlternador}
-                aria-pressed={tipo === 'DESPESA'}
-                onClick={() => trocarTipo('DESPESA')}
+            {/* Uma parcela é sempre despesa: o estorno é à vista (ADR-0045). */}
+            {!cartao && (
+              <div
+                className={styles.alternador}
+                role="group"
+                aria-label="Tipo do lançamento"
               >
-                Despesa
-              </button>
-              <button
-                type="button"
-                className={styles.opcaoDoAlternador}
-                aria-pressed={tipo === 'RECEITA'}
-                onClick={() => trocarTipo('RECEITA')}
-              >
-                Receita
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className={styles.opcaoDoAlternador}
+                  aria-pressed={tipo === 'DESPESA'}
+                  onClick={() => trocarTipo('DESPESA')}
+                >
+                  Despesa
+                </button>
+                <button
+                  type="button"
+                  className={styles.opcaoDoAlternador}
+                  aria-pressed={tipo === 'RECEITA'}
+                  onClick={() => trocarTipo('RECEITA')}
+                >
+                  Receita
+                </button>
+              </div>
+            )}
 
             <CampoValor
               digitos={digitos}
@@ -304,7 +365,9 @@ export function EditarLancamentoPagina() {
             {confirmandoExclusao ? (
               <>
                 <p className={editar.pergunta}>
-                  Excluir este lançamento? Não dá para desfazer.
+                  {cartao
+                    ? 'Excluir só esta parcela? As outras continuam. Não dá para desfazer.'
+                    : 'Excluir este lançamento? Não dá para desfazer.'}
                 </p>
                 <div className={formulario.botoes}>
                   <button
@@ -334,7 +397,7 @@ export function EditarLancamentoPagina() {
                   onClick={() => setConfirmandoExclusao(true)}
                   disabled={enviando}
                 >
-                  Excluir lançamento
+                  {cartao ? 'Excluir esta parcela' : 'Excluir lançamento'}
                 </button>
               </div>
             )}
