@@ -6,6 +6,7 @@ import io.github.igorpacheco1.guarda.UsuarioDeTesteNoBanco;
 import com.jayway.jsonpath.JsonPath;
 import io.github.igorpacheco1.guarda.TestcontainersConfiguration;
 import io.github.igorpacheco1.guarda.UsuarioDeTeste;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +20,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -208,7 +208,7 @@ class CategoriaApiTests {
 
     @Test
     void ordemPorUsoTrazAsMaisUsadasNosUltimos90DiasPrimeiro() throws Exception {
-        LocalDate hoje = LocalDate.now(ZoneOffset.UTC);
+        LocalDate hoje = LocalDate.now(Brasilia.FUSO);
         // Transporte: 3 lançamentos recentes. Lazer: 2 recentes. Mercado: 5, mas todos antigos
         // (fora dos 90 dias), então não conta e volta para a ordem alfabética.
         lancar("Transporte", hoje, hoje.minusDays(1), hoje.minusDays(30));
@@ -231,7 +231,7 @@ class CategoriaApiTests {
 
     @Test
     void semOrdemContinuaAlfabetica() throws Exception {
-        lancar("Transporte", LocalDate.now(ZoneOffset.UTC));
+        lancar("Transporte", LocalDate.now(Brasilia.FUSO));
 
         String resposta = mockMvc.perform(get(URL).param("tipo", "DESPESA"))
                 .andReturn().getResponse().getContentAsString();
@@ -417,7 +417,7 @@ class CategoriaApiTests {
     @Test
     void ordemPorUsoIgnoraAsTransacoesDeOutroUsuario() throws Exception {
         UUID outro = criarOutroUsuario();
-        LocalDate hoje = LocalDate.now(ZoneOffset.UTC);
+        LocalDate hoje = LocalDate.now(Brasilia.FUSO);
         // O outro usuário usa muito o Transporte; eu uso só o Lazer. Para mim, o Lazer vem primeiro.
         PessoaNoBanco.definir(jdbc, outro); // com o RLS, só o próprio dono grava
         for (int i = 0; i < 5; i++) {

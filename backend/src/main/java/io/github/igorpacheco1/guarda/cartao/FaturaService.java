@@ -6,6 +6,7 @@ import io.github.igorpacheco1.guarda.cartao.dto.FaturaResponse;
 import io.github.igorpacheco1.guarda.cartao.dto.FaturaResponse.CompraDaFatura;
 import io.github.igorpacheco1.guarda.cartao.dto.ResumoDaFatura;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,8 +46,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class FaturaService {
-
-    static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     /** AAAA-MM, de 2000 a 2099: fora disso é erro de digitação. */
     private static final String MES_VALIDO = "20\\d{2}-(0[1-9]|1[0-2])";
@@ -285,7 +283,7 @@ public class FaturaService {
     }
 
     private LocalDate hoje() {
-        return LocalDate.now(clock.withZone(FUSO));
+        return Brasilia.hoje(clock);
     }
 
     private static void validarPeriodo(LocalDate de, LocalDate ate) {

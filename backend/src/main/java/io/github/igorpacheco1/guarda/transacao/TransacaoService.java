@@ -3,6 +3,7 @@ package io.github.igorpacheco1.guarda.transacao;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.CategoriaRepository;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.shared.PaginaResponse;
 import io.github.igorpacheco1.guarda.transacao.dto.CriarTransacaoRequest;
@@ -406,7 +407,7 @@ public class TransacaoService {
 
     /** A regra de 1 ano para trás e para a frente. Também usada nas compras no cartão (#404). */
     public void validarData(LocalDate data) {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = Brasilia.hoje(clock);
         LocalDate minima = hoje.minus(LIMITE_DA_DATA);
         LocalDate maxima = hoje.plus(LIMITE_DA_DATA);
         if (data.isBefore(minima) || data.isAfter(maxima)) {

@@ -5,6 +5,7 @@ import io.github.igorpacheco1.guarda.cartao.CartaoRepository;
 import io.github.igorpacheco1.guarda.categoria.Categoria;
 import io.github.igorpacheco1.guarda.categoria.CategoriaRepository;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
@@ -26,7 +27,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -55,9 +55,6 @@ public class ExportacaoService {
 
     /** Quantas linhas o banco manda de cada vez. Sem isso, o driver do PostgreSQL traz tudo de uma vez. */
     static final int LOTE = 500;
-
-    /** O "lançado em" sai no horário de Brasília, como o resto do app mostra os dias. */
-    static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private static final DateTimeFormatter DATA_E_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
@@ -135,7 +132,8 @@ public class ExportacaoService {
                         linha.getString("categoria"),
                         Csv.valor(linha.getBigDecimal("valor")),
                         linha.getString("descricao"),
-                        DATA_E_HORA.format(linha.getObject("criado_em", OffsetDateTime.class).atZoneSameInstant(FUSO)),
+                        DATA_E_HORA.format(linha.getObject("criado_em", OffsetDateTime.class)
+                                .atZoneSameInstant(Brasilia.FUSO)),
                         linha.getString("apelido"),
                         parcela(linha),
                         Csv.mes(linha.getObject("mes_da_fatura", LocalDate.class))));

@@ -1,6 +1,7 @@
 package io.github.igorpacheco1.guarda.relatorio;
 
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.transacao.TotaisDoPeriodo;
 import io.github.igorpacheco1.guarda.transacao.TransacaoRepository;
@@ -15,7 +16,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 
@@ -27,9 +27,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RelatorioDoMesService {
-
-    /** O "gerado em" sai no horário de Brasília, como o resto do app mostra as datas. */
-    static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private final TransacaoRepository transacoes;
     private final TransacaoService transacaoService;
@@ -65,7 +62,7 @@ public class RelatorioDoMesService {
                 .map(t -> new DadosDoMes.Lancamento(t.data(), t.categoria().nome(), t.categoria().tipo(), t.valor(),
                         descricaoComParcela(t.descricao(), t.cartao())))
                 .toList();
-        return pdf.gerar(new DadosDoMes(mes, LocalDateTime.now(clock.withZone(FUSO)),
+        return pdf.gerar(new DadosDoMes(mes, LocalDateTime.now(clock.withZone(Brasilia.FUSO)),
                 totais.getReceitas(), totais.getDespesas(), categorias, lancamentos));
     }
 
