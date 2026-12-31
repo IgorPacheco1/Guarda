@@ -404,6 +404,8 @@ describe('sessão no app (#130)', () => {
       await usuario.type(screen.getByLabelText('E-mail'), 'ana@email.com')
       await usuario.type(screen.getByLabelText('Senha'), 'uma senha longa')
       await usuario.click(screen.getByRole('button', { name: 'Entrar' }))
+      // A pessoa nova ainda não viu a apresentação (#433); o aviso espera por ela.
+      await usuario.click(await screen.findByRole('button', { name: 'Pular' }))
 
       expect(
         await screen.findByText(

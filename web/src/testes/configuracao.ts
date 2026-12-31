@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import 'fake-indexeddb/auto'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
+import { salvarEdicaoVista } from '../apresentacao/edicoes.ts'
 import { apagarBancoDosTestes } from '../fila/banco.ts'
 import { reiniciarAtualizacaoDosTestes } from '../offline/atualizacao.ts'
 import { sessaoPadrao } from './dados.ts'
@@ -44,6 +45,9 @@ afterEach(() => cleanup())
 afterEach(() => apagarBancoDosTestes())
 // Esquece as buscas da cópia agendadas (#335): uma não cai no teste seguinte.
 afterEach(() => reiniciarAtualizacaoDosTestes())
+// A apresentação das funções (#433) já foi vista: os testes abrem direto na tela. Quem testa a
+// apresentação apaga esta marca.
+beforeEach(() => salvarEdicaoVista())
 // As preferências do aparelho ficam no localStorage (#195): cada teste começa sem nenhuma.
 afterEach(() => {
   localStorage.clear()
