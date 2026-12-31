@@ -40,6 +40,33 @@ class CicloDaFaturaTests {
     }
 
     @Test
+    void aCompraNoDiaDoFechamentoVaiParaAProxima() {
+        CicloDaFatura ciclo = new CicloDaFatura(28, 5);
+
+        assertThat(ciclo.faturaDaCompra(LocalDate.of(2026, 12, 27))).isEqualTo(YearMonth.of(2027, 1));
+        assertThat(ciclo.faturaDaCompra(LocalDate.of(2026, 12, 28))).isEqualTo(YearMonth.of(2027, 2));
+
+        CicloDaFatura mesmoMes = new CicloDaFatura(10, 17);
+        assertThat(mesmoMes.faturaDaCompra(LocalDate.of(2026, 12, 9))).isEqualTo(YearMonth.of(2026, 12));
+        assertThat(mesmoMes.faturaDaCompra(LocalDate.of(2026, 12, 10))).isEqualTo(YearMonth.of(2027, 1));
+    }
+
+    /** Para qualquer par de dias, a fatura da compra é a única aberta: a anterior já fechou, e ela ainda não. */
+    @Test
+    void aFaturaDaCompraESempreAPrimeiraQueAindaVaiFechar() {
+        for (int fecha = 1; fecha <= 31; fecha++) {
+            for (int vence = 1; vence <= 31; vence++) {
+                CicloDaFatura ciclo = new CicloDaFatura(fecha, vence);
+                for (LocalDate dia = LocalDate.of(2027, 12, 1); dia.isBefore(LocalDate.of(2028, 5, 1)); dia = dia.plusDays(1)) {
+                    YearMonth fatura = ciclo.faturaDaCompra(dia);
+                    assertThat(ciclo.fechamento(fatura)).as("%s em %s", ciclo, dia).isAfter(dia);
+                    assertThat(ciclo.fechamento(fatura.minusMonths(1))).as("%s em %s", ciclo, dia).isBeforeOrEqualTo(dia);
+                }
+            }
+        }
+    }
+
+    @Test
     void fecharEVencerNoMesmoDiaDaUmMesDePrazo() {
         CicloDaFatura ciclo = new CicloDaFatura(10, 10);
 

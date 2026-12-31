@@ -283,8 +283,14 @@ public class TransacaoService {
         if (!request.data().equals(transacao.getData())) {
             validarData(request.data());
         }
+        Categoria categoria = buscarCategoria(request.categoriaId());
+        // Uma parcela virar receita daria um estorno parcelado, que não existe (ADR-0045).
+        if (categoria.getTipo() == TipoCategoria.RECEITA && repository.ehDeCompraParcelada(id, usuarioAtual.id())) {
+            throw new CampoInvalidoException("categoriaId",
+                    "Este lançamento é uma parcela de uma compra no cartão: escolha uma categoria de despesa.");
+        }
         transacao.atualizar(
-                buscarCategoria(request.categoriaId()),
+                categoria,
                 request.valor(),
                 request.data(),
                 normalizarDescricao(request.descricao()));
@@ -304,7 +310,8 @@ public class TransacaoService {
         return repository.findByIdAndUsuarioId(id, usuarioAtual.id()).orElseThrow(TransacaoNaoEncontradaException::new);
     }
 
-    private Categoria buscarCategoria(UUID categoriaId) {
+    /** A categoria do lançamento, se a pessoa enxerga ela; senão, 400. Também usada nas compras no cartão (#404). */
+    public Categoria buscarCategoria(UUID categoriaId) {
         // Só do sistema ou do próprio usuário: a de outra pessoa dá o mesmo erro de uma inexistente.
         return categoriaRepository.findVisivelPorId(categoriaId, usuarioAtual.id())
                 .orElseThrow(() -> new CampoInvalidoException("categoriaId", "Categoria não encontrada."));
@@ -381,7 +388,8 @@ public class TransacaoService {
         }
     }
 
-    private void validarData(LocalDate data) {
+    /** A regra de 1 ano para trás e para a frente. Também usada nas compras no cartão (#404). */
+    public void validarData(LocalDate data) {
         LocalDate hoje = LocalDate.now(clock);
         LocalDate minima = hoje.minus(LIMITE_DA_DATA);
         LocalDate maxima = hoje.plus(LIMITE_DA_DATA);
@@ -391,7 +399,8 @@ public class TransacaoService {
         }
     }
 
-    private static String normalizarDescricao(String descricao) {
+    /** Sem espaços nas pontas; em branco vira {@code null}. */
+    public static String normalizarDescricao(String descricao) {
         if (descricao == null || descricao.isBlank()) {
             return null;
         }

@@ -229,6 +229,16 @@ public interface TransacaoRepository extends JpaRepository<Transacao, UUID>, Jpa
     boolean foiExcluida(@Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
 
     /**
+     * O lançamento é uma parcela de uma compra parcelada no cartão (#404)? Lê a tabela do cartão direto
+     * em SQL, para este pacote não depender do pacote cartao, que já depende dele.
+     */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM cartao_lancamento
+                           WHERE transacao_id = :id AND usuario_id = :usuarioId AND total_parcelas > 1)
+            """, nativeQuery = true)
+    boolean ehDeCompraParcelada(@Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
+
+    /**
      * Grava a transação, a não ser que o id já exista. Devolve 1 se gravou e 0 se o id já existia.
      *
      * <p>Por que SQL e não o {@code save()} do JPA: se duas cópias do mesmo envio chegarem no
