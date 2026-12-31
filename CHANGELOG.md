@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Cartão sem internet (#411): a compra no cartão, à vista ou parcelada, fica guardada no aparelho e é enviada quando a
+  conexão volta, uma vez só. No Mês, ela aparece como "Aguardando envio", com a parcela de cada mês. Os cartões e as
+  faturas entram na cópia criptografada, para ver sem internet; marcar como paga, cadastrar e editar pedem conexão.
 - Importar a fatura para um cartão (#410): antes do arquivo, quem tem cartão diz se ele é da conta ou de qual cartão, e
   de que mês. "Parcela 2/10" é reconhecida, sem criar as outras parcelas. A compra que já estava no app fora do cartão
   passa para ele, em vez de entrar de novo, e o pagamento da fatura chega desmarcado, com o motivo, na fatura e no
@@ -54,6 +57,7 @@ primeiro número da versão.
   eixo mostra mais dias.
 
 ### Corrigido
+- "Sem o lançamento aguardando envio", no quadro do saldo, tinha pouco contraste no tema escuro (#411).
 - A faixa "Sem internet" podia ficar presa no Mês depois que a conexão voltava, e as próximas contas continuavam vindo da
   cópia do aparelho (#409).
 - Demonstração (#399): tocar numa categoria abre a Busca só com os lançamentos dela. Antes, vinham todos.
