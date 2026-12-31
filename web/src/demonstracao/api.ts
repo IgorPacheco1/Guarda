@@ -1,5 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
 import type {
+  Cartao,
+  CartaoEnviado,
   Conta,
   ContaEnviada,
   ConfirmacaoDaImportacao,
@@ -18,6 +20,8 @@ import type {
   TransacaoEditada,
   Vencimento,
 } from '../api/tipos.ts'
+import { faturaDaCompra, resumoDaFatura } from '../cartoes/ciclo.ts'
+import { validarCartao } from '../cartoes/validacao.ts'
 import { APARENCIA_PADRAO } from '../categorias/aparencia.ts'
 import {
   somarDias,
@@ -34,7 +38,11 @@ import {
 } from '../formatacao/datas.ts'
 import { resumoMensal } from '../offline/calculos.ts'
 import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
-import { criarBancoDeExemplo, type BancoDaDemonstracao } from './banco.ts'
+import {
+  criarBancoDeExemplo,
+  type BancoDaDemonstracao,
+  type CartaoDaDemonstracao,
+} from './banco.ts'
 
 /**
  * A API da demonstração (#162): as mesmas rotas e respostas da API de verdade, mas respondidas
@@ -77,6 +85,13 @@ const categoriaNaoEncontrada = () =>
 const contaNaoEncontrada = () =>
   problema(404, 'Conta não encontrada', 'Conta não encontrada')
 
+const cartaoNaoEncontrado = () =>
+  problema(
+    404,
+    'Cartão não encontrado',
+    'Não existe cartão com o id informado.',
+  )
+
 const categoriaInvalida = () =>
   problema(400, 'Dados inválidos', 'Confira os campos.', [
     { campo: 'categoriaId', mensagem: 'Categoria não encontrada.' },
@@ -106,6 +121,7 @@ export function respostasDaDemonstracao(
     icone: c.icone,
     cor: c.cor,
   })
+  const cartao = (id: string) => banco.cartoes.find((c) => c.id === id)
   const conta = (id: string) => banco.contas.find((c) => c.id === id)
   /** O pagamento do vencimento, se o lançamento dele ainda existe (apagar o lançamento libera). */
   const pagamentoDe = (contaId: string, vencimento: string) =>
@@ -639,6 +655,70 @@ export function respostasDaDemonstracao(
       return semConteudo()
     }),
 
+    // ---- Cartões de crédito (#406) ----
+    http.get(`${API}/cartoes`, () => {
+      const naoLogado = exigirLogin()
+      if (naoLogado) return naoLogado
+      return HttpResponse.json(
+        [...banco.cartoes]
+          .sort(
+            (a, b) =>
+              Number(a.arquivado) - Number(b.arquivado) ||
+              a.apelido.localeCompare(b.apelido, 'pt-BR'),
+          )
+          .map((c) => cartaoComFaturas(banco, c, hoje())),
+      )
+    }),
+    http.get(`${API}/cartoes/:id`, ({ params }) => {
+      const existente = cartao(String(params.id))
+      return existente
+        ? HttpResponse.json(cartaoComFaturas(banco, existente, hoje()))
+        : cartaoNaoEncontrado()
+    }),
+    http.post(`${API}/cartoes`, async ({ request }) => {
+      const enviado = (await request.json()) as CartaoEnviado
+      const recusa = recusaDoCartao(enviado)
+      if (recusa) return recusa
+      const criado = montarCartao(crypto.randomUUID(), enviado, false)
+      banco.cartoes.push(criado)
+      return HttpResponse.json(cartaoComFaturas(banco, criado, hoje()), {
+        status: 201,
+      })
+    }),
+    http.put(`${API}/cartoes/:id`, async ({ request, params }) => {
+      const existente = cartao(String(params.id))
+      if (!existente) return cartaoNaoEncontrado()
+      const enviado = (await request.json()) as CartaoEnviado
+      const recusa = recusaDoCartao(enviado)
+      if (recusa) return recusa
+      // A fatura de cada compra fica como estava, como na API.
+      Object.assign(
+        existente,
+        montarCartao(existente.id, enviado, existente.arquivado),
+      )
+      return HttpResponse.json(cartaoComFaturas(banco, existente, hoje()))
+    }),
+    http.put(`${API}/cartoes/:id/arquivado`, async ({ request, params }) => {
+      const existente = cartao(String(params.id))
+      if (!existente) return cartaoNaoEncontrado()
+      const { arquivado } = (await request.json()) as { arquivado: boolean }
+      existente.arquivado = arquivado
+      return HttpResponse.json(cartaoComFaturas(banco, existente, hoje()))
+    }),
+    http.delete(`${API}/cartoes/:id`, ({ params }) => {
+      const existente = cartao(String(params.id))
+      if (!existente) return cartaoNaoEncontrado()
+      if (cartaoComFaturas(banco, existente, hoje()).temCompras) {
+        return problema(
+          409,
+          'Cartão com compras',
+          'Este cartão tem compras e não pode ser excluído. Arquive: ele some das escolhas, e as compras continuam no histórico.',
+        )
+      }
+      banco.cartoes = banco.cartoes.filter((c) => c !== existente)
+      return semConteudo()
+    }),
+
     // ---- Saldo e resumo do período ----
     http.get(`${API}/saldo`, ({ request }) => {
       const parametros = new URL(request.url).searchParams
@@ -722,6 +802,79 @@ function nomeRepetido(nome: string) {
     'Nome de categoria já existe',
     `Já existe uma categoria chamada "${nome.trim()}".`,
   )
+}
+
+function recusaDoCartao(enviado: CartaoEnviado) {
+  const erros = Object.entries(
+    validarCartao({
+      apelido: enviado.apelido,
+      diaFechamento: String(enviado.diaFechamento),
+      diaVencimento: String(enviado.diaVencimento),
+    }),
+  ).map(([campo, mensagem]) => ({ campo, mensagem }))
+  return erros.length > 0
+    ? problema(400, 'Dados inválidos', 'Confira os campos.', erros)
+    : null
+}
+
+function montarCartao(
+  id: string,
+  enviado: CartaoEnviado,
+  arquivado: boolean,
+): CartaoDaDemonstracao {
+  return {
+    ...enviado,
+    id,
+    apelido: enviado.apelido.trim(),
+    limite: enviado.limite ?? null,
+    arquivado,
+  }
+}
+
+/** Um cartão como a API devolve (#405): com a fatura a pagar, a aberta e o limite usado. */
+export function cartaoComFaturas(
+  banco: BancoDaDemonstracao,
+  cartao: CartaoDaDemonstracao,
+  hojeNaDemonstracao: string,
+): Cartao {
+  const totais = new Map<string, number>()
+  for (const transacao of banco.transacoes) {
+    const compra = banco.noCartao.get(transacao.id)
+    if (compra?.cartaoId !== cartao.id) continue
+    const valor =
+      transacao.categoria.tipo === 'DESPESA'
+        ? transacao.valor
+        : -transacao.valor
+    totais.set(
+      compra.fatura,
+      centavos((totais.get(compra.fatura) ?? 0) + valor),
+    )
+  }
+  const paga = (mes: string) => banco.faturasPagas.has(`${cartao.id} ${mes}`)
+  const resumo = (mes: string) =>
+    resumoDaFatura(
+      cartao,
+      mes,
+      hojeNaDemonstracao,
+      totais.get(mes) ?? 0,
+      paga(mes),
+    )
+  const aberta = faturaDaCompra(cartao, hojeNaDemonstracao)
+  const naoPagas = [...totais].filter(([mes]) => !paga(mes))
+  const aPagar = naoPagas
+    .filter(([mes, total]) => mes < aberta && total > 0)
+    .map(([mes]) => mes)
+    .sort()[0]
+  return {
+    ...cartao,
+    temCompras: totais.size > 0,
+    limiteUsado: Math.max(
+      centavos(naoPagas.reduce((soma, [, total]) => soma + total, 0)),
+      0,
+    ),
+    faturaAPagar: aPagar ? resumo(aPagar) : null,
+    faturaAberta: resumo(aberta),
+  }
 }
 
 function categoriaDoSistema() {

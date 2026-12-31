@@ -84,6 +84,19 @@ export type SituacaoDoVencimento = Vencimento['situacao']
 /** O que se manda para pagar ou receber um vencimento (#303): valor e data de verdade. */
 export type PagamentoEnviado = Esquemas['PagarContaRequest']
 
+/** Uma fatura sem as compras: datas, total e situação (#405, ADR-0045). */
+export type ResumoDaFatura = Esquemas['ResumoDaFatura']
+export type SituacaoDaFatura = ResumoDaFatura['situacao']
+/**
+ * Um cartão de crédito (#403), com as faturas que a lista mostra. A `faturaAPagar` vem `null` quando
+ * não há nenhuma fechada para pagar: o OpenAPI não diz que ela pode ser nula.
+ */
+export type Cartao = Omit<Esquemas['CartaoResponse'], 'faturaAPagar'> & {
+  faturaAPagar: ResumoDaFatura | null
+}
+/** O que se manda para criar ou editar um cartão. Não há campo para o número dele. */
+export type CartaoEnviado = Esquemas['CartaoRequest']
+
 /**
  * A cópia dos últimos 12 meses para usar sem internet (#333, ADR-0041). Os vencimentos usam o
  * tipo `Vencimento` daqui, com o `pagamento` que pode ser nulo.

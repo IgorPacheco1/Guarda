@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarNaFila } from '../fila/banco.ts'
 import { guardarCopia } from '../offline/copia.ts'
 import {
+  cartao,
   CATEGORIA_DO_SALARIO,
   conta,
   COPIA_VAZIA,
@@ -124,6 +125,40 @@ describe('acessibilidade das telas (#154)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('Cartões, com um atrasado e um arquivado (#406)', async () => {
+    const atrasado = cartao()
+    servidor.use(
+      http.get(`${API}/cartoes`, () =>
+        HttpResponse.json([
+          {
+            ...atrasado,
+            faturaAPagar: { ...atrasado.faturaAPagar, situacao: 'ATRASADA' },
+          },
+          cartao({ id: 'antigo', apelido: 'Antigo', arquivado: true }),
+        ]),
+      ),
+    )
+    renderizarApp('/cartoes')
+    await screen.findByRole('article', { name: 'Antigo' })
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Editar cartão, com erros e a confirmação aberta (#406)', async () => {
+    servidor.use(
+      http.get(`${API}/cartoes/:id`, () => HttpResponse.json(cartao())),
+    )
+    const { usuario } = renderizarApp('/cartoes/x/editar')
+    await usuario.clear(await screen.findByLabelText('Apelido do cartão'))
+    await usuario.clear(screen.getByLabelText('Fecha no dia'))
+    await usuario.click(
+      screen.getByRole('button', { name: 'Salvar alterações' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Arquivar cartão' }))
+
+    expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
   it('Visão geral, com mais de um ano e a tabela aberta (#399)', async () => {

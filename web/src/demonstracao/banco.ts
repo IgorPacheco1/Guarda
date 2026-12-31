@@ -1,4 +1,11 @@
-import type { Categoria, Conta, Transacao, Usuario } from '../api/tipos.ts'
+import type {
+  Cartao,
+  Categoria,
+  Conta,
+  Transacao,
+  Usuario,
+} from '../api/tipos.ts'
+import { faturaDaCompra, vencimentoDaFatura } from '../cartoes/ciclo.ts'
 import {
   somarDias,
   somarMeses,
@@ -25,7 +32,19 @@ export type BancoDaDemonstracao = {
   contas: Conta[]
   /** Os vencimentos pagos: cada um aponta para o lançamento que gerou (ADR-0039). */
   pagamentos: PagamentoDaDemonstracao[]
+  /** Cartões de crédito (#406). As faturas são calculadas na hora, como na API. */
+  cartoes: CartaoDaDemonstracao[]
+  /** De que cartão e fatura é um lançamento, pelo id dele. */
+  noCartao: Map<string, { cartaoId: string; fatura: string }>
+  /** As faturas pagas, como "id do cartão 2026-11". */
+  faturasPagas: Set<string>
 }
+
+/** O que o banco guarda de um cartão; o resto da resposta é calculado (api.ts). */
+export type CartaoDaDemonstracao = Omit<
+  Cartao,
+  'temCompras' | 'limiteUsado' | 'faturaAPagar' | 'faturaAberta'
+>
 
 export type PagamentoDaDemonstracao = {
   contaId: string
@@ -170,7 +189,62 @@ export function criarBancoDeExemplo(
     importados: new Set(),
     contas,
     pagamentos,
+    ...cartoesDeExemplo(paraTextoDaApi(agora), transacoes),
   }
+}
+
+/** Quais lançamentos de um mês típico foram no cartão, pela descrição. */
+const NO_CARTAO: Record<string, string> = {
+  'Compra do mês': 'demonstracao-cartao-principal',
+  'Pizza com amigos': 'demonstracao-cartao-principal',
+  Streaming: 'demonstracao-cartao-principal',
+  Cinema: 'demonstracao-cartao-principal',
+  Farmácia: 'demonstracao-cartao-loja',
+}
+
+/**
+ * Dois cartões de exemplo (#406), com as datas contadas a partir de hoje: o principal acabou de fechar e
+ * vence em poucos dias; o da loja está com a fatura aberta. As compras são lançamentos que já existem,
+ * então nenhum total da demonstração muda. As faturas mais antigas já estão pagas.
+ */
+function cartoesDeExemplo(hoje: string, transacoes: Transacao[]) {
+  const dia = (dias: number) => Number(somarDias(hoje, dias).slice(8))
+  const cartoes: CartaoDaDemonstracao[] = [
+    {
+      id: 'demonstracao-cartao-principal',
+      apelido: 'Cartão principal',
+      cor: 'roxo',
+      diaFechamento: dia(-3),
+      diaVencimento: dia(5),
+      limite: 3000,
+      nasProximasContas: true,
+      arquivado: false,
+    },
+    {
+      id: 'demonstracao-cartao-loja',
+      apelido: 'Cartão da loja',
+      cor: 'ciano',
+      diaFechamento: dia(10),
+      diaVencimento: dia(17),
+      limite: null,
+      nasProximasContas: true,
+      arquivado: false,
+    },
+  ]
+  const noCartao = new Map<string, { cartaoId: string; fatura: string }>()
+  const faturasPagas = new Set<string>()
+  for (const transacao of transacoes) {
+    const cartaoId = NO_CARTAO[transacao.descricao ?? '']
+    const cartao = cartoes.find((c) => c.id === cartaoId)
+    if (!cartao) continue
+    const fatura = faturaDaCompra(cartao, transacao.data)
+    noCartao.set(transacao.id, { cartaoId, fatura })
+    // As que já venceram estão pagas: na demonstração nada está atrasado nos cartões.
+    if (vencimentoDaFatura(cartao, fatura) < hoje) {
+      faturasPagas.add(`${cartaoId} ${fatura}`)
+    }
+  }
+  return { cartoes, noCartao, faturasPagas }
 }
 
 /**

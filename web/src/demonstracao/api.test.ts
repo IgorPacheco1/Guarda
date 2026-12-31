@@ -8,6 +8,14 @@ import {
   trocarSenha,
 } from '../api/auth.ts'
 import {
+  arquivarCartao,
+  atualizarCartao,
+  buscarCartao,
+  criarCartao,
+  excluirCartao,
+  listarCartoes,
+} from '../api/cartoes.ts'
+import {
   atualizarCategoria,
   buscarCategoria,
   criarCategoria,
@@ -789,5 +797,79 @@ describe('API da demonstração (#162)', () => {
 
       expect(await statusDoErro(excluirCategoria(nova.id))).toBe(409)
     })
+  })
+})
+
+describe('cartões na demonstração (#406)', () => {
+  let banco: BancoDaDemonstracao
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 18, 10, 0))
+    banco = criarBancoDeExemplo()
+    servidor.use(...respostasDaDemonstracao(banco))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('o principal tem uma fatura fechada para pagar, e o da loja, só a aberta', async () => {
+    const [loja, principal] = await listarCartoes()
+
+    expect(principal.apelido).toBe('Cartão principal')
+    expect(principal.faturaAPagar).toMatchObject({
+      fechamento: '2026-11-15',
+      vencimento: '2026-11-23',
+      situacao: 'FECHADA',
+    })
+    expect(principal.faturaAPagar!.total).toBeGreaterThan(0)
+    expect(principal.limiteUsado).toBeGreaterThanOrEqual(
+      principal.faturaAPagar!.total,
+    )
+    expect(loja.faturaAPagar).toBeNull()
+    expect(loja.faturaAberta.situacao).toBe('ABERTA')
+    expect(loja.limite).toBeNull()
+  })
+
+  it('em qualquer dia do ano, os exemplos fazem sentido', async () => {
+    for (let dia = 0; dia < 366; dia++) {
+      vi.setSystemTime(new Date(2027, 0, 1 + dia, 10, 0))
+      Object.assign(banco, criarBancoDeExemplo())
+      const cartoes = await listarCartoes()
+      for (const cartao of cartoes) {
+        expect(cartao.faturaAPagar?.situacao).not.toBe('ATRASADA')
+        expect(cartao.faturaAberta.situacao).toBe('ABERTA')
+      }
+    }
+  })
+
+  it('cria, edita, arquiva e exclui; com compras, não exclui', async () => {
+    const enviado = {
+      apelido: ' Novo ',
+      cor: 'verde',
+      diaFechamento: 28,
+      diaVencimento: 5,
+      nasProximasContas: true,
+    }
+    const criado = await criarCartao(enviado)
+    expect(criado).toMatchObject({
+      apelido: 'Novo',
+      limite: null,
+      temCompras: false,
+      limiteUsado: 0,
+    })
+    await atualizarCartao(criado.id, { ...enviado, limite: 100 })
+    expect((await buscarCartao(criado.id)).limite).toBe(100)
+    expect((await arquivarCartao(criado.id, true)).arquivado).toBe(true)
+    expect((await listarCartoes()).at(-1)!.id).toBe(criado.id)
+    await excluirCartao(criado.id)
+    expect(await statusDoErro(buscarCartao(criado.id))).toBe(404)
+
+    expect(
+      await statusDoErro(excluirCartao('demonstracao-cartao-principal')),
+    ).toBe(409)
+    expect(
+      await statusDoErro(
+        criarCartao({ ...enviado, apelido: '4111 1111 1111 1111' }),
+      ),
+    ).toBe(400)
   })
 })

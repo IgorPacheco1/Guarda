@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type {
+  Cartao,
   Categoria,
   Conta,
   PaginaDeTransacoes,
@@ -106,6 +107,40 @@ export function vencimento(dados: Partial<Vencimento> = {}): Vencimento {
     situacao: 'EM_ABERTO',
     categoria: resumoDe(TRANSPORTE),
     pagamento: null,
+    ...dados,
+  }
+}
+
+/**
+ * Um cartão (#406), que fecha dia 28 e vence dia 5, como a API devolve em 29/12/2026: a fatura de
+ * janeiro fechou ontem, e a de fevereiro está aberta.
+ */
+export function cartao(dados: Partial<Cartao> = {}): Cartao {
+  return {
+    id: '00000000-0000-4000-8000-0000000000d1',
+    apelido: 'Roxinho',
+    cor: 'roxo',
+    diaFechamento: 28,
+    diaVencimento: 5,
+    limite: 3000,
+    nasProximasContas: true,
+    arquivado: false,
+    temCompras: true,
+    limiteUsado: 811.9,
+    faturaAPagar: {
+      mes: '2027-01',
+      fechamento: '2026-12-28',
+      vencimento: '2027-01-05',
+      total: 570.2,
+      situacao: 'FECHADA',
+    },
+    faturaAberta: {
+      mes: '2027-02',
+      fechamento: '2027-01-28',
+      vencimento: '2027-02-05',
+      total: 241.7,
+      situacao: 'ABERTA',
+    },
     ...dados,
   }
 }
