@@ -39,6 +39,20 @@ public interface CartaoLancamentoRepository extends JpaRepository<CartaoLancamen
     List<CartaoLancamento> findDaFatura(@Param("usuarioId") UUID usuarioId, @Param("cartaoId") UUID cartaoId,
                                         @Param("mes") LocalDate mes);
 
+    /**
+     * O que está em todas as faturas de {@code de} a {@code ate}, de todos os cartões da pessoa, numa consulta só
+     * (#411). Na mesma ordem de {@link #findDaFatura}.
+     */
+    @Query("""
+            SELECT l FROM CartaoLancamento l
+            JOIN FETCH l.transacao t
+            JOIN FETCH t.categoria
+            WHERE l.usuarioId = :usuarioId AND l.mesDaFatura BETWEEN :de AND :ate
+            ORDER BY t.data DESC, t.criadoEm DESC, t.id
+            """)
+    List<CartaoLancamento> findDasFaturas(@Param("usuarioId") UUID usuarioId, @Param("de") LocalDate de,
+                                          @Param("ate") LocalDate ate);
+
     /** O total de uma fatura: as despesas menos os estornos. */
     interface TotalDaFatura {
         UUID getCartaoId();

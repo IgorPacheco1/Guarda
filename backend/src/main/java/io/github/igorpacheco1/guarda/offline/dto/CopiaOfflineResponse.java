@@ -1,5 +1,7 @@
 package io.github.igorpacheco1.guarda.offline.dto;
 
+import io.github.igorpacheco1.guarda.cartao.dto.CartaoResponse;
+import io.github.igorpacheco1.guarda.cartao.dto.FaturaResponse;
 import io.github.igorpacheco1.guarda.categoria.dto.CategoriaResponse;
 import io.github.igorpacheco1.guarda.conta.dto.ContaResponse;
 import io.github.igorpacheco1.guarda.conta.dto.VencimentoResponse;
@@ -33,6 +35,11 @@ public record CopiaOfflineResponse(
         List<ContaResponse> contas,
         @Schema(requiredMode = REQUIRED, description = "Vencimentos de `de` até `vencimentosAte`, mais as "
                 + "atrasadas de até 1 ano, como em `/api/v1/contas/vencimentos`.")
-        List<VencimentoResponse> vencimentos
+        List<VencimentoResponse> vencimentos,
+        @Schema(requiredMode = REQUIRED, description = "Todos os cartões da pessoa, como em `/api/v1/cartoes`.")
+        List<CartaoResponse> cartoes,
+        @Schema(requiredMode = REQUIRED, description = "As faturas com compras que vencem do mês de `de` ao de "
+                + "`vencimentosAte`. Um mês sem compras não vem.")
+        List<FaturaResponse> faturas
 ) {
 }
