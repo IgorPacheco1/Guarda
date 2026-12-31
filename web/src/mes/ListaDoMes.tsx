@@ -103,6 +103,7 @@ function ItemPendente({ pendente }: { pendente: LancamentoPendente }) {
           <span className={styles.categoria}>
             {pendente.descricao ?? categoria?.nome ?? 'Lançamento'}
           </span>
+          {pendente.cartao && <MarcaDoCartao cartao={pendente.cartao} />}
           <span className={styles.aguardando}>Aguardando envio</span>
         </div>
       </div>

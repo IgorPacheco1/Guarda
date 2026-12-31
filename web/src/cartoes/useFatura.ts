@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { buscarCartao, buscarFatura } from '../api/cartoes.ts'
 import { ErroDaApi } from '../api/cliente.ts'
 import type { Cartao, Fatura } from '../api/tipos.ts'
 import type { Mes } from '../formatacao/datas.ts'
+import {
+  buscarCartaoOuCopia,
+  buscarFaturaOuCopia,
+  ErroForaDaCopia,
+} from '../offline/comCopia.ts'
 import { mensagemDoErro } from './conexao.ts'
 
 export type EstadoDaFatura =
@@ -15,7 +19,7 @@ export type EstadoDaFatura =
  * O cartão e uma das faturas dele (#408). Sem `mes`, abre a que falta pagar ou, sem nenhuma, a aberta.
  *
  * O cartão da última resposta continua disponível enquanto a próxima fatura carrega: o nome não some da
- * tela ao trocar de mês. Resposta atrasada de um pedido anterior é ignorada.
+ * tela ao trocar de mês. Sem internet, os dois vêm da cópia do aparelho (#411). Resposta atrasada de um pedido anterior é ignorada.
  */
 export function useFatura(id: string, mes: Mes | null) {
   const [tentativa, setTentativa] = useState(0)
@@ -32,18 +36,25 @@ export function useFatura(id: string, mes: Mes | null) {
       if (ativo) setRecebido({ pedido, estado })
     }
     async function buscar() {
-      const encontrado = await buscarCartao(id)
+      const encontrado = await buscarCartaoOuCopia(id)
       const qual =
         mes ?? encontrado.faturaAPagar?.mes ?? encontrado.faturaAberta.mes
-      const fatura = await buscarFatura(id, qual)
+      // O nome do cartão aparece mesmo se a fatura não estiver no aparelho.
       if (ativo) setCartao(encontrado)
+      const fatura = await buscarFaturaOuCopia(id, qual)
       receber({ situacao: 'pronto', fatura })
     }
     buscar().catch((erro: unknown) =>
       receber(
         erro instanceof ErroDaApi && erro.status === 404
           ? { situacao: 'naoEncontrado' }
-          : { situacao: 'erro', mensagem: mensagemDoErro(erro) },
+          : {
+              situacao: 'erro',
+              mensagem:
+                erro instanceof ErroForaDaCopia
+                  ? 'Sem internet, e esta fatura não está guardada no aparelho.'
+                  : mensagemDoErro(erro),
+            },
       ),
     )
     return () => {

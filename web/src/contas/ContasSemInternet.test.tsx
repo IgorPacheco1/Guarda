@@ -3,7 +3,12 @@ import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarCopia } from '../offline/copia.ts'
 import { salvarVisaoDasContas } from '../preferencias/visaoDasContas.ts'
-import { COPIA_VAZIA, respostasPadrao, vencimento } from '../testes/dados.ts'
+import {
+  COPIA_VAZIA,
+  respostasPadrao,
+  sessaoPadrao,
+  vencimento,
+} from '../testes/dados.ts'
 import { renderizarApp } from '../testes/renderizar.tsx'
 import { API, servidor } from '../testes/servidor.ts'
 import { MENSAGEM_FORA_DA_COPIA } from './conexao.ts'
@@ -14,6 +19,8 @@ function semInternet() {
     http.get(`${API}/eu`, () => HttpResponse.error()),
     http.get(`${API}/eu/copia-offline`, () => HttpResponse.error()),
     http.get(`${API}/contas/vencimentos`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes/faturas`, () => HttpResponse.error()),
   )
 }
 
@@ -101,6 +108,7 @@ describe('Contas sem internet (#339, ADR-0041)', () => {
     await screen.findByText(/Sem internet · dados de/)
 
     servidor.use(
+      ...sessaoPadrao(),
       http.get(`${API}/contas/vencimentos`, () =>
         HttpResponse.json([vencimento({ descricao: 'Luz da API' })]),
       ),

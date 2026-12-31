@@ -783,6 +783,6 @@
 
 .notaDoSaldo {
   margin: var(--espaco-2) 0 0;
-  color: var(--cor-texto-secundario);
+  color: inherit; /* a cor do texto do quadro do saldo */
   font-size: var(--texto-pequeno);
 }

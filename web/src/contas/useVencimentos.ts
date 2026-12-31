@@ -20,7 +20,7 @@ export type EstadoDosVencimentos =
  * Com `usarCopia`, sem internet eles vêm da cópia do aparelho (#336, ADR-0041); sem a opção, a
  * falta de internet continua sendo um erro (as telas que ainda pedem conexão).
  *
- * Com `comFaturas`, as faturas dos cartões entram junto (#409). Da cópia do aparelho, vêm só as contas.
+ * Com `comFaturas`, as faturas dos cartões entram junto (#409), também da cópia do aparelho (#411).
  */
 export function useVencimentos(
   { de, ate }: Periodo,
@@ -43,7 +43,7 @@ export function useVencimentos(
             vencimentos: await listarVencimentos({ de, ate }),
             daCopia: false,
           }
-      if (!comFaturas || contas.daCopia) return contas
+      if (!comFaturas) return contas
       const faturas = await listarFaturasComoVencimentos({ de, ate })
       return { ...contas, vencimentos: [...contas.vencimentos, ...faturas] }
     }

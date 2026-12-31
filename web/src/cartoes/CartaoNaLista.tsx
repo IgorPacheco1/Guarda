@@ -15,9 +15,12 @@ import { textoDaFatura } from './faturas.ts'
 export function CartaoNaLista({
   cartao,
   hoje,
+  soParaVer = false,
 }: {
   cartao: Cartao
   hoje: string
+  /** Sem internet (#411): sem o lápis. */
+  soParaVer?: boolean
 }) {
   const { faturaAPagar, faturaAberta } = cartao
   const principal = faturaAPagar ?? faturaAberta
@@ -41,13 +44,15 @@ export function CartaoNaLista({
               {cartao.apelido}
             </Link>
           </h2>
-          <Link
-            to={`/cartoes/${cartao.id}/editar`}
-            className={styles.editar}
-            aria-label={`Editar ${cartao.apelido}`}
-          >
-            <Pencil size={18} aria-hidden="true" />
-          </Link>
+          {!soParaVer && (
+            <Link
+              to={`/cartoes/${cartao.id}/editar`}
+              className={styles.editar}
+              aria-label={`Editar ${cartao.apelido}`}
+            >
+              <Pencil size={18} aria-hidden="true" />
+            </Link>
+          )}
         </header>
         <div className={styles.corpoDoCartao}>
           <dl className={styles.faturas}>
