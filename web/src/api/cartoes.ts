@@ -1,5 +1,11 @@
 import { requisicao } from './cliente.ts'
-import type { Cartao, CartaoEnviado, Fatura } from './tipos.ts'
+import type {
+  Cartao,
+  CartaoEnviado,
+  Fatura,
+  FaturaDoPeriodo,
+  Periodo,
+} from './tipos.ts'
 
 /** Cartões de crédito (#403, ADR-0045). Falam direto com o servidor. */
 
@@ -67,4 +73,15 @@ export function desfazerPagamentoDaFatura(
   mes: string,
 ): Promise<void> {
   return requisicao('DELETE', `${enderecoDaFatura(id, mes)}/pagamento`)
+}
+
+/**
+ * As faturas que vencem no período, dos cartões que aparecem nas próximas contas (#409). As atrasadas de
+ * antes de `de` (até 1 ano) também vêm, como nos vencimentos das contas.
+ */
+export function listarFaturasDoPeriodo({
+  de,
+  ate,
+}: Periodo): Promise<FaturaDoPeriodo[]> {
+  return requisicao('GET', '/cartoes/faturas', { parametros: { de, ate } })
 }

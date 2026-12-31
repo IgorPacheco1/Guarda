@@ -16,6 +16,7 @@ import {
   desfazerPagamentoDaFatura,
   excluirCartao,
   listarCartoes,
+  listarFaturasDoPeriodo,
   pagarFatura,
 } from '../api/cartoes.ts'
 import {
@@ -62,7 +63,7 @@ import {
   listarTransacoes,
 } from '../api/transacoes.ts'
 import { servidor } from '../testes/servidor.ts'
-import { respostasDaDemonstracao } from './api.ts'
+import { calendarioDeExemplo, respostasDaDemonstracao } from './api.ts'
 import {
   criarBancoDeExemplo,
   idDaCategoria,
@@ -960,5 +961,24 @@ describe('cartões na demonstração (#406)', () => {
     expect(await statusDoErro(desfazerPagamentoDaFatura(PRINCIPAL, mes))).toBe(
       404,
     )
+  })
+
+  it('as faturas do período entram nas contas e no calendário (#409)', async () => {
+    const periodo = { de: '2026-11-01', ate: '2027-10-31' }
+    const cartoes = await listarCartoes()
+    const faturas = await listarFaturasDoPeriodo(periodo)
+    const aPagar = cartoes.find((c) => c.faturaAPagar)!
+    expect(faturas).toContainEqual(
+      expect.objectContaining({
+        cartaoId: aPagar.id,
+        mes: aPagar.faturaAPagar!.mes,
+        total: aPagar.faturaAPagar!.total,
+      }),
+    )
+    const dias = faturas.map((f) => f.vencimento)
+    expect(dias).toEqual([...dias].sort())
+
+    const ics = calendarioDeExemplo(banco, new URLSearchParams(), '2026-11-18')
+    expect(ics).toContain(`SUMMARY:Pagar fatura ${aPagar.apelido}\r\n`)
   })
 })
