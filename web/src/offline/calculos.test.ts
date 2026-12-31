@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { SALARIO, TRANSPORTE, transacao, vencimento } from '../testes/dados.ts'
+import {
+  cartao as cartaoDeTeste,
+  fatura as faturaDeTeste,
+  SALARIO,
+  TRANSPORTE,
+  transacao,
+  vencimento,
+} from '../testes/dados.ts'
+import { cartao, fatura, faturasDoPeriodo } from './calculos.ts'
 import {
   filtrar,
   pagina,
@@ -289,5 +297,62 @@ describe('os meses guardados em texto (#338)', () => {
     expect(mesesGuardadosEmTexto(['2025-02', '2026-01'])).toBe(
       'fevereiro de 2025 a janeiro de 2026',
     )
+  })
+})
+
+/** O cartão fecha 28 e vence 5. Na hora da cópia (31/12), a de janeiro estava fechada, e a de fevereiro, aberta. */
+describe('os cartões da cópia, com a data de hoje (#411)', () => {
+  const DE_JANEIRO = faturaDeTeste()
+  const DE_FEVEREIRO = faturaDeTeste({
+    mes: '2027-02',
+    total: 241.7,
+    situacao: 'ABERTA',
+  })
+  const FATURAS = [DE_JANEIRO, DE_FEVEREIRO]
+  const CARTAO = cartaoDeTeste()
+
+  it('a situação da fatura acompanha o dia, e um mês sem compras tem total zero', () => {
+    const situacao = (mes: string, hoje: string) =>
+      fatura(CARTAO, FATURAS, mes, hoje).situacao
+    expect(situacao('2027-01', '2027-01-05')).toBe('FECHADA')
+    expect(situacao('2027-01', '2027-01-06')).toBe('ATRASADA')
+    expect(situacao('2027-02', '2027-01-28')).toBe('FECHADA')
+    expect(fatura(CARTAO, FATURAS, '2027-03', '2027-01-05')).toMatchObject({
+      situacao: 'FUTURA',
+      total: 0,
+      compras: [],
+      vencimento: '2027-03-05',
+    })
+  })
+
+  it('o cartão troca a aberta e a que falta pagar quando a fatura vira', () => {
+    expect(cartao(CARTAO, FATURAS, '2026-12-31')).toEqual(CARTAO)
+    const paga = {
+      ...DE_JANEIRO,
+      situacao: 'PAGA' as const,
+      pagaEm: '2027-01-04',
+    }
+    const depois = cartao(
+      { ...CARTAO, faturaAPagar: null },
+      [paga, DE_FEVEREIRO],
+      '2027-01-28',
+    )
+    expect(depois.faturaAPagar?.mes).toBe('2027-02')
+    expect(depois.faturaAberta).toMatchObject({ mes: '2027-03', total: 0 })
+  })
+
+  it('entre as contas, as do período e as atrasadas, só dos cartões marcados', () => {
+    const doPeriodo = (cartoes = [CARTAO]) =>
+      faturasDoPeriodo(
+        cartoes,
+        FATURAS,
+        { de: '2027-02-01', ate: '2027-02-28' },
+        '2027-01-10',
+      ).map(({ mes, situacao }) => [mes, situacao])
+    expect(doPeriodo()).toEqual([
+      ['2027-01', 'ATRASADA'],
+      ['2027-02', 'ABERTA'],
+    ])
+    expect(doPeriodo([{ ...CARTAO, nasProximasContas: false }])).toEqual([])
   })
 })

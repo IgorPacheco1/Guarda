@@ -704,7 +704,7 @@ export interface paths {
         };
         /**
          * Cópia para usar sem internet
-         * @description Os lançamentos dos últimos 12 meses, as categorias, as contas e os vencimentos até 3 meses à frente, de uma vez. Limitada a 30 por hora por pessoa.
+         * @description Os lançamentos dos últimos 12 meses, as categorias, as contas, os cartões, e os vencimentos e as faturas até 3 meses à frente, de uma vez. Limitada a 30 por hora por pessoa.
          */
         get: operations["copia"];
         put?: never;
@@ -2017,6 +2017,10 @@ export interface components {
             contas: components["schemas"]["ContaResponse"][];
             /** @description Vencimentos de `de` até `vencimentosAte`, mais as atrasadas de até 1 ano, como em `/api/v1/contas/vencimentos`. */
             vencimentos: components["schemas"]["VencimentoResponse"][];
+            /** @description Todos os cartões da pessoa, como em `/api/v1/cartoes`. */
+            cartoes: components["schemas"]["CartaoResponse"][];
+            /** @description As faturas com compras que vencem do mês de `de` ao de `vencimentosAte`. Um mês sem compras não vem. */
+            faturas: components["schemas"]["FaturaResponse"][];
         };
         Pagamento: {
             /** Format: uuid */

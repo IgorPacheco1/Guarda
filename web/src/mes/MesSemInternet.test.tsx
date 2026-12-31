@@ -5,6 +5,7 @@ import { guardarCopia } from '../offline/copia.ts'
 import {
   COPIA_VAZIA,
   respostasPadrao,
+  sessaoPadrao,
   transacao,
   vencimento,
 } from '../testes/dados.ts'
@@ -21,6 +22,8 @@ function semInternet() {
     http.get(`${API}/resumo`, () => HttpResponse.error()),
     http.get(`${API}/resumo/diario`, () => HttpResponse.error()),
     http.get(`${API}/contas/vencimentos`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes`, () => HttpResponse.error()),
+    http.get(`${API}/cartoes/faturas`, () => HttpResponse.error()),
   )
 }
 
@@ -108,7 +111,7 @@ describe('Mês sem internet (#336, ADR-0041)', () => {
     await screen.findByText('Sem internet · dados de hoje, 13:50')
     expect(pedidos).toBeGreaterThan(0)
 
-    servidor.use(...respostasPadrao())
+    servidor.use(...sessaoPadrao(), ...respostasPadrao())
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
@@ -126,7 +129,7 @@ describe('Mês sem internet (#336, ADR-0041)', () => {
     renderizarApp('/mes?m=2026-12')
     await screen.findByText('Sem internet · dados de hoje, 13:50')
 
-    servidor.use(...respostasPadrao())
+    servidor.use(...sessaoPadrao(), ...respostasPadrao())
     act(() => {
       window.dispatchEvent(new Event('online'))
     })

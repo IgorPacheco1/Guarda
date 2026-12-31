@@ -26,6 +26,8 @@ const CLASSE_DA_SITUACAO: Record<Fatura['situacao'], string> = {
 
 type Props = {
   fatura: Fatura
+  /** Sem internet, dá para ver, mas não para marcar nem desfazer (#411). */
+  soParaVer: boolean
   /** A fatura como ficou depois de marcar como paga ou de desfazer. */
   aoMudar: (fatura: Fatura) => void
 }
@@ -34,7 +36,7 @@ type Props = {
  * O resumo da fatura (#408, protótipo 8 do M12): datas, total, situação e "Marcar como paga". Marcar é um
  * toque só, sem confirmação, porque não muda nenhum saldo e dá para desfazer no mesmo lugar.
  */
-export function CartaoDaFatura({ fatura, aoMudar }: Props) {
+export function CartaoDaFatura({ fatura, soParaVer, aoMudar }: Props) {
   const { visiveis, alternar } = useValoresVisiveis()
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -118,7 +120,7 @@ export function CartaoDaFatura({ fatura, aoMudar }: Props) {
         </p>
       )}
 
-      {(paraPagar || (paga && fatura.mudouDepoisDePaga)) && (
+      {!soParaVer && (paraPagar || (paga && fatura.mudouDepoisDePaga)) && (
         <button
           ref={paga ? undefined : botao}
           type="button"
@@ -129,7 +131,7 @@ export function CartaoDaFatura({ fatura, aoMudar }: Props) {
           {paga ? 'Confirmar o total novo' : 'Marcar como paga'}
         </button>
       )}
-      {paga && (
+      {!soParaVer && paga && (
         <button
           ref={botao}
           type="button"

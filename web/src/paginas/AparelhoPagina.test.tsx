@@ -8,6 +8,7 @@ import {
   lerVerSemInternet,
 } from '../preferencias/verSemInternet.ts'
 import {
+  cartao,
   conta,
   COPIA_VAZIA,
   MERCADO,
@@ -39,6 +40,7 @@ describe('Conta › Dados neste aparelho (#340, ADR-0041)', () => {
         transacao({ id: 'b', data: '2026-12-02' }),
       ],
       contas: [conta()],
+      cartoes: [cartao()],
     })
   }
 
@@ -64,7 +66,9 @@ describe('Conta › Dados neste aparelho (#340, ADR-0041)', () => {
       await screen.findByText('Atualizado hoje, 13:50'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('janeiro a dezembro de 2026 · 2 lançamentos · 1 conta'),
+      screen.getByText(
+        'janeiro a dezembro de 2026 · 2 lançamentos · 1 conta · 1 cartão',
+      ),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('switch', { name: 'Ver sem internet' }),

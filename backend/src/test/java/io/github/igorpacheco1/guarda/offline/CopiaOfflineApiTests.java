@@ -21,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
@@ -124,6 +126,29 @@ class CopiaOfflineApiTests {
     }
 
     @Test
+    void trazOsCartoesEAsFaturasComComprasAteTresMesesAFrente() throws Exception {
+        UUID cartao = cartao(UsuarioDeTeste.ID, "Roxinho");
+        cartao(UsuarioDeTeste.ID, "Sem compras");
+        // Uma compra em 6x: as faturas de dezembro a maio. A cópia vai até a de março.
+        for (int parcela = 1; parcela <= 6; parcela++) {
+            noCartao(UsuarioDeTeste.ID, cartao, "2026-12-01", parcela);
+        }
+        jdbc.update("""
+                INSERT INTO cartao_fatura_paga (usuario_id, cartao_id, mes_da_fatura, paga_em, total)
+                VALUES (?, ?, DATE '2026-12-01', DATE '2026-12-04', 10.00)
+                """, UsuarioDeTeste.ID, cartao);
+
+        copia()
+                .andExpect(jsonPath("$.cartoes[*].apelido", contains("Roxinho", "Sem compras")))
+                .andExpect(jsonPath("$.faturas[*].mes", contains("2026-12", "2027-01", "2027-02", "2027-03")))
+                .andExpect(jsonPath("$.faturas[*].situacao", contains("PAGA", "ABERTA", "FUTURA", "FUTURA")))
+                .andExpect(jsonPath("$.faturas[0].cartaoId").value(cartao.toString()))
+                .andExpect(jsonPath("$.faturas[0].pagaEm").value("2026-12-04"))
+                .andExpect(jsonPath("$.faturas[3].compras[0].parcela").value(4))
+                .andExpect(jsonPath("$.faturas[3].total").value(10.00));
+    }
+
+    @Test
     void dadosDeOutraPessoaNuncaEntram() throws Exception {
         UUID outra = UUID.randomUUID();
         jdbc.update("INSERT INTO usuario (id, email, senha_hash) VALUES (?, 'outra@email.com', '!sem-login')", outra);
@@ -138,9 +163,12 @@ class CopiaOfflineApiTests {
                 INSERT INTO conta (usuario_id, categoria_id, descricao, valor, primeiro_vencimento, repeticao)
                 VALUES (?, ?, 'Da outra', 50.00, DATE '2026-12-15', 'MENSAL')
                 """, outra, mercado);
+        noCartao(outra, cartao(outra, "Da outra"), "2026-12-01", 1);
 
         copia()
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cartoes.length()").value(0))
+                .andExpect(jsonPath("$.faturas.length()").value(0))
                 .andExpect(jsonPath("$.transacoes.length()").value(0))
                 .andExpect(jsonPath("$.categorias[*].nome", not(hasItem("Segredo"))))
                 .andExpect(jsonPath("$.contas.length()").value(0))
@@ -161,6 +189,27 @@ class CopiaOfflineApiTests {
 
     private ResultActions copia() throws Exception {
         return mockMvc.perform(get(URL));
+    }
+
+    private UUID cartao(UUID dona, String apelido) {
+        return jdbc.queryForObject("""
+                INSERT INTO cartao (usuario_id, apelido, cor, dia_fechamento, dia_vencimento)
+                VALUES (?, ?, 'roxo', 28, 5) RETURNING id
+                """, UUID.class, dona, apelido);
+    }
+
+    /** Uma parcela de 6, na fatura {@code parcela - 1} meses depois da primeira. */
+    private void noCartao(UUID dona, UUID cartao, String primeiraFatura, int parcela) {
+        UUID lancamento = jdbc.queryForObject("""
+                INSERT INTO transacao (usuario_id, categoria_id, valor, data) VALUES (?, ?, 10.00, DATE '2026-11-20')
+                RETURNING id
+                """, UUID.class, dona, mercado);
+        jdbc.update("""
+                INSERT INTO cartao_lancamento (usuario_id, transacao_id, cartao_id, compra_id, parcela, total_parcelas,
+                                               mes_da_fatura)
+                VALUES (?, ?, ?, ?, ?, 6, ?)
+                """, dona, lancamento, cartao, lancamento, parcela,
+                LocalDate.parse(primeiraFatura).plusMonths(parcela - 1L));
     }
 
     private void lancar(String data, String descricao) {

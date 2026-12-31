@@ -1,20 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
-import { excluirCompra, lancarCompra } from '../api/compras.ts'
+import { excluirCompra } from '../api/compras.ts'
 import type { Categoria, Cartao, TipoCategoria } from '../api/tipos.ts'
 import { excluirTransacao } from '../api/transacoes.ts'
-import { vencimentoDaFatura } from '../cartoes/ciclo.ts'
+import { faturaDaCompra, vencimentoDaFatura } from '../cartoes/ciclo.ts'
 import { EscolhaDeParcelas } from '../cartoes/EscolhaDeParcelas.tsx'
 import { EscolhaDoCartao } from '../cartoes/EscolhaDoCartao.tsx'
-import { erroDasParcelas, explicarCompra } from '../cartoes/parcelas.ts'
+import {
+  dividirEmParcelas,
+  erroDasParcelas,
+  explicarCompra,
+} from '../cartoes/parcelas.ts'
 import { useCartoes } from '../cartoes/useCartoes.ts'
 import { useCategorias } from '../categorias/useCategorias.ts'
 import { Aviso, type DadosDoAviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { AvisoDePendentes } from '../fila/AvisoDePendentes.tsx'
 import { lerFila, tirarDaFila } from '../fila/banco.ts'
-import { lancarOuGuardar } from '../fila/envio.ts'
+import { lancarCompraOuGuardar, lancarOuGuardar } from '../fila/envio.ts'
 import { pedirEnvioEmSegundoPlano } from '../fila/segundoPlano.ts'
 import { useFila } from '../fila/useFila.ts'
 import {
@@ -220,20 +224,24 @@ export function LancarPagina() {
         categoria,
       })
       vibrar()
-      if (resultado.situacao === 'enviado') {
-        // Já que há conexão, aproveita para enviar o que estava esperando no aparelho.
-        if (fila.pendentes.length > 0) void fila.enviarAgora()
-      } else {
-        // Sem internet: ficou guardado no aparelho e vai sozinho quando a conexão voltar (#100).
-        void pedirEnvioEmSegundoPlano()
-        await fila.recarregar()
-      }
-      prepararOProximo()
+      await depoisDeLancar(resultado.situacao)
     } catch (erro) {
       tratarErro(erro)
     } finally {
       setEnviando(false)
     }
+  }
+
+  async function depoisDeLancar(situacao: 'enviado' | 'guardado') {
+    if (situacao === 'enviado') {
+      // Já que há conexão, aproveita para enviar o que estava esperando no aparelho.
+      if (fila.pendentes.length > 0) void fila.enviarAgora()
+    } else {
+      // Sem internet: ficou guardado no aparelho e vai sozinho quando a conexão voltar (#100).
+      void pedirEnvioEmSegundoPlano()
+      await fila.recarregar()
+    }
+    prepararOProximo()
   }
 
   /** Mantém o tipo, a data e a forma de pagar, limpa o resto e gera um id novo. */
@@ -245,32 +253,48 @@ export function LancarPagina() {
     setId(gerarId())
   }
 
-  /** A compra no cartão (#407): um lançamento por parcela, criados juntos pela API. */
+  /**
+   * A compra no cartão (#407): um lançamento por parcela, criados juntos pela API. Sem internet, vai para a
+   * fila como os outros (#411), e a tela mostra a conta que a API vai fazer.
+   */
   async function lancarNoCartao(cartao: Cartao, categoria: Categoria) {
-    const compra = await lancarCompra(cartao.id, {
-      id,
-      valor: valorParaApi(digitos),
-      data,
-      descricao: descricao.trim() || undefined,
-      categoriaId: categoria.id,
-      parcelas: vezes,
-    })
+    const resultado = await lancarCompraOuGuardar(
+      {
+        id,
+        valor: valorParaApi(digitos),
+        data,
+        descricao: descricao.trim() || undefined,
+        categoriaId: categoria.id,
+      },
+      {
+        cartaoId: cartao.id,
+        apelido: cartao.apelido,
+        cor: cartao.cor,
+        parcelas: vezes,
+      },
+    )
+    const lancada =
+      resultado.situacao === 'enviado' ? resultado.compra : undefined
     setConfirmacao({
-      situacao: 'enviado',
+      situacao: resultado.situacao,
       id,
-      valor: compra.valor,
+      valor: lancada?.valor ?? valorParaApi(digitos),
       data,
       categoria,
       compra: {
         apelido: cartao.apelido,
         parcelas: vezes,
-        valorDaPrimeira: compra.parcelas[0].valor,
-        vencimento: vencimentoDaFatura(cartao, compra.fatura),
+        valorDaPrimeira:
+          lancada?.parcelas[0].valor ??
+          dividirEmParcelas(Number(digitos), vezes).primeira / 100,
+        vencimento: vencimentoDaFatura(
+          cartao,
+          lancada?.fatura ?? faturaDaCompra(cartao, data),
+        ),
       },
     })
     vibrar()
-    if (fila.pendentes.length > 0) void fila.enviarAgora()
-    prepararOProximo()
+    await depoisDeLancar(resultado.situacao)
   }
 
   function escolherForma(cartaoId: string | null) {
@@ -303,12 +327,6 @@ export function LancarPagina() {
       setId(gerarId())
       setErroGeral(
         'Um lançamento anterior com outros dados já foi registrado. Confira na tela do Mês antes de lançar de novo.',
-      )
-      return
-    }
-    if (erro.status === 0) {
-      setErroGeral(
-        'Sem conexão. Para lançar no cartão é preciso estar com internet.',
       )
       return
     }

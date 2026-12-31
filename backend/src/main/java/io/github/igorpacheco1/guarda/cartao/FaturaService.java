@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -127,6 +128,31 @@ public class FaturaService {
         }
         resposta.sort(Comparator.comparing(FaturaDoPeriodo::vencimento).thenComparing(FaturaDoPeriodo::apelido));
         return resposta;
+    }
+
+    /**
+     * As faturas com compras de {@code de} a {@code ate} (os meses do vencimento), de todos os cartões, para a
+     * cópia que o app usa sem internet (#411). Três consultas ao todo, e não duas por fatura.
+     */
+    public List<FaturaResponse> comComprasEntre(YearMonth de, YearMonth ate) {
+        UUID usuarioId = usuarioAtual.id();
+        Map<UUID, Map<YearMonth, List<CartaoLancamento>>> linhas = parcelas
+                .findDasFaturas(usuarioId, de.atDay(1), ate.atDay(1)).stream()
+                .collect(Collectors.groupingBy(CartaoLancamento::getCartaoId,
+                        Collectors.groupingBy(CartaoLancamento::fatura)));
+        if (linhas.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Map<YearMonth, CartaoFaturaPaga>> pagamentos = pagas.findByUsuarioId(usuarioId).stream()
+                .collect(Collectors.groupingBy(CartaoFaturaPaga::getCartaoId,
+                        Collectors.toMap(CartaoFaturaPaga::fatura, Function.identity())));
+        LocalDate hoje = hoje();
+        return cartoes.findDaPessoa(usuarioId).stream()
+                .flatMap(cartao -> linhas.getOrDefault(cartao.getId(), Map.of()).entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(fatura -> montar(cartao, fatura.getKey(), fatura.getValue(),
+                                pagamentos.getOrDefault(cartao.getId(), Map.of()).get(fatura.getKey()), hoje)))
+                .toList();
     }
 
     /**
@@ -232,16 +258,20 @@ public class FaturaService {
 
     private FaturaResponse montar(Cartao cartao, YearMonth fatura) {
         UUID usuarioId = usuarioAtual.id();
-        List<CompraDaFatura> compras = parcelas.findDaFatura(usuarioId, cartao.getId(), fatura.atDay(1)).stream()
-                .map(CompraDaFatura::de).toList();
+        return montar(cartao, fatura, parcelas.findDaFatura(usuarioId, cartao.getId(), fatura.atDay(1)),
+                pagas.findByUsuarioIdAndCartaoIdAndMesDaFatura(usuarioId, cartao.getId(), fatura.atDay(1)).orElse(null),
+                hoje());
+    }
+
+    private static FaturaResponse montar(Cartao cartao, YearMonth fatura, List<CartaoLancamento> linhas,
+                                         CartaoFaturaPaga paga, LocalDate hoje) {
+        List<CompraDaFatura> compras = linhas.stream().map(CompraDaFatura::de).toList();
         // A soma da própria lista: o total da tela é sempre o das compras que ela mostra.
         BigDecimal total = compras.stream()
                 .map(compra -> compra.categoria().tipo() == TipoCategoria.DESPESA
                         ? compra.valor() : compra.valor().negate())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        CartaoFaturaPaga paga = pagas
-                .findByUsuarioIdAndCartaoIdAndMesDaFatura(usuarioId, cartao.getId(), fatura.atDay(1)).orElse(null);
-        ResumoDaFatura resumo = resumo(cartao.ciclo(), fatura, total, paga != null, hoje());
+        ResumoDaFatura resumo = resumo(cartao.ciclo(), fatura, total, paga != null, hoje);
         return new FaturaResponse(cartao.getId(), resumo.mes(), resumo.fechamento(), resumo.vencimento(),
                 resumo.total(), resumo.situacao(),
                 paga == null ? null : paga.getPagaEm(),

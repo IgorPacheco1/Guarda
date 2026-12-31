@@ -8,6 +8,7 @@ import type {
   NovaCompra,
   Transacao,
 } from '../api/tipos.ts'
+import { apagarBancoDosTestes, lerFila } from '../fila/banco.ts'
 import { lerFormaDePagar } from '../preferencias/formaDePagar.ts'
 import {
   cartao,
@@ -33,7 +34,8 @@ const LOJA = cartao({
 const COMPRA = '00000000-0000-4000-8000-0000000000e1'
 
 /** Hoje, nos testes: terça, 29/12/2026. */
-beforeEach(() => {
+beforeEach(async () => {
+  await apagarBancoDosTestes()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 29, 10, 0))
   servidor.use(...respostasPadrao())
@@ -260,7 +262,7 @@ describe('lançar no cartão (#407)', () => {
     expect(recebido.corpo).toMatchObject({ valor: 20, parcelas: 1 })
   })
 
-  it('sem conexão, avisa e não perde o que foi digitado', async () => {
+  it('sem conexão, guarda a compra no aparelho, e dá para desfazer (#411)', async () => {
     servidor.use(
       http.post(`${API}/cartoes/:id/compras`, () => HttpResponse.error()),
     )
@@ -268,14 +270,26 @@ describe('lançar no cartão (#407)', () => {
     await usuario.click(await forma('Roxinho'))
     await usuario.click(await forma('Mercado'))
     await usuario.type(screen.getByRole('textbox', { name: 'Valor' }), '10000')
+    await usuario.click(
+      screen.getByRole('button', { name: 'Uma parcela a mais' }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: 'Uma parcela a mais' }),
+    )
     await usuario.click(screen.getByRole('button', { name: 'Lançar despesa' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Para lançar no cartão é preciso estar com internet',
-    )
-    expect(screen.getByRole('textbox', { name: 'Valor' })).toHaveValue(
-      'R$ 100,00',
-    )
+    expect(await screen.findByText('Guardado no aparelho')).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Roxinho, 3x de .* na fatura que vence em 05\/02\.$/),
+    ).toBeInTheDocument()
+    expect((await lerFila())[0]).toMatchObject({
+      corpo: { valor: 100, data: '2026-12-29' },
+      compra: { cartaoId: ROXINHO.id, apelido: 'Roxinho', parcelas: 3 },
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }))
+    expect(await screen.findByText('Lançamento desfeito.')).toBeInTheDocument()
+    expect(await lerFila()).toEqual([])
   })
 })
 

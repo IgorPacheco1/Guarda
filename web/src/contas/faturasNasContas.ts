@@ -5,6 +5,7 @@ import type {
   Periodo,
   Vencimento,
 } from '../api/tipos.ts'
+import { listarFaturasDoPeriodoOuCopia } from '../offline/comCopia.ts'
 import { vencimentoDaFatura } from '../cartoes/ciclo.ts'
 import { mesVizinho } from '../formatacao/datas.ts'
 
@@ -44,7 +45,9 @@ export function vencimentoDaFaturaNaLista(fatura: FaturaDoPeriodo): Vencimento {
 export async function listarFaturasComoVencimentos(
   periodo: Periodo,
 ): Promise<Vencimento[]> {
-  return (await listarFaturasDoPeriodo(periodo)).map(vencimentoDaFaturaNaLista)
+  return (await listarFaturasDoPeriodoOuCopia(periodo)).map(
+    vencimentoDaFaturaNaLista,
+  )
 }
 
 /** O vencimento mensal de um cartão, como vai para o calendário do aparelho. */

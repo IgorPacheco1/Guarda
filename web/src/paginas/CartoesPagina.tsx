@@ -1,8 +1,8 @@
 import { ChevronLeft, CreditCard, Eye, EyeOff, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { listarCartoes } from '../api/cartoes.ts'
 import type { Cartao } from '../api/tipos.ts'
+import { AvisoSoParaVer } from '../cartoes/AvisoSoParaVer.tsx'
 import { CartaoNaLista } from '../cartoes/CartaoNaLista.tsx'
 import styles from '../cartoes/Cartoes.module.css'
 import { mensagemDoErro } from '../cartoes/conexao.ts'
@@ -19,6 +19,9 @@ import lancamento from '../lancamento/Lancamento.module.css'
 import mes from '../mes/Mes.module.css'
 import { Valor } from '../mes/Valor.tsx'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
+import { listarCartoesOuCopia } from '../offline/comCopia.ts'
+import { useSemInternet } from '../offline/estado.ts'
+import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
 import { lerEsconderValores } from '../preferencias/esconderValores.ts'
 import { useConsulta } from '../visaoGeral/useConsulta.ts'
 
@@ -27,7 +30,7 @@ async function buscarCartoes(): Promise<
   { cartoes: Cartao[] } | { erro: string }
 > {
   try {
-    return { cartoes: await listarCartoes() }
+    return { cartoes: await listarCartoesOuCopia() }
   } catch (erro) {
     return { erro: mensagemDoErro(erro) }
   }
@@ -45,6 +48,7 @@ export function CartoesPagina() {
     [visiveis],
   )
   const Olho = visiveis ? Eye : EyeOff
+  const { semInternet } = useSemInternet()
 
   // A conexão voltou: busca de novo, sem a pessoa precisar tocar em nada.
   useEffect(() => {
@@ -58,6 +62,7 @@ export function CartoesPagina() {
 
   return (
     <ContextoDosValores value={valores}>
+      <FaixaSemInternet />
       <Link to="/conta" className={editar.voltar}>
         <ChevronLeft aria-hidden="true" size={20} />
         Voltar
@@ -75,13 +80,22 @@ export function CartoesPagina() {
             >
               <Olho size={20} aria-hidden="true" />
             </button>
-            <Link to="/cartoes/novo" className={styles.novoCartao}>
-              <Plus aria-hidden="true" size={18} />
-              Novo cartão
-            </Link>
+            {!semInternet && (
+              <Link to="/cartoes/novo" className={styles.novoCartao}>
+                <Plus aria-hidden="true" size={18} />
+                Novo cartão
+              </Link>
+            )}
           </div>
         )}
       </div>
+
+      {semInternet && cartoes && (
+        <AvisoSoParaVer>
+          Sem internet dá para ver os cartões e as faturas. Para cadastrar ou
+          editar, conecte-se.
+        </AvisoSoParaVer>
+      )}
 
       {dados.situacao === 'carregando' && (
         <p className={mes.mensagem} role="status">
@@ -108,20 +122,30 @@ export function CartoesPagina() {
           titulo="Nenhum cartão ainda"
           texto="Cadastre com um apelido e duas datas, e veja quanto vem na próxima fatura. O número do cartão nunca é pedido."
           acao={
-            <Link to="/cartoes/novo" className={styles.novoCartao}>
-              <Plus aria-hidden="true" size={18} />
-              Novo cartão
-            </Link>
+            !semInternet && (
+              <Link to="/cartoes/novo" className={styles.novoCartao}>
+                <Plus aria-hidden="true" size={18} />
+                Novo cartão
+              </Link>
+            )
           }
         />
       )}
 
-      {cartoes && cartoes.length > 0 && <ComCartoes cartoes={cartoes} />}
+      {cartoes && cartoes.length > 0 && (
+        <ComCartoes cartoes={cartoes} soParaVer={semInternet} />
+      )}
     </ContextoDosValores>
   )
 }
 
-function ComCartoes({ cartoes }: { cartoes: Cartao[] }) {
+function ComCartoes({
+  cartoes,
+  soParaVer,
+}: {
+  cartoes: Cartao[]
+  soParaVer: boolean
+}) {
   const hoje = calcularHoje()
   const total = totalQueVence(cartoes, mesAtual())
   const emUso = cartoes.filter((cartao) => !cartao.arquivado)
@@ -144,7 +168,12 @@ function ComCartoes({ cartoes }: { cartoes: Cartao[] }) {
       {emUso.length > 0 && (
         <ul className={styles.lista} aria-label="Cartões em uso">
           {emUso.map((cartao) => (
-            <CartaoNaLista key={cartao.id} cartao={cartao} hoje={hoje} />
+            <CartaoNaLista
+              key={cartao.id}
+              cartao={cartao}
+              hoje={hoje}
+              soParaVer={soParaVer}
+            />
           ))}
         </ul>
       )}
@@ -161,7 +190,12 @@ function ComCartoes({ cartoes }: { cartoes: Cartao[] }) {
           </h2>
           <ul className={styles.lista}>
             {arquivados.map((cartao) => (
-              <CartaoNaLista key={cartao.id} cartao={cartao} hoje={hoje} />
+              <CartaoNaLista
+                key={cartao.id}
+                cartao={cartao}
+                hoje={hoje}
+                soParaVer={soParaVer}
+              />
             ))}
           </ul>
         </section>

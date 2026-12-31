@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listarCartoes } from '../api/cartoes.ts'
 import type { Cartao } from '../api/tipos.ts'
 import { AmostraDoCartao } from '../cartoes/AmostraDoCartao.tsx'
 import { textoDaFatura } from '../cartoes/faturas.ts'
 import { LinkDaFatura } from '../cartoes/LinkDaFatura.tsx'
 import contas from '../contas/Contas.module.css'
 import { hoje as calcularHoje } from '../formatacao/datas.ts'
+import { listarCartoesOuCopia } from '../offline/comCopia.ts'
 import styles from './Mes.module.css'
 import { Valor } from './Valor.tsx'
 
@@ -26,7 +26,7 @@ function emOrdem(cartoes: Cartao[]): Cartao[] {
  * O bloco "Cartões" no Mês (#409, protótipo 1 do M12): cada cartão em uso com a fatura que falta pagar ou a
  * aberta. Tocar abre a fatura. Só no mês atual, porque mostra como as faturas estão agora.
  *
- * Sem cartão, ou se só ele falhar, o bloco não aparece e o Mês continua como sempre foi.
+ * Sem internet, vem da cópia do aparelho (#411). Sem cartão, ou se só ele falhar, o bloco não aparece e o Mês continua como sempre foi.
  */
 export function CartoesNoMes() {
   const [cartoes, setCartoes] = useState<Cartao[]>([])
@@ -35,7 +35,7 @@ export function CartoesNoMes() {
 
   useEffect(() => {
     let ativo = true
-    listarCartoes()
+    listarCartoesOuCopia()
       .then((lista) => {
         if (ativo) setCartoes(emOrdem(lista))
       })

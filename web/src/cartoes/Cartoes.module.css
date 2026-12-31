@@ -87,6 +87,9 @@
    (conferido em estilos/contraste.test.ts). */
 .topoDoCartao {
   display: flex;
+  box-sizing: border-box;
+  /* Sem internet não há o lápis, que dava a altura. */
+  min-height: calc(var(--altura-toque) + 2 * var(--espaco-1));
   align-items: center;
   justify-content: space-between;
   gap: var(--espaco-2);
@@ -270,4 +273,9 @@
   height: 22px;
   margin: 0;
   accent-color: var(--cor-destaque);
+}
+
+/* O aviso de "só para ver", sem internet (#411). */
+.soParaVer {
+  margin-bottom: var(--espaco-4);
 }
