@@ -12,11 +12,12 @@ const endereco = (id: string) => `/cartoes/compras/${encodeURIComponent(id)}`
 export function lancarCompra(
   cartaoId: string,
   nova: NovaCompra & { id: string },
+  opcoes: { tempoLimiteMs?: number } = {},
 ): Promise<Compra> {
   return requisicao(
     'POST',
     `/cartoes/${encodeURIComponent(cartaoId)}/compras`,
-    { corpo: nova },
+    { corpo: nova, ...opcoes },
   )
 }
 
