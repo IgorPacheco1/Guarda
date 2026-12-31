@@ -10,6 +10,10 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Importar a fatura para um cartão (#410): antes do arquivo, quem tem cartão diz se ele é da conta ou de qual cartão, e
+  de que mês. "Parcela 2/10" é reconhecida, sem criar as outras parcelas. A compra que já estava no app fora do cartão
+  passa para ele, em vez de entrar de novo, e o pagamento da fatura chega desmarcado, com o motivo, na fatura e no
+  extrato da conta. Dá para começar pela tela da fatura.
 - Faturas junto das contas (#409): bloco "Cartões" no Mês, e a fatura entre as próximas contas, na lista e no calendário
   das Contas, com o aviso de atrasada, hoje ou amanhã. Tocar abre a tela da fatura: por ali não existe "Pagar", que
   criaria um segundo gasto. Em "Adicionar ao calendário", cada cartão é um lembrete mensal no dia do vencimento.
