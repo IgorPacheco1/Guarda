@@ -275,6 +275,19 @@ class ContaServiceTests {
         assertThat(vencimentos.get(0).pagamento()).isNull();
     }
 
+    /** Às 22h de Brasília já é amanhã em UTC: a conta de hoje ainda não está atrasada (#413). */
+    @Test
+    void deNoiteAContaDeHojeContinuaEmAberto() {
+        Clock noite = Clock.fixed(Instant.parse("2026-12-08T01:00:00Z"), ZoneOffset.UTC);
+        ContaService deNoite = new ContaService(contas, pagamentos, categorias, usuarioAtual, noite);
+        Conta internet = conta("Internet", HOJE, Repeticao.NAO_REPETE, null);
+        when(contas.findDaPessoa(DONO)).thenReturn(List.of(internet));
+        when(pagamentos.findComLancamento(any(), anyCollection())).thenReturn(List.of());
+
+        assertThat(deNoite.vencimentos(HOJE, HOJE)).extracting(VencimentoResponse::situacao)
+                .containsExactly(SituacaoDoVencimento.EM_ABERTO);
+    }
+
     @Test
     void atrasadasDeMaisDe1AnoNaoAparecem() {
         Conta antiga = conta("Academia", LocalDate.of(2024, 1, 10), Repeticao.MENSAL, null);

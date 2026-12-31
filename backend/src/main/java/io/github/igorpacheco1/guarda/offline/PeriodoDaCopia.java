@@ -1,8 +1,8 @@
 package io.github.igorpacheco1.guarda.offline;
 
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 
 /**
@@ -24,14 +24,11 @@ import java.time.temporal.TemporalAdjusters;
  */
 public record PeriodoDaCopia(LocalDate de, LocalDate ate, LocalDate vencimentosAte) {
 
-    /** Os dias de Brasília, como no resto do app. */
-    static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-
     static final int MESES = 12;
     static final int MESES_DE_VENCIMENTOS_A_FRENTE = 3;
 
     public static PeriodoDaCopia em(Instant agora) {
-        return aPartirDe(LocalDate.ofInstant(agora, FUSO));
+        return aPartirDe(LocalDate.ofInstant(agora, Brasilia.FUSO));
     }
 
     static PeriodoDaCopia aPartirDe(LocalDate hoje) {

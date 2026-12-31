@@ -3,6 +3,7 @@ package io.github.igorpacheco1.guarda.categoria;
 import io.github.igorpacheco1.guarda.categoria.dto.AtualizarCategoriaRequest;
 import io.github.igorpacheco1.guarda.categoria.dto.CategoriaResponse;
 import io.github.igorpacheco1.guarda.categoria.dto.CriarCategoriaRequest;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -67,7 +68,7 @@ public class CategoriaService {
         UUID usuarioId = usuarioAtual.id();
         List<Categoria> categorias;
         if (ordem == OrdemDasCategorias.USO) {
-            LocalDate desde = LocalDate.now(clock).minusDays(DIAS_PARA_O_USO);
+            LocalDate desde = Brasilia.hoje(clock).minusDays(DIAS_PARA_O_USO);
             // São poucas categorias (dezenas): filtrar o tipo aqui é simples e evita uma
             // segunda consulta só para isso.
             categorias = repository.findAllOrdenadasPorUsoDesde(usuarioId, desde).stream()

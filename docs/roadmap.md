@@ -553,7 +553,7 @@ para confirmar a conta e recuperar a senha, e a política de privacidade. Planej
 - Deploy automático a cada merge.
 - Testar o app com 3 a 5 pessoas: logo depois da v1.0.0 no ar.
 
-## M12: Cartão e visão geral (v1.1.0, em andamento)
+## M12: Cartão e visão geral (v1.1.0, concluído)
 
 **Objetivo:** resolver o que fez falta nos primeiros dias de uso de verdade: controlar o cartão de crédito e ver
 todos os meses de uma vez. Planejamento na #395. O Telegram, que era o M12, saiu dos planos.
@@ -599,6 +599,19 @@ todos os meses de uma vez. Planejamento na #395. O Telegram, que era o M12, saiu
 | 19 | Apresentação das funções (#433) | Cinco passos na primeira vez e "O que o Guardá faz", na Conta |
 | 20 | Revisão e v1.1.0 (#413) | Revisão de segurança, ensaio das migrations e release |
 
+### Como terminou
+
+- **As somas foram conferidas num cenário só** (`CenarioDoCartaoApiTests`): compra à vista, em 3x, estorno, fatura importada
+  e paga, e o extrato da conta com o pagamento dela. O saldo, a Visão geral, as faturas, o limite e a exportação dão o
+  mesmo número, e nada conta duas vezes.
+- **As migrations V14 a V16 só criam** (três tabelas e uma coluna opcional). O guia de backup ganhou o ensaio delas numa
+  cópia do banco da produção, antes de atualizar o servidor.
+- **O dia é o de Brasília em todo o servidor** (`shared/Brasilia`). Antes, as Contas usavam o dia em UTC, e a que vencia
+  hoje aparecia como atrasada depois das 21h.
+- **Acessibilidade:** 24 telas no navegador, com o axe e a CSP da produção, nos dois temas, no celular, em 320px, com zoom de
+  200% e no computador, sem nenhuma falha.
+- **Entrou no caminho:** a apresentação das funções (#433), para quem chega e para quem já usa saber o que existe.
+
 ### Fora do M12
 
 - Juros, pagamento parcial e parcelamento da fatura.
@@ -617,7 +630,7 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | M9: Contas a pagar | v0.11.0 | Contas a pagar e a receber com repetição, calendário no app e no aparelho, atalhos no ícone do app |
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
 | M11: Produção | v1.0.0 | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
-| **M12: Cartão e visão geral** | **v1.1.0** | Cartão de crédito completo, todos os meses somados, gráfico com toque, contas com fim e tutorial do extrato |
+| M12: Cartão e visão geral | v1.1.0 | Cartão de crédito completo, todos os meses somados, gráfico com toque, contas com fim e tutorial do extrato |
 
 Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (do M9 ao M12, estão acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.

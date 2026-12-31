@@ -23,7 +23,7 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
   <tr>
     <td align="center"><img src="docs/imagens/lancar.png" width="190" alt="Tela Lançar: o valor R$ 45,90 digitado com o teclado do celular e a categoria Mercado escolhida entre as mais usadas"></td>
     <td align="center"><img src="docs/imagens/confirmacao.png" width="190" alt="Confirmação: despesa de R$ 45,90 em Mercado lançada, com o saldo do mês antes e depois e os botões Lançar outra e Desfazer"></td>
-    <td align="center"><img src="docs/imagens/mes.png" width="190" alt="Tela Mês: saldo do mês, receitas e despesas, uma frase comparando com o mês anterior e o gráfico de gasto por dia"></td>
+    <td align="center"><img src="docs/imagens/mes.png" width="190" alt="Tela Mês: saldo do mês, receitas e despesas, uma frase comparando com o mês anterior e as próximas contas"></td>
     <td align="center"><img src="docs/imagens/categorias.png" width="190" alt="Tela Categorias: quanto foi gasto em cada categoria no mês, com ícone, cor e uma barra comparando com a maior"></td>
   </tr>
   <tr>
@@ -35,19 +35,19 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
   <tr>
     <td align="center"><img src="docs/imagens/busca.png" width="190" alt="Tela Buscar: lançamentos com a palavra feira, agrupados por dia"></td>
     <td align="center"><img src="docs/imagens/conta.png" width="190" alt="Tela Conta: perfil com as iniciais, nome e e-mail, e os números da pessoa: dias seguidos lançando, lançamentos e categorias usadas"></td>
+    <td align="center"><img src="docs/imagens/cartao.png" width="190" alt="Tela da fatura do cartão: fechamento, vencimento, total, o botão Marcar como paga e as compras"></td>
     <td align="center"><img src="docs/imagens/escuro.png" width="190" alt="Tela Mês no tema escuro"></td>
-    <td></td>
   </tr>
   <tr>
     <td align="center"><b>Buscar</b></td>
     <td align="center"><b>Seu perfil</b></td>
+    <td align="center"><b>Fatura do cartão</b></td>
     <td align="center"><b>Tema escuro</b></td>
-    <td></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/imagens/computador.png" width="780" alt="Tela Mês no computador: navegação na lateral, saldo, comparação com o mês anterior e gasto por dia à esquerda, e os lançamentos agrupados por dia à direita">
+  <img src="docs/imagens/computador.png" width="780" alt="Tela Mês no computador: navegação na lateral, saldo, comparação com o mês anterior e próximas contas à esquerda, e os lançamentos agrupados por dia à direita">
 </p>
 
 <sub>Imagens da demonstração, com dados de exemplo.</sub>
@@ -71,9 +71,12 @@ Controle financeiro pessoal no celular ou no computador, sem planilha e sem comp
 - **Lançar** receitas e despesas em segundos, com **Desfazer** logo depois.
 - **Acompanhar o mês:** saldo, gasto por dia, para onde foi o dinheiro (por categoria) e todos os
   lançamentos agrupados por dia. Um toque no olho esconde os valores da tela.
+- **Cartão de crédito:** cada parcela conta no seu mês, e a fatura mostra as compras, o vencimento e o limite usado. Pagar
+  só marca a fatura, sem contar o gasto duas vezes. O número do cartão nunca é pedido.
+- **Visão geral:** quanto entrou, saiu e sobrou em 6 meses, no ano ou desde o começo, mês a mês.
 - **Corrigir ou excluir** qualquer lançamento.
 - **Buscar** por texto, categoria, tipo, valor e período, em lançamentos de qualquer época.
-- **Importar o extrato do banco** (OFX de qualquer banco ou CSV do Nubank), revisando tudo antes de
+- **Importar o extrato do banco ou a fatura do cartão** (OFX de qualquer banco ou CSV do Nubank), revisando tudo antes de
   salvar: o app sugere a categoria e avisa o que parece já ter sido lançado.
 - **Levar seus dados:** exportar tudo em planilha (CSV) e baixar o PDF de cada mês.
 - **Contas a pagar e a receber:** aluguel, internet, salário e parcelas, com lista e calendário,
@@ -92,8 +95,8 @@ O app está em evolução constante.
 
 ## Segurança e privacidade
 
-- O app guarda só o que você informa: nome, e-mail, categorias e lançamentos. Não pede foto, CPF
-  nem dados de banco.
+- O app guarda só o que você informa: nome, e-mail, categorias, lançamentos, contas e, dos cartões, apelido, datas e
+  limite. Não pede foto, CPF, número de cartão nem dados de banco.
 - A senha é guardada de um jeito que ninguém consegue ler (hash BCrypt), e o login tem limite de
   tentativas. A sessão fica num cookie que o JavaScript não lê, com proteção contra CSRF.
 - Cada pessoa só enxerga os próprios dados. Isso é conferido por testes automáticos que simulam

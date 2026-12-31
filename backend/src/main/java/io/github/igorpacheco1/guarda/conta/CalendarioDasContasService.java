@@ -2,6 +2,7 @@ package io.github.igorpacheco1.guarda.conta;
 
 import io.github.igorpacheco1.guarda.cartao.FaturaService;
 import io.github.igorpacheco1.guarda.cartao.LembreteDaFatura;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +67,7 @@ public class CalendarioDasContasService {
         Set<TipoDeConta> tipos = (opcoes.tipos() == null || opcoes.tipos().isEmpty())
                 ? Set.of(TipoDeConta.values()) : opcoes.tipos();
         UUID usuarioId = usuarioAtual.id();
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = Brasilia.hoje(clock);
 
         List<Conta> escolhidas = contas.findDaPessoa(usuarioId).stream()
                 .filter(conta -> tipos.contains(TipoDeConta.de(conta.getCategoria().getTipo())))

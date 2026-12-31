@@ -100,6 +100,16 @@ class CalendarioDasContasServiceTests {
 
     // ---------------------------------------------------------------- quais contas entram
 
+    /** Às 22h de Brasília já é amanhã em UTC: a conta de hoje ainda entra no arquivo (#413). */
+    @Test
+    void deNoiteAContaDeHojeAindaEntra() {
+        Clock noite = Clock.fixed(Instant.parse("2026-12-08T01:00:00Z"), ZoneOffset.UTC);
+        service = new CalendarioDasContasService(contas, pagamentos, faturas, usuarioAtual, noite);
+        conta("Internet", "99.90", moradia, LocalDate.of(2026, 12, 7), Repeticao.NAO_REPETE, null);
+
+        assertThat(eventos(todas())).hasSize(1);
+    }
+
     @Test
     void mensalComecaNoProximoVencimentoEmAbertoComTituloAvisoEUid() {
         Conta internet = conta("Internet", "99.90", moradia, LocalDate.of(2026, 11, 10), Repeticao.MENSAL, null);

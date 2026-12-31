@@ -94,3 +94,8 @@ O ADR-0019 (lançamento offline, #99) troca o modo `generateSW` pelo `injectMani
 worker passa a ser um arquivo nosso (`web/src/sw.ts`), para tratar o envio em segundo plano
 (evento `sync`). O resto desta decisão continua valendo: cache só da casca do app, nenhuma
 resposta da API guardada, atualização com aviso (`prompt`). A mudança é feita na #100.
+
+## Atualização (2026-12-31, #413): `glob` 15.0.20 no override
+
+Dois alertas novos (GHSA-ph72-6qx5-m2gq e GHSA-w4g8-mp59-hhc3, moderados) pegam o `glob` até o 15.0.13. O override
+passou para o 15.0.20, e o `npm audit` voltou a zero. O build gera a mesma lista de arquivos do service worker de antes.

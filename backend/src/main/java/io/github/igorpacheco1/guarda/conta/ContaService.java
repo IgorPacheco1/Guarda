@@ -6,6 +6,7 @@ import io.github.igorpacheco1.guarda.conta.ContaPagamentoRepository.PagamentoCom
 import io.github.igorpacheco1.guarda.conta.dto.ContaRequest;
 import io.github.igorpacheco1.guarda.conta.dto.ContaResponse;
 import io.github.igorpacheco1.guarda.conta.dto.VencimentoResponse;
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
 import io.github.igorpacheco1.guarda.transacao.dto.TransacaoResponse.CategoriaResumo;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
@@ -120,7 +121,7 @@ public class ContaService {
     public List<VencimentoResponse> vencimentos(LocalDate de, LocalDate ate) {
         validarPeriodo(de, ate);
         UUID usuarioId = usuarioAtual.id();
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = Brasilia.hoje(clock);
         LocalDate inicioDasAtrasadas = hoje.minus(ATRASO_MAXIMO);
         LocalDate inicio = de.isBefore(inicioDasAtrasadas) ? de : inicioDasAtrasadas;
 
@@ -219,7 +220,7 @@ public class ContaService {
     }
 
     private void validarPrimeiroVencimento(LocalDate vencimento) {
-        LocalDate hoje = LocalDate.now(clock);
+        LocalDate hoje = Brasilia.hoje(clock);
         LocalDate minimo = hoje.minus(PASSADO_DO_VENCIMENTO);
         LocalDate maximo = hoje.plus(FUTURO_DO_VENCIMENTO);
         if (vencimento.isBefore(minimo) || vencimento.isAfter(maximo)) {

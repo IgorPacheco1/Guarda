@@ -1,5 +1,6 @@
 package io.github.igorpacheco1.guarda.exportacao;
 
+import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -43,7 +44,7 @@ public class ExportacaoController {
     @ApiResponse(responseCode = "401", description = "Sem login (ou sessão expirada).")
     @GetMapping
     public void exportar(HttpServletResponse resposta) throws IOException {
-        LocalDate hoje = LocalDate.now(clock.withZone(ExportacaoService.FUSO));
+        LocalDate hoje = Brasilia.hoje(clock);
         resposta.setContentType(TIPO_ZIP);
         resposta.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                 .filename("guarda-dados-" + hoje + ".zip")

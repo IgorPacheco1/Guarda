@@ -99,7 +99,16 @@ do repositório:
    docker exec restaura psql -U guarda_admin -d guarda -c "select (select count(*) from usuario) as pessoas, (select count(*) from transacao) as lancamentos, (select max(criado_em) from transacao) as ultimo"
    ```
 
-5. Apague tudo, porque são dados reais das pessoas:
+5. **Antes de atualizar o servidor para uma versão que muda o banco**, ensaie aqui as migrations dela, com o
+   repositório na versão nova. O Flyway confere as antigas e aplica só as que faltam:
+
+   ```powershell
+   docker run --rm --network container:restaura -v "${PWD}/backend/src/main/resources/db/migration:/flyway/sql:ro" flyway/flyway -url=jdbc:postgresql://localhost:5432/guarda -user=guarda_admin -password=teste migrate
+   ```
+
+   Tem que terminar em `Successfully applied`. Rode o passo 4 de novo: os números não podem mudar.
+
+6. Apague tudo, porque são dados reais das pessoas:
 
    ```powershell
    docker rm -f -v restaura
