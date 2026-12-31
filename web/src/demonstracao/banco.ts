@@ -34,8 +34,8 @@ export type BancoDaDemonstracao = {
   pagamentos: PagamentoDaDemonstracao[]
   /** Cartões de crédito (#406). As faturas são calculadas na hora, como na API. */
   cartoes: CartaoDaDemonstracao[]
-  /** As faturas pagas, como "id do cartão 2026-11". */
-  faturasPagas: Set<string>
+  /** As faturas pagas, pela chave "id do cartão 2026-11", com o dia e o total da hora do pagamento. */
+  faturasPagas: Map<string, { pagaEm: string; total: number }>
 }
 
 /** O que o banco guarda de um cartão; o resto da resposta é calculado (api.ts). */
@@ -229,7 +229,7 @@ function cartoesDeExemplo(hoje: string, transacoes: Transacao[]) {
       arquivado: false,
     },
   ]
-  const faturasPagas = new Set<string>()
+  const faturasPagas: BancoDaDemonstracao['faturasPagas'] = new Map()
   for (const transacao of transacoes) {
     const cartaoId = NO_CARTAO[transacao.descricao ?? '']
     const cartao = cartoes.find((c) => c.id === cartaoId)
@@ -246,7 +246,12 @@ function cartoesDeExemplo(hoje: string, transacoes: Transacao[]) {
     }
     // As que já venceram estão pagas: na demonstração nada está atrasado nos cartões.
     if (vencimentoDaFatura(cartao, fatura) < hoje) {
-      faturasPagas.add(`${cartaoId} ${fatura}`)
+      const chave = `${cartaoId} ${fatura}`
+      const antes = faturasPagas.get(chave)?.total ?? 0
+      faturasPagas.set(chave, {
+        pagaEm: vencimentoDaFatura(cartao, fatura),
+        total: Math.round((antes + transacao.valor) * 100) / 100,
+      })
     }
   }
   return { cartoes, faturasPagas }

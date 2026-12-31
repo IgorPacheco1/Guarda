@@ -11,9 +11,12 @@ import {
   arquivarCartao,
   atualizarCartao,
   buscarCartao,
+  buscarFatura,
   criarCartao,
+  desfazerPagamentoDaFatura,
   excluirCartao,
   listarCartoes,
+  pagarFatura,
 } from '../api/cartoes.ts'
 import {
   atualizarCompra,
@@ -921,5 +924,41 @@ describe('cartões na demonstração (#406)', () => {
     await excluirCompra('tenis')
     expect(await statusDoErro(buscarCompra('tenis'))).toBe(404)
     expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBe(antes.limiteUsado)
+  })
+
+  it('marca a fatura como paga sem mexer no saldo, e avisa se ela mudar (#408)', async () => {
+    const PRINCIPAL = 'demonstracao-cartao-principal'
+    const antes = await buscarCartao(PRINCIPAL)
+    const { mes, total } = antes.faturaAPagar!
+    const saldo = await buscarSaldo(NOVEMBRO)
+    const aberta = await buscarFatura(PRINCIPAL, mes)
+    expect(aberta.total).toBe(total)
+    expect(aberta.compras.length).toBeGreaterThan(0)
+
+    const paga = await pagarFatura(PRINCIPAL, mes, '2026-11-18')
+    expect(paga).toMatchObject({ situacao: 'PAGA', totalPago: total })
+    expect(await buscarSaldo(NOVEMBRO)).toEqual(saldo)
+    const depois = await buscarCartao(PRINCIPAL)
+    expect(depois.faturaAPagar).toBeNull()
+    expect(depois.limiteUsado).toBeCloseTo(antes.limiteUsado - total)
+
+    await lancarCompra(PRINCIPAL, {
+      id: 'depois',
+      valor: 10,
+      data: '2026-11-18',
+      categoriaId: MERCADO,
+      parcelas: 1,
+      fatura: mes,
+    })
+    expect((await buscarFatura(PRINCIPAL, mes)).mudouDepoisDePaga).toBe(true)
+    expect((await buscarCartao(PRINCIPAL)).limiteUsado).toBeCloseTo(
+      depois.limiteUsado + 10,
+    )
+
+    await desfazerPagamentoDaFatura(PRINCIPAL, mes)
+    expect((await buscarFatura(PRINCIPAL, mes)).situacao).toBe('FECHADA')
+    expect(await statusDoErro(desfazerPagamentoDaFatura(PRINCIPAL, mes))).toBe(
+      404,
+    )
   })
 })

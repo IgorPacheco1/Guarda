@@ -3,6 +3,7 @@ import type {
   Cartao,
   CartaoEnviado,
   Compra,
+  Fatura,
   CompraEditada,
   NovaCompra,
   Conta,
@@ -752,6 +753,38 @@ export function respostasDaDemonstracao(
       return semConteudo()
     }),
 
+    // ---- Faturas (#408) ----
+    http.get(`${API}/cartoes/:id/faturas/:mes`, ({ params }) => {
+      const existente = cartao(String(params.id))
+      return existente
+        ? HttpResponse.json(
+            faturaDe(banco, existente, String(params.mes), hoje()),
+          )
+        : cartaoNaoEncontrado()
+    }),
+    http.put(
+      `${API}/cartoes/:id/faturas/:mes/pagamento`,
+      async ({ request, params }) => {
+        const existente = cartao(String(params.id))
+        if (!existente) return cartaoNaoEncontrado()
+        const mes = String(params.mes)
+        const { pagaEm } = (await request.json()) as { pagaEm: string }
+        const { total } = faturaDe(banco, existente, mes, hoje())
+        banco.faturasPagas.set(`${existente.id} ${mes}`, { pagaEm, total })
+        return HttpResponse.json(faturaDe(banco, existente, mes, hoje()))
+      },
+    ),
+    http.delete(`${API}/cartoes/:id/faturas/:mes/pagamento`, ({ params }) => {
+      const chave = `${String(params.id)} ${String(params.mes)}`
+      return banco.faturasPagas.delete(chave)
+        ? semConteudo()
+        : problema(
+            404,
+            'Fatura não paga',
+            'Esta fatura não está marcada como paga.',
+          )
+    }),
+
     // ---- Cartões de crédito (#406) ----
     http.get(`${API}/cartoes`, () => {
       const naoLogado = exigirLogin()
@@ -978,6 +1011,8 @@ export function cartaoComFaturas(
     )
   }
   const paga = (mes: string) => banco.faturasPagas.has(`${cartao.id} ${mes}`)
+  const pago = (mes: string) =>
+    banco.faturasPagas.get(`${cartao.id} ${mes}`)?.total
   const resumo = (mes: string) =>
     resumoDaFatura(
       cartao,
@@ -996,11 +1031,55 @@ export function cartaoComFaturas(
     ...cartao,
     temCompras: totais.size > 0,
     limiteUsado: Math.max(
-      centavos(naoPagas.reduce((soma, [, total]) => soma + total, 0)),
+      centavos(
+        // Numa paga, só o que entrou depois do pagamento ainda ocupa o limite.
+        [...totais].reduce((soma, [mes, total]) => {
+          const jaPago = pago(mes)
+          return (
+            soma + (jaPago === undefined ? total : Math.max(total - jaPago, 0))
+          )
+        }, 0),
+      ),
       0,
     ),
     faturaAPagar: aPagar ? resumo(aPagar) : null,
     faturaAberta: resumo(aberta),
+  }
+}
+
+/** Uma fatura como a API devolve (#405), com as compras e o pagamento. */
+function faturaDe(
+  banco: BancoDaDemonstracao,
+  cartao: CartaoDaDemonstracao,
+  mes: string,
+  hojeNaDemonstracao: string,
+): Fatura {
+  const compras = banco.transacoes
+    .filter((t) => t.cartao?.id === cartao.id && t.cartao.fatura === mes)
+    .sort((a, b) => b.data.localeCompare(a.data))
+  const total = centavos(
+    compras.reduce(
+      (soma, t) => soma + (t.categoria.tipo === 'DESPESA' ? t.valor : -t.valor),
+      0,
+    ),
+  )
+  const paga = banco.faturasPagas.get(`${cartao.id} ${mes}`)
+  return {
+    cartaoId: cartao.id,
+    ...resumoDaFatura(cartao, mes, hojeNaDemonstracao, total, Boolean(paga)),
+    pagaEm: paga?.pagaEm ?? null,
+    totalPago: paga?.total ?? null,
+    mudouDepoisDePaga: paga !== undefined && paga.total !== total,
+    compras: compras.map((t) => ({
+      lancamentoId: t.id,
+      compraId: t.cartao!.compraId,
+      descricao: t.descricao,
+      valor: t.valor,
+      data: t.data,
+      parcela: t.cartao!.parcela,
+      totalDeParcelas: t.cartao!.totalDeParcelas,
+      categoria: t.categoria,
+    })),
   }
 }
 
