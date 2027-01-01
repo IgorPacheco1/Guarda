@@ -618,6 +618,56 @@ todos os meses de uma vez. Planejamento na #395. O Telegram, que era o M12, saiu
 - Ligação com o banco ou com a operadora do cartão.
 - CSV de outros bancos reconhecido sozinho.
 
+## M13: Planejar o dinheiro (v1.2.0, em andamento)
+
+**Objetivo:** ajudar a pessoa a decidir para onde o dinheiro vai, e não só ver para onde ele foi: orçamento por
+categoria, metas de economia e financiamento. Planejamento na #436.
+
+### Decisões do planejamento
+
+- **Uma atualização só:** tudo entra na `main` issue por issue, e o servidor é atualizado na v1.2.0. Correção
+  urgente ou de segurança sai antes, numa v1.1.x.
+- **Tela Planejar**, aberta por um botão no Mês, ao lado da Visão geral. A navegação continua com 4 itens.
+- **Orçamento** (ADR-0046): um limite por categoria, que vale todo mês até mudar. Mudar não altera os meses passados, e
+  o que sobra não passa para o mês seguinte. Avisos em 80% e ao passar, sem nunca impedir um lançamento.
+- **Guardar não é gasto** (ADR-0047): as metas ficam fora dos lançamentos, e o saldo do mês não muda. O app só anota.
+- **Financiamento salvo na conta** (ADR-0048), para acompanhar por anos e em qualquer aparelho. Pagar a parcela lança a
+  despesa uma vez só.
+- **Simulador no aparelho** (ADR-0048): a simulação não é salva nem enviada, e o resultado é uma estimativa.
+- **Sem recomendar** empréstimo nem investimento.
+
+### Escopo, na ordem
+
+| # | Issue | O que entrega |
+|---|---|---|
+| 1 | Detalhar o M13 (#436) | Este planejamento e os ADRs 0046 a 0048 |
+| 2 | Versão 1.2.0-snapshot (#437) | Abre a próxima versão no backend e no app |
+| 3 | Tabela do orçamento (#438) | Limite por categoria, com o mês em que começa, com RLS |
+| 4 | Orçamento por categoria (#439) | API para definir o limite e ver quanto resta no mês |
+| 5 | Tela Planejar (#440) | O orçamento do mês, categoria por categoria |
+| 6 | Avisos do orçamento (#441) | Ao lançar, no Mês e em Categorias |
+| 7 | Tabelas das metas (#442) | Metas e movimentos, com RLS |
+| 8 | Metas de economia (#443) | API para criar, guardar, retirar e desfazer |
+| 9 | Criar e acompanhar metas (#444) | Progresso, prazo e quanto guardar por mês |
+| 10 | Guardar e retirar (#445) | Pela tela da meta, com o total guardado no Mês |
+| 11 | Tabelas do financiamento (#446) | O contrato e os movimentos, com RLS |
+| 12 | Financiamento e parcelas (#447) | API para pagar, pagar a mais, atualizar o saldo e desfazer |
+| 13 | Cadastrar o financiamento (#448) | Três passos, conferindo com o boleto |
+| 14 | Acompanhar mês a mês (#449) | Situação atual, próxima parcela e histórico |
+| 15 | Cálculos do simulador (#450) | Price e SAC no aparelho |
+| 16 | Simulador visual (#451) | O que muda ao pagar a mais, parcela por parcela |
+| 17 | Planejamento sem internet (#452) | Orçamento, metas e financiamento pela cópia |
+| 18 | Exportação e privacidade (#453) | Os dados novos no .zip e na política |
+| 19 | Apresentar as novidades (#454) | Passos novos e "O que o Guardá faz" |
+| 20 | Revisão e v1.2.0 (#455) | Revisão de segurança, ensaio das migrations e release |
+
+### Fora do M13
+
+- Notificações no celular.
+- Passar a sobra do orçamento para o mês seguinte.
+- Rendimento das metas.
+- Buscar a TR e o IPCA, juros de atraso e regras próprias de cada banco no financiamento.
+
 ## Depois do M7
 
 A hospedagem foi adiada por custo. O spike #224 mediu a imagem Docker do backend: com 0,1 de CPU (como no
@@ -631,8 +681,9 @@ demonstração do GitHub Pages, e cada milestone vira uma release:
 | M10: Offline seguro | v0.12.0 | Mês e Busca sem internet, com os dados criptografados no aparelho |
 | M11: Produção | v1.0.0 | VPS no Brasil, o resto do bloco de segurança, e-mail, domínio e política de privacidade |
 | M12: Cartão e visão geral | v1.1.0 | Cartão de crédito completo, todos os meses somados, gráfico com toque, contas com fim e tutorial do extrato |
+| M13: Planejar o dinheiro | v1.2.0 | Orçamento por categoria com avisos, metas de economia e financiamento com simulador |
 
-Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (do M9 ao M12, estão acima). Os limites aceitos que a
+Cada um é detalhado com o autor numa issue de planejamento quando chegar a vez (do M9 ao M13, estão acima). Os limites aceitos que a
 Produção precisa tratar estão nos ADRs 0019 a 0027.
 
 ## Ordem e dependências
@@ -640,7 +691,7 @@ Produção precisa tratar estão nos ADRs 0019 a 0027.
 ```mermaid
 flowchart LR
     M0 --> M1 --> M2 --> M3 --> M4 --> M5 --> M55["M5.5"] --> M6 --> M65["M6.5"] --> M7
-    M7 --> M8 --> M9 --> M10 --> M11["M11 Produção"] --> M12["M12 Cartão"]
+    M7 --> M8 --> M9 --> M10 --> M11["M11 Produção"] --> M12["M12 Cartão"] --> M13["M13 Planejar"]
 ```
 
 Os milestones são sequenciais de propósito: cada um depende do anterior estar sólido.

@@ -14,8 +14,10 @@ v1.0.0, em <https://guaraapp.com.br>, com dados de pessoas de verdade.
 - **Protótipo antigo:** `legacy/prototype-sqlite`, congelado. Não evoluir; serve só de referência.
 - **Decisões:** `docs/adr/`. **Arquitetura:** `docs/architecture/overview.md`. **Roadmap:** `docs/roadmap.md`.
 
-**Foco atual:** M12 (Cartão e visão geral) concluído (v1.1.0). O próximo milestone é combinado com o autor; não planejar nem
-implementar sem ele. **A compra é o gasto; pagar a fatura nunca cria lançamento** (ADR-0045), e o app não pede nem
+**Foco atual:** M13 (Planejar o dinheiro, v1.2.0), planejado na #436 (ADRs 0046 a 0048), issues #437 a #455, na ordem do
+`docs/roadmap.md`. O servidor só é atualizado na v1.2.0, com tudo junto; correção urgente ou de segurança sai antes, numa
+v1.1.x. **Guardar numa meta não é gasto** e fica fora dos lançamentos (ADR-0047). O financiamento é salvo na conta, e a
+simulação fica só no aparelho (ADR-0048). **A compra é o gasto; pagar a fatura nunca cria lançamento** (ADR-0045), e o app não pede nem
 guarda número, validade ou código de cartão. Publicar uma versão não
 atualiza o servidor: isso é manual, com backup antes (`docs/guias/lancar-e-atualizar.md`). Os ADRs
 antigos chamam a Produção de "M6" (ADRs 0019 a 0027) ou de "M7" (ADR-0033): leia como M11. **Nada de dados de
@@ -249,6 +251,8 @@ cd web && npm ci && npm run dev                 # PWA em desenvolvimento (M3)
   `PAGAMENTO_DA_FATURA`). Contas de todo mês com fim (V14). **"Hoje" no servidor é sempre `Brasilia.hoje(clock)`**, nunca
   `LocalDate.now(clock)`, que é UTC. **Função nova? Entra em "O que o Guardá faz" (`FuncoesPagina.tsx`) e, se valer
   contar, vira um passo da apresentação** (`src/apresentacao/`: some 1 na `EDICAO_ATUAL`), e quem já usa vê só o passo novo.
+- **M13 (Planejar o dinheiro, v1.2.0) em andamento:** planejado na #436 (ADRs 0046 a 0048). Escopo e decisões em
+  `docs/roadmap.md`.
 - **Pendências registradas:** override do `glob` (15.0.20 desde a #413) no `web/package.json` até o `workbox-build` pedir
   uma versão corrigida (ADR-0015); alerta do `deepmerge` (só build, sem correção) dispensado com
   motivo; alertas do `picomatch` (ReDoS, só build e testes, sem versão corrigida publicada)
