@@ -19,10 +19,12 @@ import { ExportarPagina } from './paginas/ExportarPagina.tsx'
 import { FaturaPagina } from './paginas/FaturaPagina.tsx'
 import { FormularioDeCartaoPagina } from './paginas/FormularioDeCartaoPagina.tsx'
 import { FormularioDeContaPagina } from './paginas/FormularioDeContaPagina.tsx'
+import { FormularioDeMetaPagina } from './paginas/FormularioDeMetaPagina.tsx'
 import { FuncoesPagina } from './paginas/FuncoesPagina.tsx'
 import { ImportarPagina } from './paginas/ImportarPagina.tsx'
 import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
+import { MetaPagina } from './paginas/MetaPagina.tsx'
 import { NovaSenhaPagina } from './paginas/NovaSenhaPagina.tsx'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada.tsx'
 import { PlanejarPagina } from './paginas/PlanejarPagina.tsx'
@@ -76,6 +78,12 @@ export const rotas: RouteObject[] = [
       { path: 'mes', element: <MesPagina /> },
       { path: 'visao-geral', element: <VisaoGeralPagina /> },
       { path: 'planejar', element: <PlanejarPagina /> },
+      { path: 'planejar/metas/nova', element: <FormularioDeMetaPagina /> },
+      { path: 'planejar/metas/:id', element: <MetaPagina /> },
+      {
+        path: 'planejar/metas/:id/editar',
+        element: <FormularioDeMetaPagina />,
+      },
       { path: 'buscar', element: <BuscarPagina /> },
       { path: 'categorias', element: <CategoriasPagina /> },
       { path: 'conta', element: <ContaPagina /> },

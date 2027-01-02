@@ -295,7 +295,7 @@ describe('Planejar: o orçamento do mês (#440)', () => {
     expect(roteador.state.location.search).toBe('?m=2027-02')
     expect(secao).not.toHaveTextContent('102,00')
     await usuario.click(
-      within(secao).getByRole('button', { name: 'Esconder valores' }),
+      screen.getByRole('button', { name: 'Esconder valores' }),
     )
     expect(secao).toHaveTextContent('102,00')
   })
