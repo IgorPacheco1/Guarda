@@ -26,6 +26,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orcamento/{mes}/categorias/{categoriaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Define o limite de uma categoria
+         * @description Vale do mês escolhido em diante, até o próximo limite definido. Definir de novo no mesmo mês troca o valor. Devolve o orçamento do mês já atualizado.
+         */
+        put: operations["definirLimite"];
+        post?: never;
+        /**
+         * Tira o limite de uma categoria
+         * @description Do mês escolhido em diante, até o próximo limite definido. Os meses passados continuam com o limite que tinham.
+         */
+        delete: operations["tirarLimite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/eu/senha": {
         parameters: {
             query?: never;
@@ -631,6 +655,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orcamento/{mes}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orçamento do mês
+         * @description As categorias com limite no mês: quanto foi gasto, quanto resta e a situação (`DENTRO`, `PERTO_DO_LIMITE` ou `PASSOU`). O gasto é o mesmo de `/api/v1/resumo`. Os totais somam só as categorias com limite. Sem nenhum limite, a lista vem vazia.
+         */
+        get: operations["buscarOrcamento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/eu": {
         parameters: {
             query?: never;
@@ -965,6 +1009,85 @@ export interface components {
             categoria: components["schemas"]["CategoriaResumo"];
             /** @description Só nas compras no cartão de crédito: o cartão, a parcela e a fatura; senão, null. */
             cartao: components["schemas"]["NoCartao"];
+        };
+        DefinirLimiteRequest: {
+            /**
+             * @description Quanto a pessoa quer gastar por mês, sempre positivo, com até 2 casas decimais.
+             * @example 600
+             */
+            valor: number;
+        };
+        CategoriaNoOrcamento: {
+            /**
+             * Format: uuid
+             * @description O id da categoria.
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            id: string;
+            /** @example Mercado */
+            nome: string;
+            /**
+             * @description Nome do ícone da categoria (ADR-0031).
+             * @example shopping-cart
+             */
+            icone: string;
+            /**
+             * @description Nome da cor da categoria (ADR-0031).
+             * @example verde
+             */
+            cor: string;
+            /** @example 600 */
+            limite: number;
+            /**
+             * @description O mesmo total da categoria em `/api/v1/resumo`.
+             * @example 498
+             */
+            gasto: number;
+            /**
+             * @description Limite menos gasto. Negativo quando passou.
+             * @example 102
+             */
+            resta: number;
+            /**
+             * @description Quanto do limite já foi gasto, com uma casa decimal, sem arredondar para cima.
+             * @example 83
+             */
+            percentual: number;
+            /**
+             * @description `PERTO_DO_LIMITE` de 80% até o valor exato do limite; `PASSOU` acima dele.
+             * @example PERTO_DO_LIMITE
+             * @enum {string}
+             */
+            situacao: "DENTRO" | "PERTO_DO_LIMITE" | "PASSOU";
+        };
+        OrcamentoResponse: {
+            /**
+             * @description O mês, no formato AAAA-MM.
+             * @example 2027-01
+             */
+            mes: string;
+            /**
+             * @description A soma dos limites do mês.
+             * @example 1350
+             */
+            limite: number;
+            /**
+             * @description O gasto do mês, só nas categorias com limite.
+             * @example 933
+             */
+            gasto: number;
+            /**
+             * @description Limite menos gasto. Negativo quando passou.
+             * @example 417
+             */
+            resta: number;
+            /**
+             * @description Quanto do limite já foi gasto, com uma casa decimal. Passa de 100 quando o gasto passa do limite. Sem nenhum limite, é zero.
+             * @example 69.1
+             */
+            percentual: number;
+            /** @description As categorias com limite no mês, da mais comprometida para a menos. */
+            categorias: components["schemas"]["CategoriaNoOrcamento"][];
         };
         TrocarSenhaRequest: {
             /**
@@ -2309,6 +2432,116 @@ export interface operations {
                 };
             };
             /** @description Transação não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    definirLimite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description O mês em que passa a valer, no formato AAAA-MM: do atual até 12 meses à frente.
+                 * @example 2027-01
+                 */
+                mes: string;
+                categoriaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinirLimiteRequest"];
+            };
+        };
+        responses: {
+            /** @description O orçamento do mês, com o limite novo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrcamentoResponse"];
+                };
+            };
+            /** @description Valor inválido (`valor`), categoria de receita (`categoriaId`) ou mês inválido, que já passou ou longe demais (`mes`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Categoria não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    tirarLimite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description O mês em que passa a valer, no formato AAAA-MM: do atual até 12 meses à frente.
+                 * @example 2027-01
+                 */
+                mes: string;
+                categoriaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sem limite a partir do mês. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mês inválido, que já passou ou longe demais (`mes`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Categoria não encontrada, ou sem limite no mês. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4611,6 +4844,50 @@ export interface operations {
             };
             /** @description Sem login (ou sessão expirada). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarOrcamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description O mês, no formato AAAA-MM.
+                 * @example 2027-01
+                 */
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O orçamento do mês. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrcamentoResponse"];
+                };
+            };
+            /** @description Mês fora do formato AAAA-MM. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
