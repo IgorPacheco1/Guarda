@@ -10,8 +10,11 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Metas em Planejar (#444): criar uma meta só com o nome e o valor ou, se a pessoa quiser, com ícone, cor e prazo. O app
+  mostra quanto já foi guardado, quanto falta e quanto guardar por mês para chegar no prazo. Dá para editar, arquivar e
+  excluir. O olho de Planejar passa para o topo e vale para a tela toda.
 - Metas de economia na API (#443): criar, guardar, retirar e desfazer, com quanto falta e, para quem tem prazo, quanto
-  guardar por mês. Guardar não é gasto e não muda o saldo do mês. A tela vem na #444.
+  guardar por mês. Guardar não é gasto e não muda o saldo do mês.
 - Avisos do orçamento (#441): ao lançar uma despesa, a confirmação mostra quanto ainda resta no limite da categoria, ou
   quanto passou. O Mês avisa quando uma categoria chega a 80% do limite, e em Categorias a barra passa a ser a do limite.
   Para quem não definiu limites, nada muda.

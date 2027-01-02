@@ -11,6 +11,7 @@ import {
   COPIA_VAZIA,
   fatura,
   MERCADO,
+  meta,
   pagina,
   respostasPadrao,
   resumo,
@@ -292,6 +293,37 @@ describe('acessibilidade das telas (#154)', () => {
 
     await usuario.click(mercado)
     await screen.findByRole('dialog', { name: 'Limite de Mercado' })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('as metas: em Planejar, a meta aberta e o formulário (#444)', async () => {
+    const viagem = meta({ prazo: '2030-07' })
+    servidor.use(
+      http.get(`${API}/metas`, () =>
+        HttpResponse.json([
+          viagem,
+          meta({ id: 'x', nome: 'Antiga', arquivada: true }),
+        ]),
+      ),
+      http.get(`${API}/metas/:id`, () => HttpResponse.json(viagem)),
+      http.get(`${API}/metas/:id/movimentos`, () =>
+        HttpResponse.json([
+          { id: '1', tipo: 'GUARDAR', valor: 1200, data: '2026-01-05' },
+        ]),
+      ),
+    )
+    const { usuario } = renderizarApp('/planejar')
+    const link = await screen.findByRole('link', { name: /^Viagem/ })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(link)
+    await screen.findByText('Guardou')
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(screen.getByRole('link', { name: 'Editar a meta' }))
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Excluir meta' }),
+    )
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
