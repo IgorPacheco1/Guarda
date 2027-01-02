@@ -6,6 +6,7 @@ import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { formatarData, formatarMes } from '../formatacao/datas.ts'
 import { formatarMoeda } from '../formatacao/moeda.ts'
 import { useSaldoDoMes } from '../mes/useSaldoDoMes.ts'
+import { LimiteDoLancamento } from '../planejar/LimiteDoLancamento.tsx'
 import styles from './Lancamento.module.css'
 
 export type DadosDaConfirmacao = {
@@ -14,7 +15,7 @@ export type DadosDaConfirmacao = {
   id: string
   valor: number
   data: string
-  categoria: Pick<Categoria, 'nome' | 'tipo' | 'icone' | 'cor'>
+  categoria: Pick<Categoria, 'id' | 'nome' | 'tipo' | 'icone' | 'cor'>
   /** Só na compra no cartão (#407). O `id` é o da compra, e o `valor`, o total. */
   compra?: {
     apelido: string
@@ -37,8 +38,8 @@ type Props = {
 
 /**
  * Confirmação depois de lançar (#187): o ícone da categoria "salta" (a animação some com
- * "reduzir movimento"), o resumo do que foi lançado e como ficou o saldo do mês. Fica na tela até
- * a pessoa escolher "Lançar outra" ou "Desfazer".
+ * "reduzir movimento"), o resumo do que foi lançado, quanto resta no limite da categoria (#441) e
+ * como ficou o saldo do mês. Fica na tela até a pessoa escolher "Lançar outra" ou "Desfazer".
  *
  * O foco vai para o título, para o leitor de tela anunciar o que aconteceu.
  */
@@ -110,7 +111,15 @@ export function Confirmacao({
           Sem conexão. Será enviado quando a internet voltar.
         </p>
       ) : (
-        <SaldoAntesEDepois dados={dados} />
+        <>
+          {categoria.tipo === 'DESPESA' && (
+            <LimiteDoLancamento
+              mes={dados.data.slice(0, 7)}
+              categoria={categoria}
+            />
+          )}
+          <SaldoAntesEDepois dados={dados} />
+        </>
       )}
 
       <div className={styles.acoesDaConfirmacao}>
