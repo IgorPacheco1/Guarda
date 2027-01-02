@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarNaFila } from '../fila/banco.ts'
@@ -324,6 +324,32 @@ describe('acessibilidade das telas (#154)', () => {
     await usuario.click(
       await screen.findByRole('button', { name: 'Excluir meta' }),
     )
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('guardar numa meta, a meta alcançada e o guardado no Mês (#445)', async () => {
+    servidor.use(
+      http.get(`${API}/metas/guardado`, () =>
+        HttpResponse.json({ de: '', ate: '', guardado: 300, temMetas: true }),
+      ),
+      http.get(`${API}/metas/:id`, () => HttpResponse.json(meta())),
+      http.get(`${API}/metas/:id/movimentos`, () => HttpResponse.json([])),
+      http.post(`${API}/metas/:id/movimentos`, () =>
+        HttpResponse.json(meta({ guardado: 3000 })),
+      ),
+    )
+    const { usuario, roteador } = renderizarApp(`/planejar/metas/${meta().id}`)
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar' }))
+    const folha = await screen.findByRole('dialog')
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.type(within(folha).getByLabelText('Quanto guardou'), '180000')
+    await usuario.click(within(folha).getByRole('button', { name: 'Guardar' }))
+    await screen.findByRole('heading', { name: 'Meta alcançada!' })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await act(() => roteador.navigate('/mes'))
+    await screen.findByRole('link', { name: /^Guardado nas metas/ })
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
