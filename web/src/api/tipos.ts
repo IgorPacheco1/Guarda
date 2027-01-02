@@ -88,6 +88,8 @@ export type Meta = Esquemas['MetaResponse']
 export type MetaEnviada = Esquemas['MetaRequest']
 /** Uma vez que a pessoa guardou ou retirou. */
 export type MovimentoDaMeta = Esquemas['MovimentoResponse']
+/** Quanto foi guardado num período, somando as metas. */
+export type Guardado = Esquemas['GuardadoResponse']
 
 /** Uma conta a pagar ou a receber (#302, ADR-0039). O tipo vem da categoria. */
 export type Conta = Esquemas['ContaResponse']

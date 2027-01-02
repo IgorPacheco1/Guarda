@@ -348,6 +348,10 @@ export function respostasPadrao() {
       HttpResponse.json(montarOrcamento(String(params.mes), [])),
     ),
     http.get(`${API}/metas`, () => HttpResponse.json([])),
+    // Antes de qualquer `/metas/:id`: sem meta nenhuma, o Mês não mostra o guardado (#445).
+    http.get(`${API}/metas/guardado`, () =>
+      HttpResponse.json({ de: '', ate: '', guardado: 0, temMetas: false }),
+    ),
     http.get(`${API}/saldo`, ({ request }) => {
       const parametros = new URL(request.url).searchParams
       return HttpResponse.json({

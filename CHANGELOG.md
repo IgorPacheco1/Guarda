@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Guardar e retirar nas metas (#445): com prazo, guardar o valor do mês é um toque só; outro valor ou outro dia abre uma
+  folha, e dá para desfazer. Ao chegar no valor, o app comemora. O Mês mostra quanto foi guardado, fora do saldo, para
+  quem tem metas. O Guardá só anota: quem move o dinheiro é a pessoa.
 - Metas em Planejar (#444): criar uma meta só com o nome e o valor ou, se a pessoa quiser, com ícone, cor e prazo. O app
   mostra quanto já foi guardado, quanto falta e quanto guardar por mês para chegar no prazo. Dá para editar, arquivar e
   excluir. O olho de Planejar passa para o topo e vale para a tela toda.

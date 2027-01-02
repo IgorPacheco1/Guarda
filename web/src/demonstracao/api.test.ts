@@ -51,11 +51,14 @@ import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import {
   arquivarMeta,
   atualizarMeta,
+  buscarGuardado,
   buscarMeta,
   criarMeta,
+  desfazerMovimento,
   excluirMeta,
   listarMetas,
   listarMovimentos,
+  movimentarMeta,
 } from '../api/metas.ts'
 import {
   buscarOrcamento,
@@ -661,6 +664,39 @@ describe('API da demonstração (#162)', () => {
         'RETIRAR 100 2026-09-20',
         'GUARDAR 700 2026-09-05',
       ])
+    })
+
+    it('guarda, retira e desfaz, sem mudar o saldo (#445)', async () => {
+      const mes = periodoDoMes(mesAtual())
+      const saldo = await buscarSaldo(mes)
+      const [{ id }] = await listarMetas()
+      expect(await buscarGuardado(mes)).toMatchObject({
+        guardado: 300,
+        temMetas: true,
+      })
+      const mover = (
+        movimento: string,
+        tipo: 'GUARDAR' | 'RETIRAR',
+        valor: number,
+      ) =>
+        movimentarMeta(id, { id: movimento, tipo, valor, data: '2026-11-18' })
+
+      expect((await mover('a', 'GUARDAR', 1800)).alcancada).toBe(true)
+      // O mesmo id de novo não guarda duas vezes.
+      expect((await mover('a', 'GUARDAR', 1800)).guardado).toBe(3000)
+      await expect(mover('b', 'RETIRAR', 3000.01)).rejects.toMatchObject({
+        status: 400,
+      })
+      expect((await mover('c', 'RETIRAR', 2000)).guardado).toBe(1000)
+      expect((await buscarGuardado(mes)).guardado).toBe(100)
+      await expect(desfazerMovimento(id, 'a')).rejects.toMatchObject({
+        status: 409,
+      })
+
+      await desfazerMovimento(id, 'c')
+      await desfazerMovimento(id, 'a')
+      expect((await buscarMeta(id)).guardado).toBe(1200)
+      expect(await buscarSaldo(mes)).toEqual(saldo)
     })
 
     it('cria, edita, arquiva e exclui', async () => {

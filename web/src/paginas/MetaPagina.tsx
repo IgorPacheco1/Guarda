@@ -1,10 +1,11 @@
 import { ChevronLeft, Pencil } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ErroDaApi } from '../api/cliente.ts'
 import { buscarMeta } from '../api/metas.ts'
 import type { Meta } from '../api/tipos.ts'
 import { classeDaCor } from '../categorias/corDaCategoria.ts'
+import { Aviso } from '../componentes/Aviso.tsx'
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import estilosDaConta from '../conta/Conta.module.css'
 import editar from '../lancamento/Editar.module.css'
@@ -13,9 +14,12 @@ import mesStyles from '../mes/Mes.module.css'
 import { useValoresDaTela } from '../mes/useValoresDaTela.ts'
 import { Valor } from '../mes/Valor.tsx'
 import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
+import { GuardarERetirar } from '../metas/GuardarERetirar.tsx'
+import { MetaAlcancada } from '../metas/MetaAlcancada.tsx'
 import styles from '../metas/Metas.module.css'
 import { MovimentosDaMeta } from '../metas/MovimentosDaMeta.tsx'
 import { RitmoDaMeta } from '../metas/RitmoDaMeta.tsx'
+import { useMovimentar } from '../metas/useMovimentar.ts'
 import planejar from '../planejar/Planejar.module.css'
 import { useConsulta } from '../visaoGeral/useConsulta.ts'
 
@@ -39,12 +43,21 @@ export function MetaPagina() {
   )
   const valores = useValoresDaTela()
 
+  // Depois de guardar, a API devolve a meta com o total novo: a tela não precisa carregar de novo.
+  const [mudada, setMudada] = useState<Meta | null>(null)
+
   useEffect(() => {
-    window.addEventListener('online', tentarDeNovo)
-    return () => window.removeEventListener('online', tentarDeNovo)
+    const buscarDeNovo = () => {
+      setMudada(null)
+      tentarDeNovo()
+    }
+    window.addEventListener('online', buscarDeNovo)
+    return () => window.removeEventListener('online', buscarDeNovo)
   }, [tentarDeNovo])
 
-  const meta = dados.situacao === 'pronto' ? dados.resposta : undefined
+  const mudou = mudada?.id === id ? mudada : null
+  const meta =
+    mudou ?? (dados.situacao === 'pronto' ? dados.resposta : undefined)
   return (
     <ContextoDosValores value={valores}>
       <Link
@@ -58,13 +71,13 @@ export function MetaPagina() {
 
       {!meta && <CabecalhoPagina titulo="Meta" />}
 
-      {dados.situacao === 'carregando' && (
+      {!meta && dados.situacao === 'carregando' && (
         <p className={mesStyles.mensagem} role="status">
           Carregando a meta…
         </p>
       )}
 
-      {dados.situacao === 'erro' && (
+      {!meta && dados.situacao === 'erro' && (
         <div className={mesStyles.vazio} role="alert">
           <p className={mesStyles.mensagem}>{dados.mensagem}</p>
           <button
@@ -99,14 +112,47 @@ export function MetaPagina() {
               <Pencil size={20} aria-hidden="true" />
             </Link>
           </div>
-          <Progresso meta={meta} />
-          <MovimentosDaMeta metaId={meta.id} />
-          <p className={mesStyles.mensagem}>
-            O Guardá só anota. Quem move o dinheiro é você, no seu banco.
-          </p>
+          <MetaEmUso key={meta.id} meta={meta} aoMudar={setMudada} />
         </div>
       )}
     </ContextoDosValores>
+  )
+}
+
+/** O progresso, os botões de guardar e retirar e os movimentos (#445). */
+function MetaEmUso({
+  meta,
+  aoMudar,
+}: {
+  meta: Meta
+  aoMudar: (meta: Meta) => void
+}) {
+  const movimentar = useMovimentar(meta, aoMudar)
+  return (
+    <>
+      {movimentar.chegou && (
+        <MetaAlcancada
+          meta={meta}
+          desfazendo={movimentar.enviando}
+          aoDesfazer={movimentar.desfazerOUltimo}
+        />
+      )}
+      <Progresso meta={meta} />
+      {!meta.arquivada && <GuardarERetirar meta={meta} {...movimentar} />}
+      <p className={mesStyles.mensagem}>
+        O Guardá só anota. Quem move o dinheiro é você, no seu banco.
+      </p>
+      <MovimentosDaMeta
+        metaId={meta.id}
+        versao={movimentar.versao}
+        desfaziveis={movimentar.desfaziveis}
+        enviando={movimentar.enviando}
+        aoDesfazer={(id) => void movimentar.desfazer(id)}
+      />
+      {movimentar.aviso && (
+        <Aviso {...movimentar.aviso} aoFechar={movimentar.fecharAviso} />
+      )}
+    </>
   )
 }
 

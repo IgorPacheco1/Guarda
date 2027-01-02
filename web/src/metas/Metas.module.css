@@ -139,7 +139,90 @@
   white-space: nowrap;
 }
 
+/* "Desfazer" embaixo do valor: ao lado, numa tela de 320px, o nome quebraria no meio. */
+.valorComDesfazer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
 .guardou {
+  color: var(--cor-receita);
+}
+
+/* O principal na largura toda; os outros dividem a linha de baixo. */
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3);
+}
+
+.botoes > button {
+  flex: 1 1 120px;
+}
+
+.botoes > button:first-child {
+  flex-basis: 100%;
+}
+
+/* A meta chegou no valor (#445). */
+.alcancada {
+  align-items: center;
+  border: 2px solid var(--cor-da-categoria);
+  text-align: center;
+}
+
+.festa {
+  color: var(--cor-da-categoria);
+  animation: festejar var(--duracao-longa) var(--curva-padrao);
+}
+
+@keyframes festejar {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15) rotate(8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.tituloDaAlcancada {
+  margin: 0;
+  font-size: var(--texto-subtitulo);
+  font-weight: var(--peso-titulo);
+}
+
+.tituloDaAlcancada:focus {
+  outline: none; /* recebe o foco só para o leitor de tela anunciar; não é clicável */
+}
+
+.textoDaAlcancada {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- No Mês (#445) ---- */
+
+.noMes {
+  margin-bottom: var(--espaco-6);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--espaco-3);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.noMes:hover .textos > :first-child {
+  text-decoration: underline;
+}
+
+.broto {
+  flex-shrink: 0;
   color: var(--cor-receita);
 }
 

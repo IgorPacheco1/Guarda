@@ -30,6 +30,7 @@ import { ContextoDosValores } from '../mes/valoresVisiveis.ts'
 import { useSemInternet } from '../offline/estado.ts'
 import { FaixaSemInternet } from '../offline/FaixaSemInternet.tsx'
 import { mesesGuardadosEmTexto } from '../offline/textoDaFaixa.ts'
+import { GuardadoNoMes } from '../metas/GuardadoNoMes.tsx'
 import { LimitesNoMes } from '../planejar/LimitesNoMes.tsx'
 import { useLimites } from '../planejar/useLimites.ts'
 import { lerEsconderValores } from '../preferencias/esconderValores.ts'
@@ -159,6 +160,7 @@ export function MesPagina() {
               <span>{comparacao.texto}</span>
             </p>
           )}
+          <GuardadoNoMes mes={mes} />
           <LimitesNoMes mes={mes} limites={limites} />
           {/* Pagar uma conta por aqui cria um lançamento: o Mês é buscado de novo (#308). */}
           <ProximasContas mes={mes} aoMudar={aoEnviarDaFila} />
