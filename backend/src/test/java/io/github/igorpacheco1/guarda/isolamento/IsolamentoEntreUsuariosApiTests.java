@@ -70,6 +70,7 @@ class IsolamentoEntreUsuariosApiTests {
     private static final String CATEGORIAS = "/api/v1/categorias";
     private static final String TRANSACOES = "/api/v1/transacoes";
     private static final String CARTOES = "/api/v1/cartoes";
+    private static final String ORCAMENTO = "/api/v1/orcamento/2026-11";
     private static final String PERIODO_DE = "2026-11-01";
     private static final String PERIODO_ATE = "2026-11-30";
 
@@ -393,6 +394,37 @@ class IsolamentoEntreUsuariosApiTests {
                 .andExpect(jsonPath("$.parcelas", hasSize(2)));
     }
 
+    @Test
+    void oOrcamentoDeCadaPessoaSoTemOsLimitesEOGastoDela() throws Exception {
+        // #439: as duas põem limite na mesma categoria do sistema e na própria.
+        for (Pessoa pessoa : List.of(ana, bia)) {
+            como(pessoa, put(ORCAMENTO + "/categorias/" + mercado), "{\"valor\": 1000.00}").andExpect(status().isOk());
+            como(pessoa, put(ORCAMENTO + "/categorias/" + pessoa.categoria()), "{\"valor\": 1000.00}")
+                    .andExpect(status().isOk());
+        }
+
+        for (var par : pares()) {
+            Pessoa eu = par.atacante();
+            Pessoa vitima = par.vitima();
+
+            String orcamento = como(eu, get(ORCAMENTO)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.categorias", hasSize(2)))
+                    .andExpect(content().string(not(containsString("cat-" + vitima.nome()))))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(numero(orcamento, "$.gasto")).isEqualByComparingTo(eu.totalDespesas());
+
+            // A categoria da outra pessoa é como uma que não existe.
+            String daOutra = ORCAMENTO + "/categorias/" + vitima.categoria();
+            como(eu, put(daOutra), "{\"valor\": 1.00}").andExpect(status().isNotFound());
+            como(eu, delete(daOutra)).andExpect(status().isNotFound());
+        }
+
+        // Tirar o meu limite do Mercado não tira o dela.
+        como(ana, delete(ORCAMENTO + "/categorias/" + mercado)).andExpect(status().isNoContent());
+        como(ana, get(ORCAMENTO)).andExpect(jsonPath("$.categorias", hasSize(1)));
+        como(bia, get(ORCAMENTO)).andExpect(jsonPath("$.categorias", hasSize(2)));
+    }
+
     // ================================================================ ids escolhidos pelo cliente
 
     @Test
@@ -478,6 +510,7 @@ class IsolamentoEntreUsuariosApiTests {
                 put(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 delete(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
+                get(ORCAMENTO), put(ORCAMENTO + "/categorias/" + qualquer), delete(ORCAMENTO + "/categorias/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo/mensal").param("ate", PERIODO_ATE),
