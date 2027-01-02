@@ -82,6 +82,13 @@ export type ImportacaoConcluida = Esquemas['ImportacaoConcluidaResponse']
 export type Orcamento = Esquemas['OrcamentoResponse']
 export type CategoriaNoOrcamento = Esquemas['CategoriaNoOrcamento']
 
+/** Uma meta de economia (#443, ADR-0047), com quanto já foi guardado e quanto falta. */
+export type Meta = Esquemas['MetaResponse']
+/** O que se manda para criar ou editar uma meta. Só o nome e o valor são obrigatórios. */
+export type MetaEnviada = Esquemas['MetaRequest']
+/** Uma vez que a pessoa guardou ou retirou. */
+export type MovimentoDaMeta = Esquemas['MovimentoResponse']
+
 /** Uma conta a pagar ou a receber (#302, ADR-0039). O tipo vem da categoria. */
 export type Conta = Esquemas['ContaResponse']
 /** O que se manda para criar ou editar uma conta. */
