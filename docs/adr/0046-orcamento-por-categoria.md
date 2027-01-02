@@ -41,8 +41,10 @@ aprovados pelo autor).
 
 ### Segurança e privacidade
 
-12. A tabela tem `usuario_id`, **RLS** (ADR-0034) e chave composta: o limite só se liga a uma categoria que a pessoa
-    pode usar. Os limites entram na exportação, na cópia do aparelho e na política de privacidade.
+12. A tabela tem `usuario_id` e **RLS** (ADR-0034). A chave composta das outras tabelas não serve aqui, porque as
+    categorias do sistema não têm dono. Por isso a **política do RLS confere a categoria** ao gravar: só passa uma de
+    despesa que a pessoa pode ver.
+13. Os limites entram na exportação, na cópia do aparelho e na política de privacidade.
 
 ## Alternativas consideradas
 
