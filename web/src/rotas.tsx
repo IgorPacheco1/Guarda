@@ -25,6 +25,7 @@ import { LancarPagina } from './paginas/LancarPagina.tsx'
 import { MesPagina } from './paginas/MesPagina.tsx'
 import { NovaSenhaPagina } from './paginas/NovaSenhaPagina.tsx'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada.tsx'
+import { PlanejarPagina } from './paginas/PlanejarPagina.tsx'
 import { PoliticaDePrivacidadePagina } from './paginas/PoliticaDePrivacidadePagina.tsx'
 import { PrivacidadePagina } from './paginas/PrivacidadePagina.tsx'
 import { TermosDeUsoPagina } from './paginas/TermosDeUsoPagina.tsx'
@@ -74,6 +75,7 @@ export const rotas: RouteObject[] = [
       { index: true, element: <LancarPagina /> },
       { path: 'mes', element: <MesPagina /> },
       { path: 'visao-geral', element: <VisaoGeralPagina /> },
+      { path: 'planejar', element: <PlanejarPagina /> },
       { path: 'buscar', element: <BuscarPagina /> },
       { path: 'categorias', element: <CategoriasPagina /> },
       { path: 'conta', element: <ContaPagina /> },
