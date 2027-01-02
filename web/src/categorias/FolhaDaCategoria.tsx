@@ -5,18 +5,13 @@ import type { Categoria, TipoCategoria } from '../api/tipos.ts'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import {
   APARENCIA_PADRAO,
-  CORES_DE_CATEGORIA,
   ehCorDeCategoria,
   ehIconeDeCategoria,
-  ICONES_DE_CATEGORIA,
-  nomeDaCor,
-  NOMES_DOS_ICONES,
-  NOMES_LEGIVEIS_DOS_ICONES,
   type CorDeCategoria,
   type IconeDeCategoria,
 } from './aparencia.ts'
 import styles from './Categorias.module.css'
-import { classeDaCor } from './corDaCategoria.ts'
+import { EscolhaDeAparencia } from './EscolhaDeAparencia.tsx'
 import { TAMANHO_MAXIMO_DO_NOME, validarNome } from './regras.ts'
 
 /** O que a folha faz: criar uma categoria nova ou editar uma que a pessoa criou. */
@@ -181,44 +176,12 @@ export function FolhaDaCategoria({
           </div>
         )}
 
-        <fieldset className={styles.escolha}>
-          <legend className={styles.rotulo}>Ícone</legend>
-          <div className={styles.gradeDeIcones}>
-            {NOMES_DOS_ICONES.map((nomeDoIcone) => {
-              const Desenho = ICONES_DE_CATEGORIA[nomeDoIcone]
-              return (
-                <button
-                  key={nomeDoIcone}
-                  type="button"
-                  className={`${styles.opcaoDeIcone} ${classeDaCor(cor)}`}
-                  aria-label={NOMES_LEGIVEIS_DOS_ICONES[nomeDoIcone]}
-                  aria-pressed={icone === nomeDoIcone}
-                  onClick={() => setIcone(nomeDoIcone)}
-                >
-                  <Desenho size={22} aria-hidden="true" />
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-
-        <fieldset className={styles.escolha}>
-          <legend className={styles.rotulo}>Cor</legend>
-          <div className={styles.gradeDeCores}>
-            {CORES_DE_CATEGORIA.map((nomeDaCorAtual) => (
-              <button
-                key={nomeDaCorAtual}
-                type="button"
-                className={`${styles.opcaoDeCor} ${classeDaCor(nomeDaCorAtual)}`}
-                aria-label={nomeDaCor(nomeDaCorAtual)}
-                aria-pressed={cor === nomeDaCorAtual}
-                onClick={() => setCor(nomeDaCorAtual)}
-              >
-                <span className={styles.amostraDaCor} />
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <EscolhaDeAparencia
+          icone={icone}
+          cor={cor}
+          aoEscolherIcone={setIcone}
+          aoEscolherCor={setCor}
+        />
 
         <div className={styles.botoesDaFolha}>
           <button
