@@ -48,6 +48,9 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.paths['/api/v1/transacoes/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/saldo']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/resumo']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}/categorias/{categoriaId}'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}/categorias/{categoriaId}'].delete").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/cadastro']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/confirmar-email']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/reenviar-confirmacao']").exists())
@@ -142,7 +145,13 @@ class DocumentacaoDaApiTests {
                         containsInAnyOrder("de", "ate", "receitas", "despesas", "saldo", "meses")))
                 .andExpect(jsonPath("$.components.schemas.TotalDoMes.required",
                         containsInAnyOrder("mes", "receitas", "despesas", "saldo")))
-                .andExpect(jsonPath("$.components.schemas.TotalDoMes.properties.mes.type").value("string"));
+                .andExpect(jsonPath("$.components.schemas.TotalDoMes.properties.mes.type").value("string"))
+                // #439: o orçamento do mês.
+                .andExpect(jsonPath("$.components.schemas.OrcamentoResponse.required",
+                        containsInAnyOrder("mes", "limite", "gasto", "resta", "percentual", "categorias")))
+                .andExpect(jsonPath("$.components.schemas.CategoriaNoOrcamento.required",
+                        containsInAnyOrder("id", "nome", "icone", "cor", "limite", "gasto", "resta", "percentual",
+                                "situacao")));
     }
 
     @Test
