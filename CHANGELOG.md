@@ -10,6 +10,9 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Avisos do orçamento (#441): ao lançar uma despesa, a confirmação mostra quanto ainda resta no limite da categoria, ou
+  quanto passou. O Mês avisa quando uma categoria chega a 80% do limite, e em Categorias a barra passa a ser a do limite.
+  Para quem não definiu limites, nada muda.
 - Planejar (#440), por um botão no Mês: o orçamento do mês, com um limite por categoria, quanto já foi gasto e quanto
   ainda resta. Ao escolher o limite, o app mostra quanto a pessoa gastou na categoria nos últimos meses. Num mês que já
   acabou, dá para ver como ficou.
