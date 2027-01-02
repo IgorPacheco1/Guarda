@@ -71,6 +71,7 @@ class IsolamentoEntreUsuariosApiTests {
     private static final String TRANSACOES = "/api/v1/transacoes";
     private static final String CARTOES = "/api/v1/cartoes";
     private static final String ORCAMENTO = "/api/v1/orcamento/2026-11";
+    private static final String METAS = "/api/v1/metas";
     private static final String PERIODO_DE = "2026-11-01";
     private static final String PERIODO_ATE = "2026-11-30";
 
@@ -425,6 +426,39 @@ class IsolamentoEntreUsuariosApiTests {
         como(bia, get(ORCAMENTO)).andExpect(jsonPath("$.categorias", hasSize(2)));
     }
 
+    @Test
+    void metaDeOutraPessoaNaoApareceNemMuda() throws Exception {
+        // #443: a Ana tem uma meta com R$ 300,00 guardados.
+        String corpo = "{\"nome\": \"meta-ana\", \"valor\": 1000.00}";
+        UUID daAna = idDe(como(ana, post(METAS), corpo).andExpect(status().isCreated()));
+        UUID movimento = UUID.randomUUID();
+        String daMeta = METAS + "/" + daAna;
+        como(ana, post(daMeta + "/movimentos"), movimento(movimento, "GUARDAR")).andExpect(status().isCreated());
+
+        como(bia, get(METAS)).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        como(bia, get(METAS + "/guardado").param("de", PERIODO_DE).param("ate", PERIODO_ATE))
+                .andExpect(jsonPath("$.guardado").value(0.0))
+                .andExpect(jsonPath("$.temMetas").value(false));
+        como(bia, get(daMeta)).andExpect(status().isNotFound());
+        como(bia, get(daMeta + "/movimentos")).andExpect(status().isNotFound());
+        como(bia, put(daMeta), corpo).andExpect(status().isNotFound());
+        como(bia, put(daMeta + "/arquivada"), "{\"arquivada\": true}").andExpect(status().isNotFound());
+        como(bia, post(daMeta + "/movimentos"), movimento(UUID.randomUUID(), "RETIRAR"))
+                .andExpect(status().isNotFound());
+        como(bia, delete(daMeta + "/movimentos/" + movimento)).andExpect(status().isNotFound());
+        como(bia, delete(daMeta)).andExpect(status().isNotFound());
+
+        // O id do movimento da Ana já existe: conflito, sem dizer de quem (como na #129).
+        UUID daBia = idDe(como(bia, post(METAS), corpo).andExpect(status().isCreated()));
+        como(bia, post(METAS + "/" + daBia + "/movimentos"), movimento(movimento, "GUARDAR"))
+                .andExpect(status().isConflict());
+
+        como(ana, get(daMeta)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("meta-ana"))
+                .andExpect(jsonPath("$.arquivada").value(false))
+                .andExpect(jsonPath("$.guardado").value(300.00));
+    }
+
     // ================================================================ ids escolhidos pelo cliente
 
     @Test
@@ -510,6 +544,11 @@ class IsolamentoEntreUsuariosApiTests {
                 put(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 delete(CARTOES + "/" + qualquer + "/faturas/2026-12/pagamento"),
                 put(CARTOES + "/" + qualquer + "/arquivado"), delete(CARTOES + "/" + qualquer),
+                get(METAS), post(METAS), get(METAS + "/guardado").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
+                get(METAS + "/" + qualquer), put(METAS + "/" + qualquer), delete(METAS + "/" + qualquer),
+                put(METAS + "/" + qualquer + "/arquivada"), get(METAS + "/" + qualquer + "/movimentos"),
+                post(METAS + "/" + qualquer + "/movimentos"),
+                delete(METAS + "/" + qualquer + "/movimentos/" + qualquer),
                 get(ORCAMENTO), put(ORCAMENTO + "/categorias/" + qualquer), delete(ORCAMENTO + "/categorias/" + qualquer),
                 get("/api/v1/saldo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
                 get("/api/v1/resumo").param("de", PERIODO_DE).param("ate", PERIODO_ATE),
@@ -627,6 +666,10 @@ class IsolamentoEntreUsuariosApiTests {
         String descricaoJson = (descricao == null) ? "null" : "\"" + descricao + "\"";
         return "{%s\"valor\": %s, \"data\": \"%s\", \"descricao\": %s, \"categoriaId\": \"%s\"}"
                 .formatted(idJson, valor, data, descricaoJson, categoriaId);
+    }
+
+    private static String movimento(UUID id, String tipo) {
+        return "{\"id\": \"%s\", \"tipo\": \"%s\", \"valor\": 300.00, \"data\": \"2026-11-03\"}".formatted(id, tipo);
     }
 
     private static String cartao(String apelido) {
