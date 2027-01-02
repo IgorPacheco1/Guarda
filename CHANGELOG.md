@@ -10,6 +10,8 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Metas de economia na API (#443): criar, guardar, retirar e desfazer, com quanto falta e, para quem tem prazo, quanto
+  guardar por mês. Guardar não é gasto e não muda o saldo do mês. A tela vem na #444.
 - Avisos do orçamento (#441): ao lançar uma despesa, a confirmação mostra quanto ainda resta no limite da categoria, ou
   quanto passou. O Mês avisa quando uma categoria chega a 80% do limite, e em Categorias a barra passa a ser a do limite.
   Para quem não definiu limites, nada muda.

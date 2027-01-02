@@ -51,6 +51,12 @@ class DocumentacaoDaApiTests {
                 .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}/categorias/{categoriaId}'].put").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/orcamento/{mes}/categorias/{categoriaId}'].delete").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas/guardado']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas/{id}']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas/{id}/arquivada']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas/{id}/movimentos']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/metas/{id}/movimentos/{movimentoId}']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/cadastro']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/confirmar-email']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/reenviar-confirmacao']").exists())
@@ -151,7 +157,13 @@ class DocumentacaoDaApiTests {
                         containsInAnyOrder("mes", "limite", "gasto", "resta", "percentual", "categorias")))
                 .andExpect(jsonPath("$.components.schemas.CategoriaNoOrcamento.required",
                         containsInAnyOrder("id", "nome", "icone", "cor", "limite", "gasto", "resta", "percentual",
-                                "situacao")));
+                                "situacao")))
+                // #443: as metas. O prazo e o valor por mês vêm sempre, mesmo que nulos.
+                .andExpect(jsonPath("$.components.schemas.MetaResponse.required",
+                        containsInAnyOrder("id", "nome", "valor", "icone", "cor", "prazo", "arquivada", "guardado",
+                                "falta", "percentual", "alcancada", "porMes")))
+                .andExpect(jsonPath("$.components.schemas.MovimentoResponse.required",
+                        containsInAnyOrder("id", "tipo", "valor", "data")));
     }
 
     @Test

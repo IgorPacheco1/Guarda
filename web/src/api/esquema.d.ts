@@ -50,6 +50,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca uma meta pelo id */
+        get: operations["buscarMeta"];
+        /**
+         * Edita uma meta
+         * @description Substitui todos os campos: sem `prazo`, a meta fica sem prazo. O que já foi guardado não muda.
+         */
+        put: operations["atualizarMeta"];
+        post?: never;
+        /**
+         * Exclui uma meta
+         * @description Apaga também os movimentos dela. Nenhum saldo muda.
+         */
+        delete: operations["excluirMeta"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/{id}/arquivada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Arquiva uma meta, ou traz de volta
+         * @description A arquivada sai da lista das em uso, e os movimentos dela continuam.
+         */
+        put: operations["arquivarMeta"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/eu/senha": {
         parameters: {
             query?: never;
@@ -237,6 +282,54 @@ export interface paths {
          *     Sem `id`, o servidor gera um e a resposta é sempre 201. A data precisa estar entre 1 ano antes e 1 ano depois de hoje.
          */
         post: operations["criar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista as metas
+         * @description Da mais antiga para a mais nova, com as arquivadas no fim (`arquivada`). Cada uma traz quanto já foi guardado e, com prazo, quanto guardar por mês.
+         */
+        get: operations["listarMetas"];
+        put?: never;
+        /**
+         * Cria uma meta
+         * @description Só o nome e o valor são obrigatórios.
+         */
+        post: operations["criarMeta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/{id}/movimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista os movimentos de uma meta
+         * @description Do mais recente para o mais antigo.
+         */
+        get: operations["listarMovimentos"];
+        put?: never;
+        /**
+         * Guarda ou retira dinheiro de uma meta
+         * @description Não cria lançamento e não muda nenhum saldo. Devolve a meta já atualizada. Reenviar o mesmo `id` com os mesmos dados não guarda duas vezes.
+         */
+        post: operations["movimentarMeta"];
         delete?: never;
         options?: never;
         head?: never;
@@ -675,6 +768,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metas/guardado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quanto foi guardado num período
+         * @description O que entrou nas metas menos o que saiu, somando todas. Aparece no Mês à parte: não faz parte do saldo.
+         */
+        get: operations["guardadoNoPeriodo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/eu": {
         parameters: {
             query?: never;
@@ -874,6 +987,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metas/{id}/movimentos/{movimentoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Desfaz um movimento */
+        delete: operations["desfazerMovimento"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1088,6 +1218,96 @@ export interface components {
             percentual: number;
             /** @description As categorias com limite no mês, da mais comprometida para a menos. */
             categorias: components["schemas"]["CategoriaNoOrcamento"][];
+        };
+        MetaRequest: {
+            /**
+             * @description O que a pessoa quer, até 50 caracteres.
+             * @example Viagem para a praia
+             */
+            nome: string;
+            /**
+             * @description Quanto ela quer juntar, sempre positivo, com até 2 casas decimais.
+             * @example 3000
+             */
+            valor: number;
+            /**
+             * @description Opcional: nome do ícone (lista fechada, ADR-0031). Sem ele, `piggy-bank`.
+             * @example plane
+             */
+            icone?: string;
+            /**
+             * @description Opcional: nome da cor (uma das 12 do app, ADR-0031). Sem ela, `azul`.
+             * @example azul
+             */
+            cor?: string;
+            /**
+             * @description Opcional: o mês em que ela quer chegar lá (AAAA-MM), do atual em diante. Sem ele, a meta não tem prazo.
+             * @example 2027-07
+             */
+            prazo?: string;
+        };
+        MetaResponse: {
+            /**
+             * Format: uuid
+             * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
+             */
+            id: string;
+            /** @example Viagem para a praia */
+            nome: string;
+            /**
+             * @description Quanto a pessoa quer juntar.
+             * @example 3000
+             */
+            valor: number;
+            /**
+             * @description Nome do ícone (ADR-0031).
+             * @example plane
+             */
+            icone: string;
+            /**
+             * @description Nome da cor (ADR-0031).
+             * @example azul
+             */
+            cor: string;
+            /**
+             * @description O mês do prazo (AAAA-MM), ou null.
+             * @example 2027-07
+             */
+            prazo: string | null;
+            /** @example false */
+            arquivada: boolean;
+            /**
+             * @description A soma do que foi guardado, menos o que foi retirado.
+             * @example 1200
+             */
+            guardado: number;
+            /**
+             * @description Quanto falta. Zero se já chegou.
+             * @example 1800
+             */
+            falta: number;
+            /**
+             * @description Quanto já foi guardado, com uma casa decimal, sem arredondar para cima. Passa de 100 se a pessoa guardou mais do que queria.
+             * @example 40
+             */
+            percentual: number;
+            /**
+             * @description Se já chegou no valor.
+             * @example false
+             */
+            alcancada: boolean;
+            /**
+             * @description Quanto guardar por mês para chegar no prazo, contando o mês atual, arredondado para cima. Null sem prazo, com o prazo vencido ou se já chegou.
+             * @example 257.15
+             */
+            porMes: number | null;
+        };
+        ArquivarMetaRequest: {
+            /**
+             * @description `true` arquiva; `false` traz a meta de volta.
+             * @example true
+             */
+            arquivada: boolean;
         };
         TrocarSenhaRequest: {
             /**
@@ -1575,6 +1795,31 @@ export interface components {
              * @example 3f2b8c1e-7a4d-4c1b-9e2a-5d6f7a8b9c0d
              */
             categoriaId: string;
+        };
+        MovimentoRequest: {
+            /**
+             * Format: uuid
+             * @description Id (UUID) gerado no aparelho. Reenviar o mesmo id não guarda duas vezes, e é com ele que se desfaz.
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id: string;
+            /**
+             * @description `GUARDAR` ou `RETIRAR`.
+             * @example GUARDAR
+             * @enum {string}
+             */
+            tipo: "GUARDAR" | "RETIRAR";
+            /**
+             * @description Sempre positivo, com até 2 casas decimais. Ao retirar, no máximo o que está guardado.
+             * @example 300
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @description O dia (AAAA-MM-DD), até hoje.
+             * @example 2027-01-10
+             */
+            data: string;
         };
         ConfirmarImportacaoRequest: {
             /** @description De 1 a 1.000 lançamentos. */
@@ -2085,6 +2330,50 @@ export interface components {
             total: number;
             dias: components["schemas"]["GastoDoDia"][];
         };
+        MovimentoResponse: {
+            /**
+             * Format: uuid
+             * @example 9b1d4e2a-6c3f-4a8b-b7d5-1e2f3a4b5c6d
+             */
+            id: string;
+            /**
+             * @example GUARDAR
+             * @enum {string}
+             */
+            tipo: "GUARDAR" | "RETIRAR";
+            /**
+             * @description Sempre positivo: o `tipo` diz se entrou ou saiu.
+             * @example 300
+             */
+            valor: number;
+            /**
+             * Format: date
+             * @example 2027-01-10
+             */
+            data: string;
+        };
+        GuardadoResponse: {
+            /**
+             * Format: date
+             * @example 2027-01-01
+             */
+            de: string;
+            /**
+             * Format: date
+             * @example 2027-01-31
+             */
+            ate: string;
+            /**
+             * @description O que entrou nas metas menos o que saiu. Negativo se ela retirou mais do que guardou.
+             * @example 300
+             */
+            guardado: number;
+            /**
+             * @description Se a pessoa tem alguma meta: sem nenhuma, o Mês não mostra nada.
+             * @example true
+             */
+            temMetas: boolean;
+        };
         EstatisticasResponse: {
             /**
              * Format: date
@@ -2542,6 +2831,208 @@ export interface operations {
                 };
             };
             /** @description Categoria não encontrada, ou sem limite no mês. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    buscarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A meta. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    atualizarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaRequest"];
+            };
+        };
+        responses: {
+            /** @description Meta editada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`) ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    excluirMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meta excluída. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    arquivarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArquivarMetaRequest"];
+            };
+        };
+        responses: {
+            /** @description A meta, com a situação nova. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`) ou id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3539,6 +4030,197 @@ export interface operations {
             };
             /** @description O `id` é de uma transação que foi excluída: um reenvio atrasado não a recria. O app deve perguntar se descarta o lançamento ou se lança de novo, com um `id` novo. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarMetas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As metas da pessoa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"][];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    criarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetaRequest"];
+            };
+        };
+        responses: {
+            /** @description Meta criada. O cabeçalho `Location` aponta para ela. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`), ou prazo num mês que já passou. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    listarMovimentos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cada vez que a pessoa guardou ou retirou. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MovimentoResponse"][];
+                };
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    movimentarMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Reenvio de um movimento que já estava gravado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Movimento gravado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MetaResponse"];
+                };
+            };
+            /** @description Dados inválidos (lista `erros`), data no futuro ou retirada maior do que o guardado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Já existe um movimento com este id e outros dados. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4906,6 +5588,55 @@ export interface operations {
             };
         };
     };
+    guardadoNoPeriodo: {
+        parameters: {
+            query: {
+                /**
+                 * @description Primeiro dia do período.
+                 * @example 2027-01-01
+                 */
+                de: string;
+                /**
+                 * @description Último dia do período.
+                 * @example 2027-01-31
+                 */
+                ate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O total do período. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GuardadoResponse"];
+                };
+            };
+            /** @description Data ausente, em formato inválido ou `de` depois de `ate`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     eu: {
         parameters: {
             query?: never;
@@ -5396,6 +6127,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CsrfResponse"];
+                };
+            };
+            /** @description Erro inesperado. O detalhe fica só no log do servidor. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    desfazerMovimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                movimentoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desfeito. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Id em formato inválido. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Meta não encontrada, ou sem um movimento com este id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description O dinheiro já foi retirado: desfazer deixaria a meta abaixo de zero. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
                 };
             };
             /** @description Erro inesperado. O detalhe fica só no log do servidor. */
