@@ -899,4 +899,109 @@ class MigrationsTests {
 
         assertThat(contar("orcamento_limite", saindo)).isZero();
     }
+
+    // ---------------------------------------------------------------- metas de economia (V18, #442)
+
+    private UUID criarMeta(UUID dono, String nome, String valor) {
+        return jdbc.queryForObject("""
+                INSERT INTO meta (usuario_id, nome, valor, icone, cor)
+                VALUES (?, ?, CAST(? AS NUMERIC), 'plane', 'azul') RETURNING id
+                """, UUID.class, dono, nome, valor);
+    }
+
+    private UUID movimentar(UUID dono, UUID meta, String tipo, String valor) {
+        return jdbc.queryForObject("""
+                INSERT INTO meta_movimento (usuario_id, meta_id, tipo, valor, data)
+                VALUES (?, ?, ?, CAST(? AS NUMERIC), DATE '2027-01-10') RETURNING id
+                """, UUID.class, dono, meta, tipo, valor);
+    }
+
+    @Test
+    void metaNasceEmUsoESemPrazo() {
+        UUID meta = criarMeta(DONO, "Viagem", "3000.00");
+
+        assertThat(jdbc.queryForMap("SELECT arquivada, mes_do_prazo FROM meta WHERE id = ?", meta))
+                .containsEntry("arquivada", false)
+                .containsEntry("mes_do_prazo", null);
+    }
+
+    @Test
+    void recusaMetaSemValor() {
+        assertThatThrownBy(() -> criarMeta(DONO, "Viagem", "0"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_meta_valor_positivo");
+    }
+
+    @Test
+    void recusaMetaComNomeSoDeEspacos() {
+        assertThatThrownBy(() -> criarMeta(DONO, "   ", "3000.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_meta_nome_nao_vazio");
+    }
+
+    @Test
+    void oPrazoDaMetaESempreODia1() {
+        UUID meta = criarMeta(DONO, "Viagem", "3000.00");
+        jdbc.update("UPDATE meta SET mes_do_prazo = DATE '2027-07-01' WHERE id = ?", meta);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE meta SET mes_do_prazo = DATE '2027-07-15' WHERE id = ?", meta))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_meta_mes_do_prazo");
+    }
+
+    @Test
+    void recusaMovimentoNegativo() {
+        UUID meta = criarMeta(DONO, "Viagem", "3000.00");
+
+        assertThatThrownBy(() -> movimentar(DONO, meta, "GUARDAR", "-10.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_meta_movimento_valor_positivo");
+    }
+
+    @Test
+    void recusaMovimentoDeOutroTipo() {
+        UUID meta = criarMeta(DONO, "Viagem", "3000.00");
+
+        assertThatThrownBy(() -> movimentar(DONO, meta, "RENDER", "10.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_meta_movimento_tipo");
+    }
+
+    /** O critério de aceite da #442. A FK não passa pelo RLS: quem barra é a chave composta. */
+    @Test
+    void recusaMovimentoNaMetaDeOutraPessoa() {
+        UUID metaDaDona = criarMeta(DONO, "Viagem", "3000.00");
+        UUID intrusa = criarUsuario("intrusa.meta@email.com");
+        PessoaNoBanco.definir(jdbc, intrusa);
+
+        assertThatThrownBy(() -> movimentar(intrusa, metaDaDona, "RETIRAR", "10.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("fk_meta_movimento_meta");
+    }
+
+    @Test
+    void excluirAMetaApagaSoOsMovimentosDela() {
+        UUID viagem = criarMeta(DONO, "Viagem", "3000.00");
+        UUID reserva = criarMeta(DONO, "Reserva", "5000.00");
+        movimentar(DONO, viagem, "GUARDAR", "300.00");
+        movimentar(DONO, viagem, "RETIRAR", "100.00");
+        movimentar(DONO, reserva, "GUARDAR", "750.00");
+
+        jdbc.update("DELETE FROM meta WHERE id = ?", viagem);
+
+        assertThat(contar("meta", DONO)).isEqualTo(1);
+        assertThat(contar("meta_movimento", DONO)).isEqualTo(1);
+    }
+
+    @Test
+    void excluirOUsuarioApagaAsMetasEOsMovimentosDele() {
+        UUID saindo = criarUsuario("vai.sair.meta@email.com");
+        PessoaNoBanco.definir(jdbc, saindo);
+        movimentar(saindo, criarMeta(saindo, "Viagem", "3000.00"), "GUARDAR", "300.00");
+
+        jdbc.update("DELETE FROM usuario WHERE id = ?", saindo);
+
+        assertThat(contar("meta", saindo)).isZero();
+        assertThat(contar("meta_movimento", saindo)).isZero();
+    }
 }

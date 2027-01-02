@@ -275,6 +275,40 @@ class RlsTests {
     }
 
     @Test
+    void metasEMovimentosSoAparecemParaADona() {
+        // V18 (#442).
+        PessoaNoBanco.definir(jdbc, ana);
+        UUID meta = jdbc.queryForObject("""
+                INSERT INTO meta (usuario_id, nome, valor, icone, cor)
+                VALUES (?, 'Viagem', 3000.00, 'plane', 'azul') RETURNING id
+                """, UUID.class, ana);
+        jdbc.update("""
+                INSERT INTO meta_movimento (usuario_id, meta_id, tipo, valor, data)
+                VALUES (?, ?, 'GUARDAR', 300.00, CURRENT_DATE)
+                """, ana, meta);
+
+        for (String tabela : new String[]{"meta", "meta_movimento"}) {
+            PessoaNoBanco.definir(jdbc, ana);
+            assertThat(contar("SELECT count(*) FROM " + tabela)).as(tabela).isEqualTo(1);
+            PessoaNoBanco.definir(jdbc, bia);
+            assertThat(contar("SELECT count(*) FROM " + tabela)).as(tabela).isZero();
+            assertThat(jdbc.update("DELETE FROM " + tabela)).as(tabela).isZero();
+        }
+    }
+
+    @Test
+    void naoGravaMetaEmNomeDeOutraPessoa() {
+        PessoaNoBanco.definir(jdbc, ana);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO meta (usuario_id, nome, valor, icone, cor) VALUES (?, 'Viagem', 3000.00, 'plane', 'azul')
+                """, bia))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
+    @Test
     void oTokenDoEmailSoApareceParaADonaOuParaQuemJaTemOHash() {
         // V13 (#364): quem abre o link não está logado. A função acha pelo hash, e só por ele.
         PessoaNoBanco.definir(jdbc, ana);
@@ -320,7 +354,7 @@ class RlsTests {
         assertThat(jdbc.queryForList(tabelasDeUsuario, String.class))
                 .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento",
                         "token_de_email", "cartao", "cartao_lancamento", "cartao_fatura_paga",
-                        "orcamento_limite");
+                        "orcamento_limite", "meta", "meta_movimento");
     }
 
     private UUID criarUsuario(String email) {
