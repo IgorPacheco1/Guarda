@@ -142,14 +142,17 @@
   }
 }
 
-.linha > svg {
+.linha > svg,
+.linha > .situacao {
   grid-column: 1 / -1;
+}
+
+.linha > svg {
   width: 100%;
 }
 
 .situacao {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   gap: 6px;
   font-size: var(--texto-legenda);
@@ -182,8 +185,59 @@
   color: var(--cor-da-situacao);
 }
 
-.linha .barra {
+.dentro .barra,
+.perto .barra,
+.passou .barra {
   fill: var(--cor-da-situacao);
+}
+
+/* ---- Os avisos fora de Planejar (#441) ---- */
+
+/* Na confirmação de lançar. */
+.limiteDoLancamento {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--espaco-4);
+  border-radius: var(--raio-grande);
+  background: var(--cor-superficie);
+  text-align: left;
+}
+
+/* A altura é a da própria barra: sem isto, ela esticaria na coluna. */
+.limiteDoLancamento > svg {
+  flex: none;
+  width: 100%;
+}
+
+/* No Mês. */
+.avisos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* Em Categorias, embaixo do nome e do valor, na largura do cartão. */
+.limiteDaCategoria {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.limiteDaCategoria > svg {
+  flex: none;
+  width: 100%;
 }
 
 /* ---- Folha do limite ---- */

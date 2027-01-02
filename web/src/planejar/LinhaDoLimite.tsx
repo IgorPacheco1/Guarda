@@ -1,17 +1,12 @@
-import { TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import type { CategoriaNoOrcamento } from '../api/tipos.ts'
 import { IconeDaCategoria } from '../componentes/IconeDaCategoria.tsx'
 import { periodoDoMes, type Mes } from '../formatacao/datas.ts'
 import mesStyles from '../mes/Mes.module.css'
 import { Valor } from '../mes/Valor.tsx'
+import { classeDaSituacao } from './classeDaSituacao.ts'
 import styles from './Planejar.module.css'
-
-const CLASSE_DA_SITUACAO = {
-  DENTRO: styles.dentro,
-  PERTO_DO_LIMITE: styles.perto,
-  PASSOU: styles.passou,
-}
+import { BarraDoLimite, SituacaoDoLimite } from './SituacaoDoLimite.tsx'
 
 type Props = {
   categoria: CategoriaNoOrcamento
@@ -26,7 +21,7 @@ type Props = {
  * texto e com um ícone, e não só na cor. Tocar muda o limite; num mês que já acabou, abre a Busca.
  */
 export function LinhaDoLimite({ categoria, mes, acabou, aoEditar }: Props) {
-  const classe = `${styles.linha} ${CLASSE_DA_SITUACAO[categoria.situacao]}`
+  const classe = `${styles.linha} ${classeDaSituacao(categoria.situacao)}`
   const conteudo = (
     <>
       <IconeDaCategoria
@@ -43,22 +38,8 @@ export function LinhaDoLimite({ categoria, mes, acabou, aoEditar }: Props) {
           de <Valor valor={categoria.limite} />
         </span>
       </span>{' '}
-      <svg className={mesStyles.trilho} aria-hidden="true">
-        <rect
-          className={`${mesStyles.barra} ${styles.barra}`}
-          width={`${Math.min(categoria.percentual, 100)}%`}
-          height="100%"
-          rx="4"
-        />
-      </svg>
-      <span className={styles.situacao}>
-        {categoria.situacao !== 'DENTRO' && (
-          <TriangleAlert size={16} aria-hidden="true" />
-        )}
-        <span>
-          <TextoDaSituacao categoria={categoria} acabou={acabou} />
-        </span>
-      </span>
+      <BarraDoLimite percentual={categoria.percentual} />
+      <SituacaoDoLimite limite={categoria} acabou={acabou} />
     </>
   )
 
@@ -80,21 +61,4 @@ export function LinhaDoLimite({ categoria, mes, acabou, aoEditar }: Props) {
       <span className={mesStyles.somenteParaLeitor}>. Mudar o limite</span>
     </button>
   )
-}
-
-function TextoDaSituacao({
-  categoria: { situacao, resta },
-  acabou,
-}: {
-  categoria: CategoriaNoOrcamento
-  acabou: boolean
-}) {
-  const sobra = <Valor valor={Math.abs(resta)} />
-  if (situacao === 'PASSOU') return <>Passou {sobra} do limite</>
-  if (resta === 0) return <>Chegou ao limite</>
-  if (acabou) return <>Sobraram {sobra}</>
-  if (situacao === 'PERTO_DO_LIMITE') {
-    return <>Perto do limite: restam {sobra}</>
-  }
-  return <>Restam {sobra}</>
 }
