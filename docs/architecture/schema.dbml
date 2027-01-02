@@ -255,6 +255,57 @@ Table orcamento_limite {
 Ref fk_orcamento_limite_usuario: orcamento_limite.usuario_id > usuario.id [delete: cascade]
 Ref fk_orcamento_limite_categoria: orcamento_limite.categoria_id > categoria.id [delete: cascade]
 
+// Metas de economia (V18, #442, ADR-0047). Fora da transacao: guardar não é gasto.
+Table meta {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  nome varchar(50) [not null]
+  valor numeric(19,2) [not null, note: 'Quanto a pessoa quer juntar']
+  icone varchar(30) [not null, note: 'Das mesmas listas das categorias, conferidas no Java']
+  cor varchar(20) [not null]
+  mes_do_prazo date [null, note: 'Sempre no dia 1; NULL = sem prazo']
+  arquivada boolean [not null, default: false]
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (id, usuario_id) [unique, name: 'uk_meta_id_usuario', note: 'Alvo da FK composta']
+    usuario_id [name: 'idx_meta_usuario']
+  }
+
+  checks {
+    `char_length(trim(nome)) > 0` [name: 'ck_meta_nome_nao_vazio']
+    `valor > 0` [name: 'ck_meta_valor_positivo']
+    `EXTRACT(DAY FROM mes_do_prazo) = 1` [name: 'ck_meta_mes_do_prazo']
+  }
+}
+
+Table meta_movimento {
+  id uuid [pk, default: `gen_random_uuid()`, note: 'Vem do aparelho: reenviar não duplica']
+  usuario_id uuid [not null]
+  meta_id uuid [not null]
+  tipo varchar(10) [not null, note: "'GUARDAR' ou 'RETIRAR'"]
+  valor numeric(19,2) [not null, note: 'Sempre positivo; o tipo diz se entrou ou saiu']
+  data date [not null]
+  criado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (meta_id, data) [name: 'idx_meta_movimento_meta']
+    (usuario_id, data) [name: 'idx_meta_movimento_usuario_data', note: 'Quanto foi guardado no mês']
+  }
+
+  checks {
+    `tipo IN ('GUARDAR', 'RETIRAR')` [name: 'ck_meta_movimento_tipo']
+    `valor > 0` [name: 'ck_meta_movimento_valor_positivo']
+  }
+
+  Note: 'O total guardado é a soma dos movimentos: não há uma coluna com ele.'
+}
+
+Ref fk_meta_usuario: meta.usuario_id > usuario.id [delete: cascade]
+Ref fk_meta_movimento_meta: meta_movimento.(meta_id, usuario_id) > meta.(id, usuario_id) [delete: cascade]
+Ref fk_meta_movimento_usuario: meta_movimento.usuario_id > usuario.id [delete: cascade]
+
 // Links de uso único mandados por e-mail (V13, ADR-0043).
 Table token_de_email {
   id uuid [pk, default: `gen_random_uuid()`]

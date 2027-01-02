@@ -27,6 +27,9 @@ coluna e cada restrição existe. As decisões maiores estão registradas em ADR
 - **Fatura paga** (M12, V15 / #402): a marca de que uma fatura foi paga. Não cria lançamento.
 - **Limite do orçamento** (M13, V17 / #438): quanto a pessoa quer gastar numa categoria, de um mês em diante
   (ADR-0046).
+- **Meta** (M13, V18 / #442): quanto a pessoa quer juntar e, se quiser, até quando (ADR-0047).
+- **Movimento da meta** (M13, V18 / #442): cada vez que ela guardou ou retirou. Não é um lançamento: guardar não é
+  gasto.
 - **Transação excluída** (M4, #98): só o `id` de uma transação que foi apagada e o instante da
   exclusão. Existe para um reenvio atrasado não "ressuscitar" o lançamento (ver abaixo).
 
@@ -48,6 +51,7 @@ erDiagram
     CARTAO ||--o{ CARTAO_LANCAMENTO : "tem as compras"
     CARTAO ||--o{ CARTAO_FATURA_PAGA : "tem as faturas pagas"
     CATEGORIA ||--o{ ORCAMENTO_LIMITE : "tem os limites"
+    META ||--o{ META_MOVIMENTO : "guardou ou retirou"
 
     CATEGORIA {
         uuid id PK
@@ -121,6 +125,24 @@ erDiagram
         uuid categoria_id FK "NOT NULL"
         date mes_inicio "NOT NULL, sempre dia 1, único por pessoa e categoria"
         numeric valor "NULL = sem limite, (19,2), maior que 0"
+    }
+
+    META {
+        uuid id PK
+        varchar(50) nome "NOT NULL"
+        numeric valor "NOT NULL, (19,2), maior que 0"
+        varchar(30) icone "NOT NULL"
+        varchar(20) cor "NOT NULL"
+        date mes_do_prazo "NULL = sem prazo, sempre dia 1"
+        boolean arquivada "NOT NULL, default false"
+    }
+
+    META_MOVIMENTO {
+        uuid id PK "vem do aparelho"
+        uuid meta_id FK "NOT NULL"
+        varchar(10) tipo "NOT NULL, GUARDAR ou RETIRAR"
+        numeric valor "NOT NULL, (19,2), maior que 0"
+        date data "NOT NULL"
     }
 
     TRANSACAO_EXCLUIDA {
@@ -325,6 +347,32 @@ limite desta categoria é este". O limite de um mês é o **mais recente que com
   categorias do sistema não têm dono. Quem confere a categoria ao gravar é a **política do RLS**: ela procura a categoria
   entre as que a pessoa pode ver, e a de outra pessoa não aparece.
 
+## Tabelas `meta` e `meta_movimento` (M13, V18 / #442)
+
+O desenho e o porquê estão no [ADR-0047](../adr/0047-metas-de-economia.md). Os movimentos ficam **fora da
+`transacao`**, porque guardar não é gasto: nenhuma soma que já existe precisa lembrar de ignorá-los.
+
+| Coluna (`meta`) | Tipo | Regra |
+|---|---|---|
+| `nome` | `VARCHAR(50)` | `NOT NULL`, não vazio. Duas metas podem ter o mesmo nome. |
+| `valor` | `NUMERIC(19,2)` | Quanto a pessoa quer juntar. Maior que zero. |
+| `icone`, `cor` | `VARCHAR` | Das mesmas listas das categorias, conferidas no Java. |
+| `mes_do_prazo` | `DATE` | O mês em que ela quer chegar lá, sempre no dia 1. Nulo = sem prazo. |
+| `arquivada` | `BOOLEAN` | Sai da lista; os movimentos continuam. |
+
+| Coluna (`meta_movimento`) | Tipo | Regra |
+|---|---|---|
+| `id` | `UUID` | Vem do aparelho: reenviar o mesmo movimento não guarda duas vezes. |
+| `meta_id` | `UUID` | FK composta com `usuario_id`, `ON DELETE CASCADE`. |
+| `tipo` | `VARCHAR(10)` | `GUARDAR` ou `RETIRAR`. |
+| `valor` | `NUMERIC(19,2)` | Maior que zero; quem diz se entrou ou saiu é o `tipo`. |
+| `data` | `DATE` | O dia. A API recusa data futura. |
+
+- **O total guardado é a soma dos movimentos**, e não uma coluna que possa ficar diferente dela.
+- **Retirar mais do que existe** é recusado pela API, com a linha da meta travada. Um `CHECK` não serve: ele só olha
+  uma linha, e a regra depende da soma de todas.
+- As duas têm `usuario_id` (`ON DELETE CASCADE`) e RLS (ADR-0034).
+
 ## Tabela `tentativa_login` (M5, V6 / #126)
 
 Contador de falhas de login, fora do modelo de negócio (ADR-0022). Cada login errado grava duas
@@ -363,6 +411,9 @@ Os links de uso único mandados por e-mail ([ADR-0043](../adr/0043-emails-transa
 | `cartao (usuario_id)`, `cartao_fatura_paga (usuario_id)` | As listas são por pessoa, e o PostgreSQL não indexa FK sozinho (V15). |
 | `transacao (id, usuario_id)` único | Alvo da FK composta do cartão (V15). |
 | `orcamento_limite (usuario_id, categoria_id, mes_inicio)` único | Um limite por mês, e a busca do limite em vigor. Também serve à FK da pessoa (V17). |
+| `meta (usuario_id)` | A lista é por pessoa, e o PostgreSQL não indexa FK sozinho (V18). |
+| `meta_movimento (meta_id, data)` | Os movimentos de uma meta, por data. Também serve à FK (V18). |
+| `meta_movimento (usuario_id, data)` | Quanto a pessoa guardou no mês, em todas as metas (V18). |
 | `orcamento_limite (categoria_id)` | O PostgreSQL não indexa FK sozinho; sem ele, excluir uma categoria leria a tabela inteira (V17). |
 
 Índices têm custo (espaço e escrita mais lenta), por isso só entram os que têm uma consulta
