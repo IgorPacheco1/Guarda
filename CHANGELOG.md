@@ -9,6 +9,10 @@ primeiro número da versão.
 
 ## [Não lançado]
 
+### Adicionado
+- Orçamento por categoria na API (#439): um limite de gasto que vale todo mês até mudar, quanto resta em cada categoria e
+  o aviso de que está perto (80%) ou passou. Mudar o limite não altera os meses passados. A tela vem na #440.
+
 ## [1.1.0] - 2027-01-01
 
 Cartão e visão geral (M12): cartão de crédito com parcelas e faturas, a soma de todos os meses, o gráfico que responde ao

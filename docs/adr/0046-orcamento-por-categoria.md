@@ -19,7 +19,8 @@ aprovados pelo autor).
 2. O limite de um mês é o **mais recente que começou até ele**. Ele vale todo mês até mudar, sem nenhuma linha
    nova a cada virada.
 3. Mudar o limite grava uma linha com o mês da mudança. **Os meses passados não mudam**, e começar num mês
-   passado é recusado. Mudar duas vezes no mesmo mês troca o valor daquele mês.
+   passado é recusado. Mudar duas vezes no mesmo mês troca o valor daquele mês. Dá para
+   começar num mês futuro, em até 12 meses.
 4. **Tirar o limite** também é uma linha, sem valor: a partir daquele mês não há limite, e o que valia antes
    continua no histórico.
 5. Excluir a categoria apaga os limites dela.
