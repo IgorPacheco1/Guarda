@@ -9,10 +9,19 @@ type Props = {
   ontem: string
   aoMudar: (data: string) => void
   erro?: string
+  /** O último dia do calendário. Sem ele, daqui a um ano. */
+  ate?: string
 }
 
 /** Hoje e Ontem com um toque; "Outra data" abre o calendário do próprio celular. */
-export function EscolhaDeData({ data, hoje, ontem, aoMudar, erro }: Props) {
+export function EscolhaDeData({
+  data,
+  hoje,
+  ontem,
+  aoMudar,
+  erro,
+  ate,
+}: Props) {
   const [outraData, setOutraData] = useState(false)
   const escolha = outraData
     ? 'outra'
@@ -72,7 +81,7 @@ export function EscolhaDeData({ data, hoje, ontem, aoMudar, erro }: Props) {
             className={styles.campo}
             value={data}
             min={somarAnos(hoje, -1)}
-            max={somarAnos(hoje, 1)}
+            max={ate ?? somarAnos(hoje, 1)}
             onChange={(evento) => aoMudar(evento.target.value)}
             aria-invalid={erro ? true : undefined}
           />
