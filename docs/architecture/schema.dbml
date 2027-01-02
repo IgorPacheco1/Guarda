@@ -231,6 +231,30 @@ Ref fk_cartao_lancamento_usuario: cartao_lancamento.usuario_id > usuario.id [del
 Ref fk_cartao_fatura_paga_cartao: cartao_fatura_paga.(cartao_id, usuario_id) > cartao.(id, usuario_id) [delete: cascade]
 Ref fk_cartao_fatura_paga_usuario: cartao_fatura_paga.usuario_id > usuario.id [delete: cascade]
 
+// Orçamento por categoria (V17, #438, ADR-0046). O limite de um mês é o mais recente que começou até ele.
+Table orcamento_limite {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  categoria_id uuid [not null, note: 'Só de despesa, do sistema ou da própria pessoa: conferido na política do RLS']
+  mes_inicio date [not null, note: 'O primeiro mês em que vale, sempre no dia 1']
+  valor numeric(19,2) [null, note: 'NULL = sem limite a partir deste mês']
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+
+  indexes {
+    (usuario_id, categoria_id, mes_inicio) [unique, name: 'uk_orcamento_limite_mes', note: 'Também acha o limite em vigor']
+    categoria_id [name: 'idx_orcamento_limite_categoria', note: 'PostgreSQL não indexa FK sozinho']
+  }
+
+  checks {
+    `valor > 0` [name: 'ck_orcamento_limite_valor_positivo']
+    `EXTRACT(DAY FROM mes_inicio) = 1` [name: 'ck_orcamento_limite_mes_inicio']
+  }
+}
+
+Ref fk_orcamento_limite_usuario: orcamento_limite.usuario_id > usuario.id [delete: cascade]
+Ref fk_orcamento_limite_categoria: orcamento_limite.categoria_id > categoria.id [delete: cascade]
+
 // Links de uso único mandados por e-mail (V13, ADR-0043).
 Table token_de_email {
   id uuid [pk, default: `gen_random_uuid()`]

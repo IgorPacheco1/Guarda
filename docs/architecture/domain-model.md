@@ -25,6 +25,8 @@ coluna e cada restrição existe. As decisões maiores estão registradas em ADR
 - **Cartão** (M12, V15 / #402): um cartão de crédito, sem número, validade nem código (ADR-0045).
 - **Lançamento no cartão** (M12, V15 / #402): de que cartão, compra, parcela e fatura é um lançamento.
 - **Fatura paga** (M12, V15 / #402): a marca de que uma fatura foi paga. Não cria lançamento.
+- **Limite do orçamento** (M13, V17 / #438): quanto a pessoa quer gastar numa categoria, de um mês em diante
+  (ADR-0046).
 - **Transação excluída** (M4, #98): só o `id` de uma transação que foi apagada e o instante da
   exclusão. Existe para um reenvio atrasado não "ressuscitar" o lançamento (ver abaixo).
 
@@ -45,6 +47,7 @@ erDiagram
     TRANSACAO ||--o| CARTAO_LANCAMENTO : "é a parcela"
     CARTAO ||--o{ CARTAO_LANCAMENTO : "tem as compras"
     CARTAO ||--o{ CARTAO_FATURA_PAGA : "tem as faturas pagas"
+    CATEGORIA ||--o{ ORCAMENTO_LIMITE : "tem os limites"
 
     CATEGORIA {
         uuid id PK
@@ -111,6 +114,13 @@ erDiagram
         date mes_da_fatura "NOT NULL, único por cartão"
         date paga_em "NOT NULL"
         numeric total "NOT NULL, (19,2), quando foi paga"
+    }
+
+    ORCAMENTO_LIMITE {
+        uuid id PK
+        uuid categoria_id FK "NOT NULL"
+        date mes_inicio "NOT NULL, sempre dia 1, único por pessoa e categoria"
+        numeric valor "NULL = sem limite, (19,2), maior que 0"
     }
 
     TRANSACAO_EXCLUIDA {
@@ -297,6 +307,24 @@ O desenho e o porquê estão no [ADR-0045](../adr/0045-cartao-de-credito.md). Ca
   da fatura paga é outro dado, quanto a pessoa pagou: se a soma de agora é diferente, o app avisa que ela mudou.
 - As três têm `usuario_id` (`ON DELETE CASCADE`) e RLS (ADR-0034).
 
+## Tabela `orcamento_limite` (M13, V17 / #438)
+
+O desenho e o porquê estão no [ADR-0046](../adr/0046-orcamento-por-categoria.md). Cada linha diz "a partir deste mês, o
+limite desta categoria é este". O limite de um mês é o **mais recente que começou até ele**.
+
+| Coluna | Tipo | Regra |
+|---|---|---|
+| `categoria_id` | `UUID` | FK, `ON DELETE CASCADE`. Só categoria de despesa, do sistema ou da própria pessoa. |
+| `mes_inicio` | `DATE` | O primeiro mês em que vale, sempre no dia 1. Único por pessoa e categoria. |
+| `valor` | `NUMERIC(19,2)` | Maior que zero. **Nulo** quer dizer sem limite a partir deste mês. |
+
+- **Mudar ou tirar o limite não altera os meses passados:** entra uma linha nova, e a antiga continua.
+- **O gasto não fica gravado aqui:** é a mesma soma dos lançamentos do resumo do Mês.
+- **Excluir a categoria leva os limites dela** (nos lançamentos é o contrário: a categoria em uso não sai).
+- Tem `usuario_id` (`ON DELETE CASCADE`) e RLS (ADR-0034). A chave composta das outras tabelas não serve aqui, porque as
+  categorias do sistema não têm dono. Quem confere a categoria ao gravar é a **política do RLS**: ela procura a categoria
+  entre as que a pessoa pode ver, e a de outra pessoa não aparece.
+
 ## Tabela `tentativa_login` (M5, V6 / #126)
 
 Contador de falhas de login, fora do modelo de negócio (ADR-0022). Cada login errado grava duas
@@ -334,6 +362,8 @@ Os links de uso único mandados por e-mail ([ADR-0043](../adr/0043-emails-transa
 | `cartao_lancamento (usuario_id, compra_id, parcela)` e `(transacao_id)` únicos | Cada parcela entra uma vez, e um lançamento é de uma compra só. Também servem de índice para as FKs (V15). |
 | `cartao (usuario_id)`, `cartao_fatura_paga (usuario_id)` | As listas são por pessoa, e o PostgreSQL não indexa FK sozinho (V15). |
 | `transacao (id, usuario_id)` único | Alvo da FK composta do cartão (V15). |
+| `orcamento_limite (usuario_id, categoria_id, mes_inicio)` único | Um limite por mês, e a busca do limite em vigor. Também serve à FK da pessoa (V17). |
+| `orcamento_limite (categoria_id)` | O PostgreSQL não indexa FK sozinho; sem ele, excluir uma categoria leria a tabela inteira (V17). |
 
 Índices têm custo (espaço e escrita mais lenta), por isso só entram os que têm uma consulta
 prevista.
