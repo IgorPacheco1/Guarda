@@ -12,6 +12,7 @@ import type {
   ConfirmacaoDaImportacao,
   LinhaDaPrevia,
   MetaEnviada,
+  MovimentoDaMeta,
   PerfilEditado,
   PreviaDaImportacao,
   Categoria,
@@ -1010,6 +1011,19 @@ export function respostasDaDemonstracao(
           .map((m) => metaComTotal(banco, m)),
       ),
     ),
+    http.get(`${API}/metas/guardado`, ({ request }) => {
+      const periodo = new URL(request.url).searchParams
+      const de = periodo.get('de') ?? ''
+      const ate = periodo.get('ate') ?? ''
+      return HttpResponse.json({
+        de,
+        ate,
+        guardado: totalGuardado(
+          banco.movimentos.filter((m) => m.data >= de && m.data <= ate),
+        ),
+        temMetas: banco.metas.length > 0,
+      })
+    }),
     http.get(`${API}/metas/:id`, ({ params }) => {
       const encontrada = meta(String(params.id))
       return encontrada
@@ -1048,6 +1062,39 @@ export function respostasDaDemonstracao(
       banco.movimentos = banco.movimentos.filter(
         (m) => m.metaId !== existente.id,
       )
+      return semConteudo()
+    }),
+    http.post(`${API}/metas/:id/movimentos`, async ({ request, params }) => {
+      const existente = meta(String(params.id))
+      if (!existente) return metaNaoEncontrada()
+      const novo = (await request.json()) as MovimentoDaMeta
+      if (banco.movimentos.some((m) => m.id === novo.id)) {
+        return HttpResponse.json(metaComTotal(banco, existente))
+      }
+      const { guardado } = metaComTotal(banco, existente)
+      if (novo.tipo === 'RETIRAR' && novo.valor > guardado) {
+        return problema(400, 'Dados inválidos', 'Confira os campos.', [
+          {
+            campo: 'valor',
+            mensagem: 'Só dá para retirar o que está guardado nesta meta.',
+          },
+        ])
+      }
+      banco.movimentos.push({ ...novo, metaId: existente.id })
+      return HttpResponse.json(metaComTotal(banco, existente), { status: 201 })
+    }),
+    http.delete(`${API}/metas/:id/movimentos/:movimentoId`, ({ params }) => {
+      const restantes = banco.movimentos.filter(
+        (m) => m.id !== params.movimentoId,
+      )
+      if (totalGuardado(restantes.filter((m) => m.metaId === params.id)) < 0) {
+        return problema(
+          409,
+          'Dinheiro já retirado',
+          'Não dá para desfazer: uma parte deste valor já foi retirada da meta. Desfaça a retirada primeiro.',
+        )
+      }
+      banco.movimentos = restantes
       return semConteudo()
     }),
     http.get(`${API}/metas/:id/movimentos`, ({ params }) => {
@@ -1294,10 +1341,20 @@ function somar(transacoes: Transacao[]): number {
 
 /** O total é a soma dos movimentos, como na API (ADR-0047). */
 function metaComTotal(banco: BancoDaDemonstracao, meta: MetaDaDemonstracao) {
-  const guardado = banco.movimentos
-    .filter((m) => m.metaId === meta.id)
-    .reduce((soma, m) => soma + (m.tipo === 'GUARDAR' ? 1 : -1) * m.valor, 0)
-  return montarMeta(meta, centavos(guardado), mesAtual())
+  const guardado = totalGuardado(
+    banco.movimentos.filter((m) => m.metaId === meta.id),
+  )
+  return montarMeta(meta, guardado, mesAtual())
+}
+
+/** O que entrou menos o que saiu. */
+function totalGuardado(movimentos: MovimentoDaMeta[]): number {
+  return centavos(
+    movimentos.reduce(
+      (soma, m) => soma + (m.tipo === 'GUARDAR' ? 1 : -1) * m.valor,
+      0,
+    ),
+  )
 }
 
 function dadosDaMeta({ nome, valor, icone, cor, prazo }: MetaEnviada) {
