@@ -22,7 +22,8 @@ pessoa. Planejamento na #436.
 
 ### Duas tabelas
 
-4. **`meta`**: nome, valor, ícone, cor, prazo opcional e se está arquivada. Só o nome e o valor são pedidos.
+4. **`meta`**: nome, valor, ícone, cor, prazo opcional e se está arquivada. Só o nome e o valor são pedidos. O prazo é
+   um **mês**, e não um dia: a conta é de quanto guardar por mês.
 5. **`meta_movimento`**: guardar ou retirar, com o valor (sempre positivo) e a data, que não pode ser futura.
 6. O guardado é **a soma dos movimentos**, sem um total gravado que possa ficar diferente dela.
 7. O id do movimento vem do aparelho, para um reenvio não duplicar nada (como na #19).
