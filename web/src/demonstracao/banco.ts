@@ -36,6 +36,14 @@ export type BancoDaDemonstracao = {
   cartoes: CartaoDaDemonstracao[]
   /** As faturas pagas, pela chave "id do cartão 2026-11", com o dia e o total da hora do pagamento. */
   faturasPagas: Map<string, { pagaEm: string; total: number }>
+  /** Os limites do orçamento (#440): cada um vale do mês em diante; `valor` nulo tira o limite. */
+  limites: LimiteDaDemonstracao[]
+}
+
+export type LimiteDaDemonstracao = {
+  categoriaId: string
+  mes: string
+  valor: number | null
 }
 
 /** O que o banco guarda de um cartão; o resto da resposta é calculado (api.ts). */
@@ -187,8 +195,22 @@ export function criarBancoDeExemplo(
     importados: new Set(),
     contas,
     pagamentos,
+    limites: limitesDeExemplo(agora),
     ...cartoesDeExemplo(paraTextoDaApi(agora), transacoes),
   }
+}
+
+/** Um orçamento que existe desde o primeiro mês dos exemplos: as setas mostram os meses passados. */
+function limitesDeExemplo(agora: Date): LimiteDaDemonstracao[] {
+  const mes = paraTextoDaApi(
+    new Date(agora.getFullYear(), agora.getMonth() - 2, 1),
+  ).slice(0, 7)
+  return [
+    { categoriaId: idDaCategoria('Mercado'), mes, valor: 600 },
+    { categoriaId: idDaCategoria('Alimentação fora'), mes, valor: 60 },
+    { categoriaId: idDaCategoria('Lazer'), mes, valor: 90 },
+    { categoriaId: idDaCategoria('Transporte'), mes, valor: 600 },
+  ]
 }
 
 /** Quais lançamentos de um mês típico foram no cartão, pela descrição. */

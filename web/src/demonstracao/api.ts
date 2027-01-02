@@ -50,6 +50,7 @@ import {
   somarAnos,
 } from '../formatacao/datas.ts'
 import { resumoMensal } from '../offline/calculos.ts'
+import { montarOrcamento } from '../planejar/montarOrcamento.ts'
 import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
 import {
   criarBancoDeExemplo,
@@ -973,6 +974,26 @@ export function respostasDaDemonstracao(
       return HttpResponse.json(resumoMensal(banco.transacoes, { de, ate }))
     }),
 
+    // ---- Orçamento (#440) ----
+    http.get(`${API}/orcamento/:mes`, ({ params }) =>
+      HttpResponse.json(orcamentoDoMes(banco, String(params.mes))),
+    ),
+    http.put(
+      `${API}/orcamento/:mes/categorias/:id`,
+      async ({ request, params }) => {
+        const mes = String(params.mes)
+        const escolhida = categoria(String(params.id))
+        if (!escolhida) return categoriaNaoEncontrada()
+        const { valor } = (await request.json()) as { valor: number }
+        definirLimite(banco, escolhida.id, mes, valor)
+        return HttpResponse.json(orcamentoDoMes(banco, mes))
+      },
+    ),
+    http.delete(`${API}/orcamento/:mes/categorias/:id`, ({ params }) => {
+      definirLimite(banco, String(params.id), String(params.mes), null)
+      return semConteudo()
+    }),
+
     // Qualquer outro pedido para a API para aqui, e nunca segue para a internet.
     http.all(`${API}/*`, () =>
       problema(
@@ -1202,6 +1223,38 @@ function centavos(valor: number): number {
 
 function somar(transacoes: Transacao[]): number {
   return centavos(transacoes.reduce((soma, t) => soma + t.valor, 0))
+}
+
+/** Como na API (ADR-0046): vale o limite mais recente que começou até o mês. */
+function orcamentoDoMes(banco: BancoDaDemonstracao, mes: string) {
+  const linhas = banco.categorias.flatMap((c) => {
+    const limite = banco.limites
+      .filter((l) => l.categoriaId === c.id && l.mes <= mes)
+      .sort((a, b) => b.mes.localeCompare(a.mes))[0]?.valor
+    if (limite === undefined || limite === null) return []
+    const gasto = somar(
+      banco.transacoes.filter(
+        (t) => t.categoria.id === c.id && t.data.startsWith(mes),
+      ),
+    )
+    const { id, nome, icone, cor } = c
+    return [{ id, nome, icone, cor, limite, gasto }]
+  })
+  return montarOrcamento(mes, linhas)
+}
+
+function definirLimite(
+  banco: BancoDaDemonstracao,
+  categoriaId: string,
+  mes: string,
+  valor: number | null,
+) {
+  banco.limites = [
+    ...banco.limites.filter(
+      (l) => l.categoriaId !== categoriaId || l.mes !== mes,
+    ),
+    { categoriaId, mes, valor },
+  ]
 }
 
 /** Total por categoria, da que mais somou para a que menos somou, com o percentual do tipo. */
