@@ -214,6 +214,66 @@ class RlsTests {
                 .hasMessageContaining("row-level security");
     }
 
+    private void definirLimite(UUID dono, UUID categoria) {
+        jdbc.update("""
+                INSERT INTO orcamento_limite (usuario_id, categoria_id, mes_inicio, valor)
+                VALUES (?, ?, DATE '2027-01-01', 600.00)
+                """, dono, categoria);
+    }
+
+    @Test
+    void oLimiteDoOrcamentoSoApareceESoMudaParaADona() {
+        // V17 (#438). As duas usam a mesma categoria do sistema, cada uma com o seu limite.
+        PessoaNoBanco.definir(jdbc, ana);
+        definirLimite(ana, mercado);
+        PessoaNoBanco.definir(jdbc, bia);
+
+        assertThat(contar("SELECT count(*) FROM orcamento_limite")).isZero();
+        assertThat(jdbc.update("UPDATE orcamento_limite SET valor = 1")).isZero();
+        assertThat(jdbc.update("DELETE FROM orcamento_limite")).isZero();
+        definirLimite(bia, mercado);
+
+        PessoaNoBanco.definir(jdbc, ana);
+        assertThat(contar("SELECT count(*) FROM orcamento_limite WHERE valor = 600.00")).isEqualTo(1);
+    }
+
+    @Test
+    void naoGravaLimiteEmNomeDeOutraPessoa() {
+        PessoaNoBanco.definir(jdbc, ana);
+
+        assertThatThrownBy(() -> definirLimite(bia, mercado))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
+    /** As categorias do sistema não têm dono, então não há chave composta: quem barra é a política. */
+    @Test
+    void naoGravaLimiteNaCategoriaDeOutraPessoa() {
+        PessoaNoBanco.definir(jdbc, bia);
+        UUID petsDaBia = jdbc.queryForObject(
+                "INSERT INTO categoria (nome, tipo, usuario_id) VALUES ('Pets', 'DESPESA', ?) RETURNING id",
+                UUID.class, bia);
+        definirLimite(bia, petsDaBia);
+        PessoaNoBanco.definir(jdbc, ana);
+
+        assertThatThrownBy(() -> definirLimite(ana, petsDaBia))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
+    @Test
+    void naoGravaLimiteEmCategoriaDeReceita() {
+        PessoaNoBanco.definir(jdbc, ana);
+        UUID salario = jdbc.queryForObject("SELECT id FROM categoria WHERE sistema AND nome = 'Salário'", UUID.class);
+
+        assertThatThrownBy(() -> definirLimite(ana, salario))
+                .isInstanceOf(DataAccessException.class)
+                .rootCause()
+                .hasMessageContaining("row-level security");
+    }
+
     @Test
     void oTokenDoEmailSoApareceParaADonaOuParaQuemJaTemOHash() {
         // V13 (#364): quem abre o link não está logado. A função acha pelo hash, e só por ele.
@@ -259,7 +319,8 @@ class RlsTests {
         // E a consulta acha as tabelas que conhecemos (não está passando por estar vazia).
         assertThat(jdbc.queryForList(tabelasDeUsuario, String.class))
                 .contains("categoria", "transacao", "transacao_excluida", "conta", "conta_pagamento",
-                        "token_de_email", "cartao", "cartao_lancamento", "cartao_fatura_paga");
+                        "token_de_email", "cartao", "cartao_lancamento", "cartao_fatura_paga",
+                        "orcamento_limite");
     }
 
     private UUID criarUsuario(String email) {

@@ -799,4 +799,104 @@ class MigrationsTests {
         assertThat(contar("cartao_lancamento", saindo)).isZero();
         assertThat(contar("cartao_fatura_paga", saindo)).isZero();
     }
+
+    // ---------------------------------------------------------------- orçamento por categoria (V17, #438)
+
+    private static final LocalDate JANEIRO = LocalDate.of(2027, 1, 1);
+
+    private void definirLimite(UUID dono, UUID categoria, LocalDate mes, String valor) {
+        jdbc.update("""
+                INSERT INTO orcamento_limite (usuario_id, categoria_id, mes_inicio, valor)
+                VALUES (?, ?, ?, CAST(? AS NUMERIC))
+                """, dono, categoria, mes, valor);
+    }
+
+    private UUID criarCategoria(UUID dono, String nome) {
+        return jdbc.queryForObject(
+                "INSERT INTO categoria (nome, tipo, usuario_id) VALUES (?, 'DESPESA', ?) RETURNING id",
+                UUID.class, nome, dono);
+    }
+
+    /** O limite em vigor: o mais recente que começou até o mês (ADR-0046). */
+    private BigDecimal limiteEmVigor(UUID categoria, LocalDate mes) {
+        return jdbc.queryForObject("""
+                SELECT valor FROM orcamento_limite
+                WHERE usuario_id = ? AND categoria_id = ? AND mes_inicio <= ?
+                ORDER BY mes_inicio DESC LIMIT 1
+                """, BigDecimal.class, DONO, categoria, mes);
+    }
+
+    @Test
+    void recusaLimiteDeOrcamentoZero() {
+        UUID mercado = idDaCategoria("Mercado");
+        definirLimite(DONO, mercado, JANEIRO, "600.00");
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE orcamento_limite SET valor = 0 WHERE categoria_id = ?", mercado))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_orcamento_limite_valor_positivo");
+    }
+
+    @Test
+    void recusaLimiteDeOrcamentoNegativo() {
+        UUID mercado = idDaCategoria("Mercado");
+
+        assertThatThrownBy(() -> definirLimite(DONO, mercado, JANEIRO, "-10.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_orcamento_limite_valor_positivo");
+    }
+
+    @Test
+    void oOrcamentoComecaSempreNoDia1() {
+        UUID mercado = idDaCategoria("Mercado");
+
+        assertThatThrownBy(() -> definirLimite(DONO, mercado, LocalDate.of(2027, 1, 15), "600.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_orcamento_limite_mes_inicio");
+    }
+
+    @Test
+    void recusaDoisLimitesDaMesmaCategoriaNoMesmoMes() {
+        UUID mercado = idDaCategoria("Mercado");
+        definirLimite(DONO, mercado, JANEIRO, "600.00");
+
+        assertThatThrownBy(() -> definirLimite(DONO, mercado, JANEIRO, "700.00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_orcamento_limite_mes");
+    }
+
+    /** Mudar ou tirar o limite vale de um mês em diante: o que valia antes continua no banco. */
+    @Test
+    void mudarETirarOLimiteNaoAlteraOsMesesPassados() {
+        UUID mercado = idDaCategoria("Mercado");
+        definirLimite(DONO, mercado, JANEIRO, "600.00");
+        definirLimite(DONO, mercado, JANEIRO.plusMonths(2), "500.00");
+        definirLimite(DONO, mercado, JANEIRO.plusMonths(4), null);
+
+        assertThat(limiteEmVigor(mercado, JANEIRO.plusMonths(1))).isEqualByComparingTo("600.00");
+        assertThat(limiteEmVigor(mercado, JANEIRO.plusMonths(3))).isEqualByComparingTo("500.00");
+        assertThat(limiteEmVigor(mercado, JANEIRO.plusMonths(6))).isNull();
+    }
+
+    @Test
+    void excluirACategoriaApagaOsLimitesDela() {
+        UUID pets = criarCategoria(DONO, "Pets do orçamento");
+        definirLimite(DONO, pets, JANEIRO, "150.00");
+        definirLimite(DONO, idDaCategoria("Mercado"), JANEIRO, "600.00");
+
+        jdbc.update("DELETE FROM categoria WHERE id = ?", pets);
+
+        assertThat(contar("orcamento_limite", DONO)).isEqualTo(1);
+    }
+
+    @Test
+    void excluirOUsuarioApagaOsLimitesDele() {
+        UUID saindo = criarUsuario("vai.sair.orcamento@email.com");
+        PessoaNoBanco.definir(jdbc, saindo);
+        definirLimite(saindo, idDaCategoria("Mercado"), JANEIRO, "600.00");
+        definirLimite(saindo, criarCategoria(saindo, "Pets"), JANEIRO, "150.00");
+
+        jdbc.update("DELETE FROM usuario WHERE id = ?", saindo);
+
+        assertThat(contar("orcamento_limite", saindo)).isZero();
+    }
 }
