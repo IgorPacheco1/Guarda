@@ -8,6 +8,7 @@ import io.github.igorpacheco1.guarda.cartao.dto.ResumoDaFatura;
 import io.github.igorpacheco1.guarda.categoria.TipoCategoria;
 import io.github.igorpacheco1.guarda.shared.Brasilia;
 import io.github.igorpacheco1.guarda.shared.CampoInvalidoException;
+import io.github.igorpacheco1.guarda.shared.MesDoPedido;
 import io.github.igorpacheco1.guarda.usuario.UsuarioAtual;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,9 +47,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class FaturaService {
-
-    /** AAAA-MM, de 2000 a 2099: fora disso é erro de digitação. */
-    private static final String MES_VALIDO = "20\\d{2}-(0[1-9]|1[0-2])";
 
     /** Os mesmos limites dos vencimentos das contas: as duas listas aparecem juntas. */
     private static final Period PERIODO_MAXIMO = Period.ofYears(2);
@@ -302,9 +300,6 @@ public class FaturaService {
     }
 
     private static YearMonth lerMes(String mes) {
-        if (!mes.matches(MES_VALIDO)) {
-            throw new CampoInvalidoException("mes", "Informe o mês da fatura no formato AAAA-MM.");
-        }
-        return YearMonth.parse(mes);
+        return MesDoPedido.ler(mes, "Informe o mês da fatura no formato AAAA-MM.");
     }
 }
