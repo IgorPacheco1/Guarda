@@ -10,8 +10,11 @@ primeiro número da versão.
 ## [Não lançado]
 
 ### Adicionado
+- Planejar (#440), por um botão no Mês: o orçamento do mês, com um limite por categoria, quanto já foi gasto e quanto
+  ainda resta. Ao escolher o limite, o app mostra quanto a pessoa gastou na categoria nos últimos meses. Num mês que já
+  acabou, dá para ver como ficou.
 - Orçamento por categoria na API (#439): um limite de gasto que vale todo mês até mudar, quanto resta em cada categoria e
-  o aviso de que está perto (80%) ou passou. Mudar o limite não altera os meses passados. A tela vem na #440.
+  o aviso de que está perto (80%) ou passou. Mudar o limite não altera os meses passados.
 
 ## [1.1.0] - 2027-01-01
 

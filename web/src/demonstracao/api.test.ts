@@ -48,6 +48,11 @@ import {
 import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
 import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
+import {
+  buscarOrcamento,
+  definirLimite,
+  tirarLimite,
+} from '../api/orcamento.ts'
 import { baixarPdfDoMes } from '../api/relatorios.ts'
 import {
   buscarResumo,
@@ -62,6 +67,7 @@ import {
   excluirTransacao,
   listarTransacoes,
 } from '../api/transacoes.ts'
+import { mesAtual, mesVizinho, periodoDoMes } from '../formatacao/datas.ts'
 import { servidor } from '../testes/servidor.ts'
 import { calendarioDeExemplo, respostasDaDemonstracao } from './api.ts'
 import {
@@ -596,6 +602,36 @@ describe('API da demonstração (#162)', () => {
       ])
       expect(meses[2].despesas).toBe((await buscarSaldo(NOVEMBRO)).despesas)
       expect(saldo).toBe((await buscarSaldo({ de, ate: '2026-11-30' })).saldo)
+    })
+  })
+
+  describe('orçamento (#440)', () => {
+    it('mudar o limite vale do mês em diante, e tirar não apaga o passado', async () => {
+      const mes = mesAtual()
+      const anterior = mesVizinho(mes, -1)
+      const mercado = idDaCategoria('Mercado')
+      const limite = async (de: string) =>
+        (await buscarOrcamento(de)).categorias.find((c) => c.id === mercado)
+          ?.limite
+      const mudado = await definirLimite(mes, mercado, 700)
+
+      expect(mudado.categorias.find((c) => c.id === mercado)?.limite).toBe(700)
+      expect(await limite(anterior)).toBe(600)
+      expect(await limite(mesVizinho(mes, 1))).toBe(700)
+
+      await tirarLimite(mes, mercado)
+      expect(await limite(mes)).toBeUndefined()
+      expect(await limite(anterior)).toBe(600)
+    })
+
+    it('o gasto é o mesmo do resumo do mês', async () => {
+      const anterior = mesVizinho(mesAtual(), -1)
+      const { categorias } = await buscarOrcamento(anterior)
+      const { despesas } = await buscarResumo(periodoDoMes(anterior))
+
+      for (const { id, gasto } of categorias) {
+        expect(despesas.categorias.find((c) => c.id === id)?.total).toBe(gasto)
+      }
     })
   })
 

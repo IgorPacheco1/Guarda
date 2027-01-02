@@ -49,14 +49,21 @@
   cursor: progress;
 }
 
-/* "Visão geral" (#399): uma linha própria embaixo do mês, porque no topo não cabe mais nada. */
-.visaoGeral {
+/* "Visão geral" (#399) e "Planejar" (#440): uma linha própria embaixo do mês, porque no topo não cabe
+   mais nada. */
+.linksDoMes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-4);
+}
+
+.linkDoMes {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--espaco-2);
   min-height: var(--altura-toque);
-  margin-bottom: var(--espaco-4);
   border: var(--espessura-borda-campo) solid var(--cor-borda-campo);
   border-radius: var(--raio-medio);
   color: var(--cor-texto);
