@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { guardarNaFila } from '../fila/banco.ts'
 import { guardarCopia } from '../offline/copia.ts'
+import { montarOrcamento } from '../planejar/montarOrcamento.ts'
 import {
   cartao,
   CATEGORIA_DO_SALARIO,
@@ -270,6 +271,27 @@ describe('acessibilidade das telas (#154)', () => {
     await screen.findByRole('link', { name: /Mercado/ })
     await usuario.click(screen.getByText('Ver os valores de cada mês'))
 
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+  })
+
+  it('Planejar, com e sem a folha do limite (#440)', async () => {
+    const linha = { id: MERCADO.id, nome: 'Mercado', icone: 'car', cor: 'azul' }
+    servidor.use(
+      http.get(`${API}/orcamento/:mes`, ({ params }) =>
+        HttpResponse.json(
+          montarOrcamento(String(params.mes), [
+            { ...linha, limite: 100, gasto: 90 },
+            { ...linha, id: 'x', nome: 'Lazer', limite: 100, gasto: 120 },
+          ]),
+        ),
+      ),
+    )
+    const { usuario } = renderizarApp('/planejar')
+    const mercado = await screen.findByRole('button', { name: /^Mercado/ })
+    expect(await violacoesDeAcessibilidade()).toEqual([])
+
+    await usuario.click(mercado)
+    await screen.findByRole('dialog', { name: 'Limite de Mercado' })
     expect(await violacoesDeAcessibilidade()).toEqual([])
   })
 
