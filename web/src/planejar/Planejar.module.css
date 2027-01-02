@@ -1,0 +1,232 @@
+/* Estilos de Planejar (#440). Cores e medidas vêm de estilos/tema.css. */
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 0;
+  padding: var(--espaco-4);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  min-height: var(--altura-toque);
+}
+
+.novo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  min-height: var(--altura-toque);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--cor-destaque);
+  font: inherit;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+.definirPrimeiro {
+  min-height: var(--altura-toque);
+  padding: 0 var(--espaco-5);
+  border: none;
+  border-radius: var(--raio-medio);
+  background: var(--cor-destaque);
+  color: var(--cor-no-destaque);
+  font: inherit;
+  font-weight: var(--peso-forte);
+  cursor: pointer;
+}
+
+/* As setas e o mês, com o mês no meio. */
+.seletor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--raio-medio);
+  background: var(--cor-fundo);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+/* ---- Total ---- */
+
+.rotulo {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  margin: 0;
+  font-size: var(--texto-display);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.totalQuePassou {
+  color: var(--cor-erro);
+}
+
+/* ---- Cada categoria ---- */
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ícone e nome à esquerda, valores à direita; a barra e a situação embaixo, na largura toda. */
+.linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espaco-2);
+  width: 100%;
+  padding: var(--espaco-3) 0;
+  border: none;
+  border-top: 1px solid var(--cor-borda);
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.linha:hover .nome {
+  text-decoration: underline;
+}
+
+.nome {
+  overflow-wrap: anywhere;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
+
+.valores {
+  font-size: var(--texto-medio);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.valores strong {
+  font-weight: var(--peso-titulo);
+}
+
+.secundario {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+}
+
+/* Numa tela de 320px, o limite desce para baixo do gasto: sem isso, o nome quebraria no meio. */
+@container (max-width: 320px) {
+  .secundario {
+    display: block;
+  }
+}
+
+.linha > svg {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.situacao {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-forte);
+}
+
+.situacao svg {
+  flex-shrink: 0;
+}
+
+/* A cor da situação vale para a barra e para o texto. Dentro do limite, o texto fica neutro. */
+.dentro {
+  --cor-da-situacao: var(--cor-receita);
+}
+
+.dentro .situacao {
+  color: var(--cor-texto-secundario);
+}
+
+.perto {
+  --cor-da-situacao: var(--cor-destaque);
+}
+
+.passou {
+  --cor-da-situacao: var(--cor-erro);
+}
+
+.perto .situacao,
+.passou .situacao {
+  color: var(--cor-da-situacao);
+}
+
+.linha .barra {
+  fill: var(--cor-da-situacao);
+}
+
+/* ---- Folha do limite ---- */
+
+.ajuda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+  border-radius: var(--raio-grande);
+  background: var(--cor-fundo);
+}
+
+.tituloDaAjuda {
+  margin: 0;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+}
+
+.mesesDaAjuda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-5);
+  margin: 0;
+}
+
+.mesesDaAjuda dt {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+}
+
+.mesesDaAjuda dd {
+  margin: 0;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.media {
+  margin: 0;
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--cor-borda);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}

@@ -78,6 +78,10 @@ export type LancamentoImportado = Esquemas['LancamentoImportadoRequest']
 export type ConfirmacaoDaImportacao = Esquemas['ConfirmarImportacaoRequest']
 export type ImportacaoConcluida = Esquemas['ImportacaoConcluidaResponse']
 
+/** O orçamento de um mês (#439, ADR-0046): só as categorias com limite, e o total delas. */
+export type Orcamento = Esquemas['OrcamentoResponse']
+export type CategoriaNoOrcamento = Esquemas['CategoriaNoOrcamento']
+
 /** Uma conta a pagar ou a receber (#302, ADR-0039). O tipo vem da categoria. */
 export type Conta = Esquemas['ContaResponse']
 /** O que se manda para criar ou editar uma conta. */
