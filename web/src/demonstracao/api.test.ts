@@ -49,6 +49,15 @@ import { contasEmAberto, textoDaRepeticao } from '../contas/vencimentos.ts'
 import { baixarMeusDados } from '../api/exportacao.ts'
 import { confirmarImportacao, fazerPrevia } from '../api/importacao.ts'
 import {
+  arquivarMeta,
+  atualizarMeta,
+  buscarMeta,
+  criarMeta,
+  excluirMeta,
+  listarMetas,
+  listarMovimentos,
+} from '../api/metas.ts'
+import {
   buscarOrcamento,
   definirLimite,
   tirarLimite,
@@ -632,6 +641,51 @@ describe('API da demonstração (#162)', () => {
       for (const { id, gasto } of categorias) {
         expect(despesas.categorias.find((c) => c.id === id)?.total).toBe(gasto)
       }
+    })
+  })
+
+  describe('metas (#444)', () => {
+    it('começa com uma viagem com prazo e uma reserva sem', async () => {
+      const metas = await listarMetas()
+      expect(
+        metas.map((m) => [m.nome, m.guardado, m.percentual, m.prazo, m.porMes]),
+      ).toEqual([
+        ['Viagem para a praia', 1200, 40, '2027-04', 300],
+        ['Reserva', 750, 15, null, null],
+      ])
+
+      const movimentos = await listarMovimentos(metas[0].id)
+      expect(movimentos.map((m) => `${m.tipo} ${m.valor} ${m.data}`)).toEqual([
+        'GUARDAR 300 2026-11-01',
+        'GUARDAR 300 2026-10-05',
+        'RETIRAR 100 2026-09-20',
+        'GUARDAR 700 2026-09-05',
+      ])
+    })
+
+    it('cria, edita, arquiva e exclui', async () => {
+      const criada = await criarMeta({ nome: ' Celular ', valor: 2000 })
+      expect(criada).toMatchObject({
+        nome: 'Celular',
+        icone: 'piggy-bank',
+        cor: 'azul',
+        prazo: null,
+        guardado: 0,
+      })
+
+      await atualizarMeta(criada.id, {
+        nome: 'Celular',
+        valor: 1000,
+        prazo: '2026-12',
+      })
+      expect((await buscarMeta(criada.id)).porMes).toBe(500)
+
+      const [primeira] = await listarMetas()
+      await arquivarMeta(primeira.id, true)
+      expect((await listarMetas()).at(-1)?.id).toBe(primeira.id)
+
+      await excluirMeta(criada.id)
+      await expect(buscarMeta(criada.id)).rejects.toMatchObject({ status: 404 })
     })
   })
 

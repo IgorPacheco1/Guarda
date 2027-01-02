@@ -5,6 +5,7 @@ import type {
   Conta,
   Fatura,
   FaturaDoPeriodo,
+  Meta,
   Orcamento,
   PaginaDeTransacoes,
   Resumo,
@@ -16,6 +17,7 @@ import type {
   Vencimento,
 } from '../api/tipos.ts'
 import { periodoDoMes } from '../formatacao/datas.ts'
+import { montarMeta } from '../metas/situacao.ts'
 import { montarOrcamento } from '../planejar/montarOrcamento.ts'
 import { API } from './servidor.ts'
 
@@ -225,6 +227,28 @@ export function pagina(
   return { itens, pagina: 1, tamanho: 50, temMais: false, ...dados }
 }
 
+/** R$ 1.200,00 de R$ 3.000,00 para uma viagem, sem prazo (#444). `hoje`: o mês do teste. */
+export function meta(
+  dados: Partial<Parameters<typeof montarMeta>[0]> & { guardado?: number } = {},
+  mesDeHoje = '2027-01',
+): Meta {
+  const { guardado = 1200, ...resto } = dados
+  return montarMeta(
+    {
+      id: '00000000-0000-4000-8000-0000000000e1',
+      nome: 'Viagem',
+      valor: 3000,
+      icone: 'plane',
+      cor: 'azul',
+      prazo: null,
+      arquivada: false,
+      ...resto,
+    },
+    guardado,
+    mesDeHoje,
+  )
+}
+
 /** O orçamento do mês só com o Mercado, com limite de R$ 600,00 (#441). */
 export function orcamentoDoMercado(mes: string, gasto: number): Orcamento {
   const { id, nome, icone, cor } = MERCADO
@@ -323,6 +347,7 @@ export function respostasPadrao() {
     http.get(`${API}/orcamento/:mes`, ({ params }) =>
       HttpResponse.json(montarOrcamento(String(params.mes), [])),
     ),
+    http.get(`${API}/metas`, () => HttpResponse.json([])),
     http.get(`${API}/saldo`, ({ request }) => {
       const parametros = new URL(request.url).searchParams
       return HttpResponse.json({

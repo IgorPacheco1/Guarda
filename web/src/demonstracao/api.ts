@@ -11,6 +11,7 @@ import type {
   ContaEnviada,
   ConfirmacaoDaImportacao,
   LinhaDaPrevia,
+  MetaEnviada,
   PerfilEditado,
   PreviaDaImportacao,
   Categoria,
@@ -45,17 +46,20 @@ import {
   dataLocal,
   formatarData,
   hoje,
+  mesAtual,
   mesVizinho,
   paraTextoDaApi,
   somarAnos,
 } from '../formatacao/datas.ts'
 import { resumoMensal } from '../offline/calculos.ts'
+import { montarMeta } from '../metas/situacao.ts'
 import { montarOrcamento } from '../planejar/montarOrcamento.ts'
 import { pdfDeExemplo, zipDeExemplo } from './arquivosDeExemplo.ts'
 import {
   criarBancoDeExemplo,
   type BancoDaDemonstracao,
   type CartaoDaDemonstracao,
+  type MetaDaDemonstracao,
 } from './banco.ts'
 
 /**
@@ -106,6 +110,9 @@ const cartaoNaoEncontrado = () =>
     'Não existe cartão com o id informado.',
   )
 
+const metaNaoEncontrada = () =>
+  problema(404, 'Meta não encontrada', 'Não existe meta com o id informado.')
+
 const compraNaoEncontrada = () =>
   problema(
     404,
@@ -143,6 +150,7 @@ export function respostasDaDemonstracao(
     cor: c.cor,
   })
   const cartao = (id: string) => banco.cartoes.find((c) => c.id === id)
+  const meta = (id: string) => banco.metas.find((m) => m.id === id)
   const conta = (id: string) => banco.contas.find((c) => c.id === id)
   /** O pagamento do vencimento, se o lançamento dele ainda existe (apagar o lançamento libera). */
   const pagamentoDe = (contaId: string, vencimento: string) =>
@@ -994,6 +1002,65 @@ export function respostasDaDemonstracao(
       return semConteudo()
     }),
 
+    // ---- Metas (#444) ----
+    http.get(`${API}/metas`, () =>
+      HttpResponse.json(
+        [...banco.metas]
+          .sort((a, b) => Number(a.arquivada) - Number(b.arquivada))
+          .map((m) => metaComTotal(banco, m)),
+      ),
+    ),
+    http.get(`${API}/metas/:id`, ({ params }) => {
+      const encontrada = meta(String(params.id))
+      return encontrada
+        ? HttpResponse.json(metaComTotal(banco, encontrada))
+        : metaNaoEncontrada()
+    }),
+    http.post(`${API}/metas`, async ({ request }) => {
+      const criada = {
+        ...dadosDaMeta((await request.json()) as MetaEnviada),
+        id: crypto.randomUUID(),
+        arquivada: false,
+      }
+      banco.metas.push(criada)
+      return HttpResponse.json(metaComTotal(banco, criada), { status: 201 })
+    }),
+    http.put(`${API}/metas/:id`, async ({ request, params }) => {
+      const existente = meta(String(params.id))
+      if (!existente) return metaNaoEncontrada()
+      Object.assign(
+        existente,
+        dadosDaMeta((await request.json()) as MetaEnviada),
+      )
+      return HttpResponse.json(metaComTotal(banco, existente))
+    }),
+    http.put(`${API}/metas/:id/arquivada`, async ({ request, params }) => {
+      const existente = meta(String(params.id))
+      if (!existente) return metaNaoEncontrada()
+      const { arquivada } = (await request.json()) as { arquivada: boolean }
+      existente.arquivada = arquivada
+      return HttpResponse.json(metaComTotal(banco, existente))
+    }),
+    http.delete(`${API}/metas/:id`, ({ params }) => {
+      const existente = meta(String(params.id))
+      if (!existente) return metaNaoEncontrada()
+      banco.metas = banco.metas.filter((m) => m !== existente)
+      banco.movimentos = banco.movimentos.filter(
+        (m) => m.metaId !== existente.id,
+      )
+      return semConteudo()
+    }),
+    http.get(`${API}/metas/:id/movimentos`, ({ params }) => {
+      if (!meta(String(params.id))) return metaNaoEncontrada()
+      // No mesmo dia, o gravado por último primeiro, como na API.
+      const movimentos = banco.movimentos
+        .filter((m) => m.metaId === params.id)
+        .reverse()
+        .sort((a, b) => b.data.localeCompare(a.data))
+        .map(({ id, tipo, valor, data }) => ({ id, tipo, valor, data }))
+      return HttpResponse.json(movimentos)
+    }),
+
     // Qualquer outro pedido para a API para aqui, e nunca segue para a internet.
     http.all(`${API}/*`, () =>
       problema(
@@ -1223,6 +1290,24 @@ function centavos(valor: number): number {
 
 function somar(transacoes: Transacao[]): number {
   return centavos(transacoes.reduce((soma, t) => soma + t.valor, 0))
+}
+
+/** O total é a soma dos movimentos, como na API (ADR-0047). */
+function metaComTotal(banco: BancoDaDemonstracao, meta: MetaDaDemonstracao) {
+  const guardado = banco.movimentos
+    .filter((m) => m.metaId === meta.id)
+    .reduce((soma, m) => soma + (m.tipo === 'GUARDAR' ? 1 : -1) * m.valor, 0)
+  return montarMeta(meta, centavos(guardado), mesAtual())
+}
+
+function dadosDaMeta({ nome, valor, icone, cor, prazo }: MetaEnviada) {
+  return {
+    nome: nome.trim(),
+    valor,
+    icone: icone ?? 'piggy-bank',
+    cor: cor ?? 'azul',
+    prazo: prazo ?? null,
+  }
 }
 
 /** Como na API (ADR-0046): vale o limite mais recente que começou até o mês. */

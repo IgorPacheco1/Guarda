@@ -1,11 +1,4 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  Plus,
-  Target,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Target } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { buscarOrcamento, definirLimite } from '../api/orcamento.ts'
 import type { Orcamento } from '../api/tipos.ts'
@@ -19,7 +12,6 @@ import {
 } from '../formatacao/datas.ts'
 import mesStyles from '../mes/Mes.module.css'
 import { Valor } from '../mes/Valor.tsx'
-import { useValoresVisiveis } from '../mes/valoresVisiveis.ts'
 import {
   FolhaDoLimite,
   type CategoriaDaFolha,
@@ -220,28 +212,15 @@ function Total({
   orcamento: Orcamento
   acabou: boolean
 }) {
-  const { visiveis, alternar } = useValoresVisiveis()
   const passou = orcamento.resta < 0
   const rotulo = passou
     ? 'Passou do orçamento'
     : acabou
       ? 'Sobrou do orçamento'
       : 'Ainda dá para gastar'
-  const Olho = visiveis ? Eye : EyeOff
   return (
     <div>
-      <div className={styles.topo}>
-        <span className={styles.rotulo}>{rotulo}</span>
-        <button
-          type="button"
-          className={mesStyles.olho}
-          aria-label="Esconder valores"
-          aria-pressed={!visiveis}
-          onClick={alternar}
-        >
-          <Olho size={20} aria-hidden="true" />
-        </button>
-      </div>
+      <p className={styles.rotulo}>{rotulo}</p>
       <p className={`${styles.total} ${passou ? styles.totalQuePassou : ''}`}>
         <Valor valor={Math.abs(orcamento.resta)} />
       </p>

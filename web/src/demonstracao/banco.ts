@@ -2,6 +2,8 @@ import type {
   Cartao,
   Categoria,
   Conta,
+  Meta,
+  MovimentoDaMeta,
   Transacao,
   Usuario,
 } from '../api/tipos.ts'
@@ -11,7 +13,7 @@ import {
   somarMeses,
   ultimoVencimento,
 } from '../contas/vencimentos.ts'
-import { paraTextoDaApi } from '../formatacao/datas.ts'
+import { mesVizinho, paraTextoDaApi } from '../formatacao/datas.ts'
 
 /**
  * Os "dados do servidor" da demonstração (#162), guardados só na memória da aba: recarregar a
@@ -38,7 +40,17 @@ export type BancoDaDemonstracao = {
   faturasPagas: Map<string, { pagaEm: string; total: number }>
   /** Os limites do orçamento (#440): cada um vale do mês em diante; `valor` nulo tira o limite. */
   limites: LimiteDaDemonstracao[]
+  /** As metas e cada vez que a pessoa guardou ou retirou (#444). O total é sempre a soma. */
+  metas: MetaDaDemonstracao[]
+  movimentos: MovimentoDaDemonstracao[]
 }
+
+export type MetaDaDemonstracao = Pick<
+  Meta,
+  'id' | 'nome' | 'valor' | 'icone' | 'cor' | 'prazo' | 'arquivada'
+>
+
+export type MovimentoDaDemonstracao = MovimentoDaMeta & { metaId: string }
 
 export type LimiteDaDemonstracao = {
   categoriaId: string
@@ -196,6 +208,7 @@ export function criarBancoDeExemplo(
     contas,
     pagamentos,
     limites: limitesDeExemplo(agora),
+    ...metasDeExemplo(agora),
     ...cartoesDeExemplo(paraTextoDaApi(agora), transacoes),
   }
 }
@@ -211,6 +224,53 @@ function limitesDeExemplo(agora: Date): LimiteDaDemonstracao[] {
     { categoriaId: idDaCategoria('Lazer'), mes, valor: 90 },
     { categoriaId: idDaCategoria('Transporte'), mes, valor: 600 },
   ]
+}
+
+/** Uma viagem com prazo e uma reserva sem prazo, guardando desde o mês retrasado. */
+function metasDeExemplo(agora: Date) {
+  const mes = paraTextoDaApi(agora).slice(0, 7)
+  const dia = (mesesAtras: number, doMes: number) =>
+    paraTextoDaApi(
+      new Date(agora.getFullYear(), agora.getMonth() - mesesAtras, doMes),
+    )
+  const viagem = 'demonstracao-meta-viagem'
+  const reserva = 'demonstracao-meta-reserva'
+  const metas: MetaDaDemonstracao[] = [
+    {
+      id: viagem,
+      nome: 'Viagem para a praia',
+      valor: 3000,
+      icone: 'plane',
+      cor: 'azul',
+      prazo: mesVizinho(mes, 5),
+      arquivada: false,
+    },
+    {
+      id: reserva,
+      nome: 'Reserva',
+      valor: 5000,
+      icone: 'piggy-bank',
+      cor: 'turquesa',
+      prazo: null,
+      arquivada: false,
+    },
+  ]
+  const movimentos = (
+    [
+      [viagem, 'GUARDAR', 700, dia(2, 5)],
+      [viagem, 'RETIRAR', 100, dia(2, 20)],
+      [viagem, 'GUARDAR', 300, dia(1, 5)],
+      [viagem, 'GUARDAR', 300, dia(0, 1)],
+      [reserva, 'GUARDAR', 750, dia(1, 6)],
+    ] as const
+  ).map(([metaId, tipo, valor, data], i) => ({
+    id: `demonstracao-movimento-${i}`,
+    metaId,
+    tipo,
+    valor,
+    data,
+  }))
+  return { metas, movimentos }
 }
 
 /** Quais lançamentos de um mês típico foram no cartão, pela descrição. */

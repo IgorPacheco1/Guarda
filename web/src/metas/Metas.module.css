@@ -1,0 +1,160 @@
+/* Estilos das metas (#444). Cores e medidas vêm de estilos/tema.css. */
+
+/* ---- Em Planejar ---- */
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  border-top: 1px solid var(--cor-borda);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.linha:hover .textos > :first-child {
+  text-decoration: underline;
+}
+
+.anel {
+  position: relative;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  color: var(--cor-da-categoria);
+}
+
+.fundoDoAnel,
+.parteDoAnel {
+  fill: none;
+  stroke-width: 6;
+}
+
+.fundoDoAnel {
+  stroke: var(--cor-borda);
+}
+
+.parteDoAnel {
+  stroke: currentColor;
+}
+
+.iconeDoAnel {
+  position: absolute;
+  inset: 17px;
+  width: 22px;
+  height: 22px;
+}
+
+.textos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.valores,
+.ritmo {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-legenda);
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+}
+
+.valores strong {
+  color: var(--cor-texto);
+  font-size: var(--texto-pequeno);
+}
+
+.percentual {
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- A tela da meta ---- */
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.editar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-toque);
+  height: var(--altura-toque);
+  border-radius: var(--raio-medio);
+  color: var(--cor-texto);
+}
+
+.trilho {
+  display: block;
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--cor-borda);
+}
+
+.barra {
+  fill: var(--cor-da-categoria);
+}
+
+.progresso {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--espaco-1) var(--espaco-3);
+  margin: 0;
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: tabular-nums;
+}
+
+.frase {
+  margin: 0;
+  padding-top: var(--espaco-3);
+  border-top: 1px solid var(--cor-borda);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-pequeno);
+  font-weight: var(--peso-medio);
+  line-height: 1.5;
+}
+
+.movimento {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.valorDoMovimento {
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-titulo);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.guardou {
+  color: var(--cor-receita);
+}
+
+/* ---- Criar e editar ---- */
+
+.outroMes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+}
+
+.conta {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--cor-receita);
+  font-size: var(--texto-medio);
+  font-weight: var(--peso-forte);
+}
