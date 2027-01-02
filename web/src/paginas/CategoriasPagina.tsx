@@ -18,6 +18,7 @@ import { CabecalhoPagina } from '../componentes/CabecalhoPagina.tsx'
 import { formatarMes, mesAtual, periodoDoMes } from '../formatacao/datas.ts'
 import { useResumoDoMes } from '../mes/useResumoDoMes.ts'
 import { Valor } from '../mes/Valor.tsx'
+import { useLimites } from '../planejar/useLimites.ts'
 
 /** Desenha uma categoria: em cartão (com movimento) ou em quadro (na grade). */
 type FazerLinha = (
@@ -34,8 +35,9 @@ const TIPOS: { tipo: TipoCategoria; rotulo: string }[] = [
 /**
  * Tela de categorias (#30), redesenhada na #191: um tipo por vez (Despesas ou Receitas), com o que
  * cada categoria movimentou no mês atual. As que tiveram lançamento aparecem em cartões, com o
- * valor e uma barra comparando com a maior; as outras, numa grade menor. Tocar numa categoria abre
- * a Busca com os lançamentos dela no mês. Criar e editar (nome, ícone e cor) é numa folha (#192).
+ * valor e uma barra comparando com a maior, ou com o limite, se ela tem um (#441); as outras, numa
+ * grade menor. Tocar numa categoria abre a Busca com os lançamentos dela no mês. Criar e editar
+ * (nome, ícone e cor) é numa folha (#192).
  *
  * Os valores vêm do resumo do mês (o mesmo do Mês), buscado à parte: se ele falhar, as
  * categorias continuam na tela, só sem os valores.
@@ -44,6 +46,7 @@ export function CategoriasPagina() {
   const { estado, tentarDeNovo, alterarLista } = useCategorias()
   const mes = mesAtual()
   const resumo = useResumoDoMes(mes)
+  const { limites } = useLimites(mes)
   const [tipo, setTipo] = useState<TipoCategoria>('DESPESA')
   const [folha, setFolha] = useState<ModoDaFolha | null>(null)
   const [aviso, setAviso] = useState<DadosDoAviso | null>(null)
@@ -85,6 +88,7 @@ export function CategoriasPagina() {
       categoria={categoria}
       variante={variante}
       movimento={movimento}
+      limite={limites.find(({ id }) => id === categoria.id)}
       endereco={enderecoDa(categoria)}
       aoEditar={(categoria) => setFolha({ tipo: 'editar', categoria })}
       aoExcluir={aoExcluir}

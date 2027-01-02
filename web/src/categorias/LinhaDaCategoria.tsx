@@ -7,7 +7,13 @@ import { classeDaCor } from './corDaCategoria.ts'
 import type { Movimento } from './movimentoDoMes.ts'
 import { excluirCategoria } from '../api/categorias.ts'
 import { ErroDaApi } from '../api/cliente.ts'
-import type { Categoria } from '../api/tipos.ts'
+import type { Categoria, CategoriaNoOrcamento } from '../api/tipos.ts'
+import { classeDaSituacao } from '../planejar/classeDaSituacao.ts'
+import planejar from '../planejar/Planejar.module.css'
+import {
+  BarraDoLimite,
+  SituacaoDoLimite,
+} from '../planejar/SituacaoDoLimite.tsx'
 import styles from './Categorias.module.css'
 
 type Props = {
@@ -15,6 +21,8 @@ type Props = {
   /** "cartao": com movimento no mês, com valor e barra. "quadro": sem movimento, na grade menor. */
   variante: 'cartao' | 'quadro'
   movimento?: Movimento
+  /** O limite da categoria no mês, se ela tem um (#441): a barra passa a ser a dele. */
+  limite?: CategoriaNoOrcamento
   /** Para onde o toque leva: a Busca filtrada pela categoria e pelo mês (#191). */
   endereco: string
   /** Abre a folha de editar nome, ícone e cor (#192). */
@@ -34,6 +42,7 @@ export function LinhaDaCategoria({
   categoria,
   variante,
   movimento,
+  limite,
   endereco,
   aoEditar,
   aoExcluir,
@@ -135,15 +144,25 @@ export function LinhaDaCategoria({
             <span className={styles.valor}>
               <Valor valor={movimento.total} />
             </span>
-            {/* Barra em SVG com o atributo width, sem style inline (CSP), como no Mês. */}
-            <svg className={styles.trilho} aria-hidden="true">
-              <rect
-                className={styles.barra}
-                width={`${Math.max(Math.min(movimento.parte, 100), 2)}%`}
-                height="100%"
-                rx="3"
-              />
-            </svg>
+            {/* Com limite, quanto dele já foi; sem, a comparação com a categoria que mais somou.
+                Barra em SVG com o atributo width, sem style inline (CSP), como no Mês. */}
+            {limite ? (
+              <span
+                className={`${planejar.limiteDaCategoria} ${classeDaSituacao(limite.situacao)}`}
+              >
+                <BarraDoLimite percentual={limite.percentual} />
+                <SituacaoDoLimite limite={limite} />
+              </span>
+            ) : (
+              <svg className={styles.trilho} aria-hidden="true">
+                <rect
+                  className={styles.barra}
+                  width={`${Math.max(Math.min(movimento.parte, 100), 2)}%`}
+                  height="100%"
+                  rx="3"
+                />
+              </svg>
+            )}
           </>
         )}
       </Link>
