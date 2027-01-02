@@ -5,6 +5,7 @@ import type {
   Conta,
   Fatura,
   FaturaDoPeriodo,
+  Orcamento,
   PaginaDeTransacoes,
   Resumo,
   ResumoDaCategoria,
@@ -15,6 +16,7 @@ import type {
   Vencimento,
 } from '../api/tipos.ts'
 import { periodoDoMes } from '../formatacao/datas.ts'
+import { montarOrcamento } from '../planejar/montarOrcamento.ts'
 import { API } from './servidor.ts'
 
 /**
@@ -223,6 +225,12 @@ export function pagina(
   return { itens, pagina: 1, tamanho: 50, temMais: false, ...dados }
 }
 
+/** O orçamento do mês só com o Mercado, com limite de R$ 600,00 (#441). */
+export function orcamentoDoMercado(mes: string, gasto: number): Orcamento {
+  const { id, nome, icone, cor } = MERCADO
+  return montarOrcamento(mes, [{ id, nome, icone, cor, limite: 600, gasto }])
+}
+
 /** Um resumo por categoria, como a API devolve (#95). Sem nada, é um mês sem lançamentos. */
 export function resumo(
   dados: {
@@ -311,6 +319,10 @@ export function respostasPadrao() {
         resumoDiario(parametros.get('de') ?? '', parametros.get('ate') ?? ''),
       )
     }),
+    // Sem limites: nenhum aviso de orçamento aparece (#441).
+    http.get(`${API}/orcamento/:mes`, ({ params }) =>
+      HttpResponse.json(montarOrcamento(String(params.mes), [])),
+    ),
     http.get(`${API}/saldo`, ({ request }) => {
       const parametros = new URL(request.url).searchParams
       return HttpResponse.json({
