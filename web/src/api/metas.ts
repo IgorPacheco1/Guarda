@@ -1,5 +1,5 @@
 import { requisicao } from './cliente.ts'
-import type { Meta, MetaEnviada, MovimentoDaMeta } from './tipos.ts'
+import type { Guardado, Meta, MetaEnviada, MovimentoDaMeta } from './tipos.ts'
 
 /** Metas de economia (#443, ADR-0047). Guardar não é gasto: nada aqui muda o saldo. */
 
@@ -38,4 +38,33 @@ export function excluirMeta(id: string): Promise<void> {
 /** Cada vez que a pessoa guardou ou retirou, do mais recente para o mais antigo. */
 export function listarMovimentos(id: string): Promise<MovimentoDaMeta[]> {
   return requisicao('GET', `${endereco(id)}/movimentos`)
+}
+
+/**
+ * Anota que a pessoa guardou ou retirou, e devolve a meta já com o total novo. Reenviar com o mesmo `id` não
+ * anota duas vezes.
+ */
+export function movimentarMeta(
+  id: string,
+  movimento: MovimentoDaMeta,
+): Promise<Meta> {
+  return requisicao('POST', `${endereco(id)}/movimentos`, { corpo: movimento })
+}
+
+export function desfazerMovimento(
+  id: string,
+  movimentoId: string,
+): Promise<void> {
+  return requisicao(
+    'DELETE',
+    `${endereco(id)}/movimentos/${encodeURIComponent(movimentoId)}`,
+  )
+}
+
+/** O que entrou nas metas menos o que saiu, somando todas. Não faz parte do saldo. */
+export function buscarGuardado(periodo: {
+  de: string
+  ate: string
+}): Promise<Guardado> {
+  return requisicao('GET', `/metas/guardado?${new URLSearchParams(periodo)}`)
 }
